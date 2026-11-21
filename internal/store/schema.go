@@ -1,0 +1,375 @@
+// SPDX-License-Identifier: Apache-2.0
+
+package store
+
+// migration is one schema step. Version N brings PRAGMA user_version from
+// N-1 to N. Migrations are append-only: never edit a released one.
+type migration struct {
+	version int
+	name    string
+	sql     string
+}
+
+// migrations returns every schema step in order. It is a function, not a
+// package variable, so the package holds no mutable state.
+func migrations() []migration {
+	return []migration{{version: 1, name: "initial schema", sql: schemaV1}}
+}
+
+// SchemaVersion is the user_version a fully migrated crawl file has.
+func SchemaVersion() int { return len(migrations()) }
+
+// schemaV1 is the Phase 0 schema (docs/ARCHITECTURE.md, "Crawl file").
+// Conventions: times are Unix milliseconds (INTEGER); booleans are 0 or 1;
+// "source" columns hold raw or rendered (plus header or sitemap where a
+// value can come from there); every column the grid sorts or filters on
+// has an index, and SQLite appends the rowid to every index so ORDER BY
+// col, id is served by it.
+const schemaV1 = `
+CREATE TABLE crawl_meta (
+	key   TEXT PRIMARY KEY,
+	value TEXT NOT NULL
+) WITHOUT ROWID;
+
+CREATE TABLE urls (
+	id                  INTEGER PRIMARY KEY,
+	url                 TEXT    NOT NULL,
+	url_hash            INTEGER NOT NULL,
+	host                TEXT    NOT NULL,
+	is_internal         INTEGER NOT NULL DEFAULT 1,
+	state               TEXT    NOT NULL DEFAULT 'queued'
+	                    CHECK (state IN ('queued', 'fetching', 'done', 'failed', 'skipped')),
+	skip_reason         TEXT,
+	discovered_via      TEXT    NOT NULL DEFAULT 'link',
+	discovered_from     INTEGER REFERENCES urls(id),
+	depth               INTEGER NOT NULL DEFAULT 0,
+	attempts            INTEGER NOT NULL DEFAULT 0,
+	not_before          INTEGER,
+	status_code         INTEGER,
+	content_type        TEXT,
+	content_length      INTEGER,
+	transfer_size       INTEGER,
+	response_ms         INTEGER,
+	fetched_at          INTEGER,
+	final_url           TEXT,
+	redirect_count      INTEGER NOT NULL DEFAULT 0,
+	redirect_target_id  INTEGER REFERENCES urls(id),
+	robots_allowed      INTEGER,
+	robots_line         TEXT,
+	indexable           INTEGER,
+	indexability_reason TEXT,
+	error               TEXT,
+	in_sitemap          INTEGER NOT NULL DEFAULT 0,
+	inlinks             INTEGER NOT NULL DEFAULT 0,
+	unique_inlinks      INTEGER NOT NULL DEFAULT 0,
+	outlinks            INTEGER NOT NULL DEFAULT 0,
+	render_state        TEXT    NOT NULL DEFAULT 'none'
+	                    CHECK (render_state IN ('none', 'rendered', 'failed'))
+);
+CREATE UNIQUE INDEX urls_url_hash ON urls(url_hash);
+CREATE INDEX urls_frontier ON urls(state, depth, id);
+CREATE INDEX urls_url ON urls(url);
+CREATE INDEX urls_host ON urls(host);
+CREATE INDEX urls_is_internal ON urls(is_internal);
+CREATE INDEX urls_skip_reason ON urls(skip_reason);
+CREATE INDEX urls_discovered_via ON urls(discovered_via);
+CREATE INDEX urls_depth ON urls(depth);
+CREATE INDEX urls_status_code ON urls(status_code);
+CREATE INDEX urls_content_type ON urls(content_type);
+CREATE INDEX urls_content_length ON urls(content_length);
+CREATE INDEX urls_response_ms ON urls(response_ms);
+CREATE INDEX urls_fetched_at ON urls(fetched_at);
+CREATE INDEX urls_final_url ON urls(final_url);
+CREATE INDEX urls_redirect_count ON urls(redirect_count);
+CREATE INDEX urls_robots_allowed ON urls(robots_allowed);
+CREATE INDEX urls_indexable ON urls(indexable, indexability_reason);
+CREATE INDEX urls_indexability_reason ON urls(indexability_reason);
+CREATE INDEX urls_error ON urls(error);
+CREATE INDEX urls_in_sitemap ON urls(in_sitemap);
+CREATE INDEX urls_inlinks ON urls(inlinks);
+CREATE INDEX urls_unique_inlinks ON urls(unique_inlinks);
+CREATE INDEX urls_outlinks ON urls(outlinks);
+CREATE INDEX urls_render_state ON urls(render_state);
+
+CREATE TABLE page_fields (
+	url_id             INTEGER NOT NULL REFERENCES urls(id) ON DELETE CASCADE,
+	source             TEXT    NOT NULL CHECK (source IN ('raw', 'rendered')),
+	title              TEXT,
+	title_length       INTEGER,
+	title_count        INTEGER NOT NULL DEFAULT 0,
+	meta_description   TEXT,
+	description_length INTEGER,
+	description_count  INTEGER NOT NULL DEFAULT 0,
+	h1                 TEXT,
+	h1_count           INTEGER NOT NULL DEFAULT 0,
+	h2_count           INTEGER NOT NULL DEFAULT 0,
+	canonical          TEXT,
+	canonical_header   TEXT,
+	canonical_count    INTEGER NOT NULL DEFAULT 0,
+	meta_robots        TEXT,
+	x_robots_tag       TEXT,
+	noindex            INTEGER NOT NULL DEFAULT 0,
+	nofollow           INTEGER NOT NULL DEFAULT 0,
+	lang               TEXT,
+	charset            TEXT,
+	word_count         INTEGER,
+	content_hash       TEXT,
+	rel_next           TEXT,
+	rel_prev           TEXT,
+	meta_refresh       TEXT,
+	internal_links     INTEGER NOT NULL DEFAULT 0,
+	external_links     INTEGER NOT NULL DEFAULT 0,
+	image_count        INTEGER NOT NULL DEFAULT 0,
+	structured_blocks  INTEGER NOT NULL DEFAULT 0,
+	PRIMARY KEY (url_id, source)
+) WITHOUT ROWID;
+CREATE INDEX page_fields_title ON page_fields(source, title);
+CREATE INDEX page_fields_title_length ON page_fields(source, title_length);
+CREATE INDEX page_fields_description ON page_fields(source, meta_description);
+CREATE INDEX page_fields_description_length ON page_fields(source, description_length);
+CREATE INDEX page_fields_h1 ON page_fields(source, h1);
+CREATE INDEX page_fields_h1_count ON page_fields(source, h1_count);
+CREATE INDEX page_fields_canonical ON page_fields(source, canonical);
+CREATE INDEX page_fields_canonical_header ON page_fields(source, canonical_header);
+CREATE INDEX page_fields_meta_robots ON page_fields(source, meta_robots);
+CREATE INDEX page_fields_x_robots_tag ON page_fields(source, x_robots_tag);
+CREATE INDEX page_fields_word_count ON page_fields(source, word_count);
+CREATE INDEX page_fields_content_hash ON page_fields(source, content_hash);
+CREATE INDEX page_fields_lang ON page_fields(source, lang);
+
+CREATE TABLE headings (
+	id      INTEGER PRIMARY KEY,
+	url_id  INTEGER NOT NULL REFERENCES urls(id) ON DELETE CASCADE,
+	source  TEXT    NOT NULL CHECK (source IN ('raw', 'rendered')),
+	level   INTEGER NOT NULL CHECK (level BETWEEN 1 AND 6),
+	ordinal INTEGER NOT NULL,
+	text    TEXT    NOT NULL
+);
+CREATE INDEX headings_url ON headings(url_id, source, ordinal);
+CREATE INDEX headings_level ON headings(level);
+CREATE INDEX headings_ordinal ON headings(ordinal);
+CREATE INDEX headings_text ON headings(text);
+CREATE INDEX headings_source ON headings(source);
+
+CREATE TABLE links (
+	id          INTEGER PRIMARY KEY,
+	source_id   INTEGER NOT NULL REFERENCES urls(id) ON DELETE CASCADE,
+	target_id   INTEGER REFERENCES urls(id),
+	target_url  TEXT    NOT NULL,
+	source      TEXT    NOT NULL CHECK (source IN ('raw', 'rendered')),
+	element     TEXT    NOT NULL DEFAULT 'a',
+	anchor      TEXT,
+	alt         TEXT,
+	rel         TEXT,
+	nofollow    INTEGER NOT NULL DEFAULT 0,
+	position    TEXT,
+	is_internal INTEGER NOT NULL,
+	ordinal     INTEGER NOT NULL
+);
+CREATE INDEX links_source ON links(source_id, ordinal);
+CREATE INDEX links_target ON links(target_id);
+CREATE INDEX links_target_url ON links(target_url);
+CREATE INDEX links_anchor ON links(anchor);
+CREATE INDEX links_rel ON links(rel);
+CREATE INDEX links_nofollow ON links(nofollow);
+CREATE INDEX links_position ON links(position);
+CREATE INDEX links_is_internal ON links(is_internal);
+CREATE INDEX links_element ON links(element);
+CREATE INDEX links_source_flag ON links(source);
+
+CREATE TABLE redirect_hops (
+	url_id      INTEGER NOT NULL REFERENCES urls(id) ON DELETE CASCADE,
+	hop         INTEGER NOT NULL,
+	from_url    TEXT    NOT NULL,
+	to_url      TEXT    NOT NULL,
+	status_code INTEGER NOT NULL,
+	PRIMARY KEY (url_id, hop)
+) WITHOUT ROWID;
+CREATE INDEX redirect_hops_status ON redirect_hops(status_code);
+CREATE INDEX redirect_hops_to ON redirect_hops(to_url);
+CREATE INDEX redirect_hops_from ON redirect_hops(from_url);
+CREATE INDEX redirect_hops_hop ON redirect_hops(hop);
+
+CREATE TABLE images (
+	id         INTEGER PRIMARY KEY,
+	url_id     INTEGER NOT NULL REFERENCES urls(id) ON DELETE CASCADE,
+	src_id     INTEGER REFERENCES urls(id),
+	src        TEXT    NOT NULL,
+	source     TEXT    NOT NULL CHECK (source IN ('raw', 'rendered')),
+	alt        TEXT,
+	has_alt    INTEGER NOT NULL,
+	alt_length INTEGER,
+	width      INTEGER,
+	height     INTEGER,
+	in_link    INTEGER NOT NULL DEFAULT 0,
+	loading    TEXT,
+	ordinal    INTEGER NOT NULL
+);
+CREATE INDEX images_url ON images(url_id, ordinal);
+CREATE INDEX images_src_id ON images(src_id);
+CREATE INDEX images_src ON images(src);
+CREATE INDEX images_alt ON images(alt);
+CREATE INDEX images_has_alt ON images(has_alt);
+CREATE INDEX images_alt_length ON images(alt_length);
+CREATE INDEX images_width ON images(width);
+CREATE INDEX images_height ON images(height);
+CREATE INDEX images_in_link ON images(in_link);
+CREATE INDEX images_source ON images(source);
+
+CREATE TABLE hreflang (
+	id         INTEGER PRIMARY KEY,
+	url_id     INTEGER NOT NULL REFERENCES urls(id) ON DELETE CASCADE,
+	source     TEXT    NOT NULL CHECK (source IN ('raw', 'rendered', 'header', 'sitemap')),
+	lang       TEXT    NOT NULL,
+	href       TEXT    NOT NULL,
+	target_id  INTEGER REFERENCES urls(id),
+	lang_valid INTEGER NOT NULL,
+	has_return INTEGER
+);
+CREATE INDEX hreflang_url ON hreflang(url_id);
+CREATE INDEX hreflang_target ON hreflang(target_id);
+CREATE INDEX hreflang_lang ON hreflang(lang);
+CREATE INDEX hreflang_href ON hreflang(href);
+CREATE INDEX hreflang_lang_valid ON hreflang(lang_valid);
+CREATE INDEX hreflang_has_return ON hreflang(has_return);
+CREATE INDEX hreflang_source ON hreflang(source);
+
+CREATE TABLE structured_data (
+	id          INTEGER PRIMARY KEY,
+	url_id      INTEGER NOT NULL REFERENCES urls(id) ON DELETE CASCADE,
+	source      TEXT    NOT NULL CHECK (source IN ('raw', 'rendered')),
+	format      TEXT    NOT NULL CHECK (format IN ('json-ld', 'microdata', 'rdfa')),
+	types       TEXT,
+	parse_ok    INTEGER NOT NULL,
+	parse_error TEXT,
+	raw         TEXT,
+	ordinal     INTEGER NOT NULL
+);
+CREATE INDEX structured_data_url ON structured_data(url_id, ordinal);
+CREATE INDEX structured_data_format ON structured_data(format);
+CREATE INDEX structured_data_types ON structured_data(types);
+CREATE INDEX structured_data_parse_ok ON structured_data(parse_ok);
+CREATE INDEX structured_data_parse_error ON structured_data(parse_error);
+CREATE INDEX structured_data_source ON structured_data(source);
+
+CREATE TABLE sitemaps (
+	id          INTEGER PRIMARY KEY,
+	url         TEXT    NOT NULL UNIQUE,
+	kind        TEXT    NOT NULL DEFAULT 'unknown' CHECK (kind IN ('index', 'urlset', 'unknown')),
+	parent_id   INTEGER REFERENCES sitemaps(id),
+	status_code INTEGER,
+	error       TEXT,
+	entries     INTEGER NOT NULL DEFAULT 0,
+	fetched_at  INTEGER
+);
+
+CREATE TABLE sitemap_entries (
+	id         INTEGER PRIMARY KEY,
+	sitemap_id INTEGER NOT NULL REFERENCES sitemaps(id) ON DELETE CASCADE,
+	loc        TEXT    NOT NULL,
+	url_id     INTEGER REFERENCES urls(id),
+	lastmod    TEXT,
+	changefreq TEXT,
+	priority   REAL
+);
+CREATE INDEX sitemap_entries_sitemap ON sitemap_entries(sitemap_id);
+CREATE INDEX sitemap_entries_url ON sitemap_entries(url_id);
+CREATE INDEX sitemap_entries_loc ON sitemap_entries(loc);
+CREATE INDEX sitemap_entries_lastmod ON sitemap_entries(lastmod);
+CREATE INDEX sitemap_entries_changefreq ON sitemap_entries(changefreq);
+CREATE INDEX sitemap_entries_priority ON sitemap_entries(priority);
+
+CREATE TABLE bodies (
+	id       INTEGER PRIMARY KEY,
+	url_id   INTEGER NOT NULL REFERENCES urls(id) ON DELETE CASCADE,
+	kind     TEXT    NOT NULL CHECK (kind IN ('raw_html', 'rendered_html', 'markdown', 'served_markdown')),
+	encoding TEXT    NOT NULL DEFAULT 'zstd' CHECK (encoding IN ('zstd', 'identity')),
+	size     INTEGER NOT NULL,
+	data     BLOB    NOT NULL
+);
+CREATE UNIQUE INDEX bodies_url_kind ON bodies(url_id, kind);
+
+CREATE TABLE extractions (
+	url_id         INTEGER PRIMARY KEY REFERENCES urls(id) ON DELETE CASCADE,
+	method         TEXT    NOT NULL,
+	version        TEXT    NOT NULL,
+	low_confidence INTEGER NOT NULL DEFAULT 0,
+	warnings       TEXT
+);
+
+CREATE TABLE render_diag (
+	url_id           INTEGER PRIMARY KEY REFERENCES urls(id) ON DELETE CASCADE,
+	status           TEXT    NOT NULL CHECK (status IN ('ok', 'failed', 'timeout')),
+	error            TEXT,
+	final_url        TEXT,
+	started_at       INTEGER,
+	load_ms          INTEGER,
+	total_ms         INTEGER,
+	console_errors   INTEGER NOT NULL DEFAULT 0,
+	failed_requests  INTEGER NOT NULL DEFAULT 0,
+	blocked_requests INTEGER NOT NULL DEFAULT 0,
+	console          TEXT,
+	requests         TEXT,
+	ax_tree          BLOB
+);
+CREATE INDEX render_diag_status ON render_diag(status);
+CREATE INDEX render_diag_error ON render_diag(error);
+CREATE INDEX render_diag_load_ms ON render_diag(load_ms);
+CREATE INDEX render_diag_total_ms ON render_diag(total_ms);
+CREATE INDEX render_diag_console_errors ON render_diag(console_errors);
+CREATE INDEX render_diag_failed_requests ON render_diag(failed_requests);
+CREATE INDEX render_diag_blocked_requests ON render_diag(blocked_requests);
+
+CREATE TABLE duplicate_groups (
+	id         INTEGER PRIMARY KEY,
+	kind       TEXT    NOT NULL CHECK (kind IN ('title', 'description', 'h1', 'content', 'near_content')),
+	value_hash TEXT    NOT NULL,
+	value      TEXT,
+	size       INTEGER NOT NULL
+);
+CREATE UNIQUE INDEX duplicate_groups_kind_hash ON duplicate_groups(kind, value_hash);
+CREATE INDEX duplicate_groups_size ON duplicate_groups(size);
+CREATE INDEX duplicate_groups_value ON duplicate_groups(value);
+
+CREATE TABLE duplicate_members (
+	group_id INTEGER NOT NULL REFERENCES duplicate_groups(id) ON DELETE CASCADE,
+	url_id   INTEGER NOT NULL REFERENCES urls(id) ON DELETE CASCADE,
+	PRIMARY KEY (group_id, url_id)
+) WITHOUT ROWID;
+CREATE INDEX duplicate_members_url ON duplicate_members(url_id);
+
+CREATE TABLE findings (
+	id             INTEGER PRIMARY KEY,
+	rule_id        TEXT    NOT NULL,
+	category       TEXT    NOT NULL,
+	severity       TEXT    NOT NULL CHECK (severity IN ('error', 'warning', 'notice')),
+	kind           TEXT    NOT NULL CHECK (kind IN ('deterministic', 'inferred')),
+	observed       TEXT    NOT NULL,
+	evidence       TEXT    NOT NULL DEFAULT '[]',
+	rule_threshold TEXT,
+	rationale      TEXT    NOT NULL DEFAULT '[]',
+	why            TEXT    NOT NULL,
+	fix            TEXT    NOT NULL,
+	validate       TEXT    NOT NULL,
+	confidence     REAL,
+	url_count      INTEGER NOT NULL DEFAULT 0,
+	created_at     INTEGER NOT NULL,
+	CHECK ((kind = 'inferred') = (confidence IS NOT NULL))
+);
+CREATE INDEX findings_rule ON findings(rule_id);
+CREATE INDEX findings_category ON findings(category);
+CREATE INDEX findings_severity ON findings(severity);
+CREATE INDEX findings_kind ON findings(kind);
+CREATE INDEX findings_url_count ON findings(url_count);
+CREATE INDEX findings_confidence ON findings(confidence);
+
+CREATE TABLE finding_urls (
+	finding_id INTEGER NOT NULL REFERENCES findings(id) ON DELETE CASCADE,
+	url_id     INTEGER NOT NULL REFERENCES urls(id) ON DELETE CASCADE,
+	source     TEXT,
+	evidence   TEXT,
+	PRIMARY KEY (finding_id, url_id)
+) WITHOUT ROWID;
+CREATE INDEX finding_urls_url ON finding_urls(url_id);
+CREATE INDEX finding_urls_source ON finding_urls(source);
+`
