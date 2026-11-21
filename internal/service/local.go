@@ -97,9 +97,11 @@ type handle struct {
 	startedAt time.Time
 	startURL  string
 	err       string
-	// rateFrom and rateBase measure URLs per second for this run.
+	// rateFrom is when the current run started, for URLs per second.
 	rateFrom time.Time
-	closed   chan struct{}
+	// closing is set by Close; launch refuses to start afterwards.
+	closing bool
+	closed  chan struct{}
 }
 
 func (l *Local) get(id CrawlID) (*handle, error) {
@@ -197,6 +199,11 @@ func (l *Local) Start(ctx context.Context, req StartRequest) (CrawlID, error) {
 		return "", err
 	}
 	if err := l.launch(h, true); err != nil {
+		l.mu.Lock()
+		delete(l.crawls, id)
+		l.mu.Unlock()
+		_ = w.Close()
+		_ = st.Close()
 		return "", err
 	}
 	return id, nil
@@ -261,6 +268,9 @@ func (l *Local) engineFor(h *handle) (*crawl.Engine, error) {
 func (l *Local) launch(h *handle, seed bool) error {
 	h.mu.Lock()
 	defer h.mu.Unlock()
+	if h.closing {
+		return fmt.Errorf("crawl %q is closing: %w", h.id, ErrState)
+	}
 	if h.running {
 		return fmt.Errorf("crawl %q is running: %w", h.id, ErrState)
 	}
@@ -272,11 +282,13 @@ func (l *Local) launch(h *handle, seed bool) error {
 		h.eng = eng
 	}
 	if !seed {
-		c, err := h.st.Counts(context.Background())
+		// A crawl interrupted while seeding is seeded again; seeding is
+		// idempotent.
+		meta, err := h.st.Meta(context.Background())
 		if err != nil {
 			return fmt.Errorf("resume: %w", err)
 		}
-		seed = c.Total == 0
+		seed = meta[store.MetaSeeded] != "1"
 		if err := h.eng.LoadCounts(context.Background()); err != nil {
 			return fmt.Errorf("resume: %w", err)
 		}
@@ -284,13 +296,17 @@ func (l *Local) launch(h *handle, seed bool) error {
 	ctx, cancel := context.WithCancel(context.Background())
 	h.cancel, h.done, h.running, h.err = cancel, make(chan struct{}), true, ""
 	h.state = StateRunning
-	if h.startedAt.IsZero() {
-		h.startedAt = time.Now()
-	}
 	h.rateFrom = time.Now()
+	if h.startedAt.IsZero() {
+		h.startedAt = h.rateFrom
+	}
 	eng, done := h.eng, h.done
-	if seed {
-		_ = h.w.Submit(ctx, store.SetMeta{Key: store.MetaStartedAt, Value: strconv.FormatInt(time.Now().UnixMilli(), 10)})
+	if seed && h.startedAt.Equal(h.rateFrom) {
+		if err := h.w.Submit(ctx, store.SetMeta{Key: store.MetaStartedAt, Value: strconv.FormatInt(h.startedAt.UnixMilli(), 10)}); err != nil {
+			cancel()
+			h.running, h.state, h.done = false, StateIdle, nil
+			return fmt.Errorf("start: %w", err)
+		}
 	}
 	go func() {
 		defer close(done)
@@ -502,6 +518,11 @@ func (l *Local) Close(_ context.Context, id CrawlID) error {
 		return err
 	}
 	h.mu.Lock()
+	if h.closing {
+		h.mu.Unlock()
+		return fmt.Errorf("crawl %q is already closing: %w", id, ErrState)
+	}
+	h.closing = true
 	cancel, done := h.cancel, h.done
 	running := h.running
 	h.mu.Unlock()
