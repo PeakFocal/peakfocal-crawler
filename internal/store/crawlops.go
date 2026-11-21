@@ -90,6 +90,9 @@ type Claimed struct {
 	Depth      int
 	IsInternal bool
 	Attempts   int
+	// DiscoveredVia says how the URL was found; "image" marks an image
+	// whose size is checked (D6), not a page.
+	DiscoveredVia string
 }
 
 // ClaimResult is what ClaimURLs found.
@@ -154,14 +157,14 @@ func (c ClaimURLs) apply(ctx context.Context, tx *sql.Tx) error {
 	rows, err := tx.QueryContext(ctx, `UPDATE urls SET state = 'fetching'
 		WHERE id IN (SELECT id FROM urls WHERE `+pred+` AND depth = ? AND (not_before IS NULL OR not_before <= ?)
 			ORDER BY depth, id LIMIT ?)
-		RETURNING id, url, depth, is_internal, attempts`, res.MinDepth, c.Now, c.Limit)
+		RETURNING id, url, depth, is_internal, attempts, discovered_via`, res.MinDepth, c.Now, c.Limit)
 	if err != nil {
 		return fmt.Errorf("claim: %w", err)
 	}
 	for rows.Next() {
 		var cl Claimed
 		var internal int
-		if err := rows.Scan(&cl.ID, &cl.URL, &cl.Depth, &internal, &cl.Attempts); err != nil {
+		if err := rows.Scan(&cl.ID, &cl.URL, &cl.Depth, &internal, &cl.Attempts, &cl.DiscoveredVia); err != nil {
 			_ = rows.Close()
 			return fmt.Errorf("claim: scan: %w", err)
 		}
@@ -226,6 +229,13 @@ type LinkInput struct {
 	TargetHash *int64
 }
 
+// ImageInput is an image reference to store. SrcHash, when set, resolves
+// src_id to the frontier row with that hash.
+type ImageInput struct {
+	ImageRow
+	SrcHash *int64
+}
+
 // HreflangInput is an hreflang annotation to store, resolved like
 // LinkInput.
 type HreflangInput struct {
@@ -233,9 +243,24 @@ type HreflangInput struct {
 	TargetHash *int64
 }
 
+// Render states stored in urls.render_state.
+const (
+	RenderNone     = "none"
+	RenderRendered = "rendered"
+	RenderFailed   = "failed"
+)
+
+// Render diagnostic statuses stored in render_diag.status.
+const (
+	RenderStatusOK      = "ok"
+	RenderStatusFailed  = "failed"
+	RenderStatusTimeout = "timeout"
+)
+
 // Result is the outcome of one URL: the urls row, its parsed raw page,
-// its redirect hops and the URLs it discovered, written together so a
-// killed crawl never keeps a page without its links.
+// its rendered page when rendering ran, its redirect hops and the URLs
+// it discovered, written together so a killed crawl never keeps a page
+// without its links.
 type Result struct {
 	URLID              int64
 	State              URLState
@@ -257,15 +282,26 @@ type Result struct {
 
 	// Raw is the parsed raw HTML (nil for non-HTML and failures). Its
 	// grid columns are copied into urls.
-	Raw        *PageFieldsRow
+	Raw *PageFieldsRow
+	// Headings, Links, Images, Hreflang and Structured hold raw and
+	// rendered rows alike; each row carries its source.
 	Headings   []HeadingRow
 	Links      []LinkInput
-	Images     []ImageRow
+	Images     []ImageInput
 	Hreflang   []HreflangInput
 	Structured []StructuredDataRow
 	Hops       []RedirectHop
 	Body       *BodyRow
 	Discovered []NewURL
+
+	// RenderState is empty when rendering did not run for this URL, else
+	// RenderRendered or RenderFailed. A non-empty state replaces every
+	// rendered observation stored for the URL.
+	RenderState  string
+	Rendered     *PageFieldsRow
+	RenderDiag   *RenderDiagRow
+	Diffs        []RenderDiffRow
+	RenderedBody *BodyRow
 }
 
 func validSource(s Source) bool { return s == SourceRaw || s == SourceRendered }
@@ -278,6 +314,9 @@ func (r Result) validate() error {
 	}
 	if r.Raw != nil && r.Raw.Source != SourceRaw {
 		return fmt.Errorf("result %d: page fields source must be raw", r.URLID)
+	}
+	if err := r.validateRender(); err != nil {
+		return err
 	}
 	for _, h := range r.Headings {
 		if h.Level < 1 || h.Level > 6 || !validSource(h.Source) {
@@ -311,20 +350,57 @@ func (r Result) validate() error {
 			return fmt.Errorf("result %d: bad structured data source", r.URLID)
 		}
 	}
-	if r.Body != nil {
-		switch r.Body.Kind {
+	for _, b := range []*BodyRow{r.Body, r.RenderedBody} {
+		if b == nil {
+			continue
+		}
+		switch b.Kind {
 		case BodyRawHTML, BodyRenderedHTML, BodyMarkdown, BodyServedMarkdown:
 		default:
-			return fmt.Errorf("result %d: bad body kind %q", r.URLID, r.Body.Kind)
+			return fmt.Errorf("result %d: bad body kind %q", r.URLID, b.Kind)
 		}
-		if r.Body.Encoding != "zstd" && r.Body.Encoding != "identity" {
-			return fmt.Errorf("result %d: bad body encoding %q", r.URLID, r.Body.Encoding)
+		if b.Encoding != "zstd" && b.Encoding != "identity" {
+			return fmt.Errorf("result %d: bad body encoding %q", r.URLID, b.Encoding)
 		}
 	}
 	for _, n := range r.Discovered {
 		if err := n.validate(); err != nil {
 			return err
 		}
+	}
+	return nil
+}
+
+// validateRender checks the rendering part of a result, so a bad value
+// never reaches a CHECK constraint (a failed write stops the writer).
+func (r Result) validateRender() error {
+	switch r.RenderState {
+	case "":
+		if r.Rendered != nil || r.RenderDiag != nil || len(r.Diffs) > 0 || r.RenderedBody != nil {
+			return fmt.Errorf("result %d: rendered data without a render state", r.URLID)
+		}
+		return nil
+	case RenderRendered, RenderFailed:
+	default:
+		return fmt.Errorf("result %d: render state %q must be rendered or failed", r.URLID, r.RenderState)
+	}
+	if r.Rendered != nil && r.Rendered.Source != SourceRendered {
+		return fmt.Errorf("result %d: rendered page fields need source rendered", r.URLID)
+	}
+	if d := r.RenderDiag; d != nil {
+		switch d.Status {
+		case RenderStatusOK, RenderStatusFailed, RenderStatusTimeout:
+		default:
+			return fmt.Errorf("result %d: render status %q", r.URLID, d.Status)
+		}
+	}
+	for _, d := range r.Diffs {
+		if !slices.Contains(DiffFields(), d.Field) {
+			return fmt.Errorf("result %d: render diff field %q", r.URLID, d.Field)
+		}
+	}
+	if b := r.RenderedBody; b != nil && b.Kind != BodyRenderedHTML {
+		return fmt.Errorf("result %d: rendered body kind %q", r.URLID, b.Kind)
 	}
 	return nil
 }
@@ -363,10 +439,28 @@ func (r Result) apply(ctx context.Context, tx *sql.Tx) error {
 			return fmt.Errorf("clear raw data of %d: %w", r.URLID, err)
 		}
 	}
+	if r.RenderState != "" {
+		for _, q := range clearRenderedSQL() {
+			if _, err := tx.ExecContext(ctx, q, r.URLID); err != nil {
+				return fmt.Errorf("clear rendered data of %d: %w", r.URLID, err)
+			}
+		}
+		if _, err := tx.ExecContext(ctx, "UPDATE urls SET render_state = ? WHERE id = ?", r.RenderState, r.URLID); err != nil {
+			return fmt.Errorf("save render state of %d: %w", r.URLID, err)
+		}
+	}
 	if r.Raw != nil {
 		if err := insertPageFields(ctx, tx, r.URLID, r.Raw); err != nil {
 			return err
 		}
+	}
+	if r.Rendered != nil {
+		if err := insertPageFields(ctx, tx, r.URLID, r.Rendered); err != nil {
+			return err
+		}
+	}
+	if err := r.insertRender(ctx, tx); err != nil {
+		return err
 	}
 	if err := r.insertChildren(ctx, tx); err != nil {
 		return err
@@ -382,6 +476,49 @@ func clearRawSQL() []string {
 		out = append(out, "DELETE FROM "+t+" WHERE url_id = ? AND "+rawOnly(t))
 	}
 	return append(out, "DELETE FROM links WHERE source_id = ? AND +source = 'raw'")
+}
+
+// clearRenderedSQL deletes a URL's rendered observations before a new
+// render result is written.
+func clearRenderedSQL() []string {
+	var out []string
+	for _, t := range []string{"page_fields", "headings", "images", "hreflang", "structured_data"} {
+		out = append(out, "DELETE FROM "+t+" WHERE url_id = ? AND +source = 'rendered'")
+	}
+	return append(out,
+		"DELETE FROM links WHERE source_id = ? AND +source = 'rendered'",
+		"DELETE FROM render_diag WHERE url_id = ?",
+		"DELETE FROM render_diff WHERE url_id = ?",
+		"DELETE FROM bodies WHERE url_id = ? AND kind = 'rendered_html'")
+}
+
+// insertRender writes the render diagnostics, the field diff and the
+// rendered body.
+func (r Result) insertRender(ctx context.Context, tx *sql.Tx) error {
+	id := r.URLID
+	if d := r.RenderDiag; d != nil {
+		if _, err := tx.ExecContext(ctx, `INSERT INTO render_diag(url_id, status, error, final_url, started_at, load_ms, total_ms,
+			console_errors, failed_requests, blocked_requests, console, requests, ax_tree, viewport, browser_version, screenshot)
+			VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`, id, d.Status, d.Error, d.FinalURL, d.StartedAt, d.LoadMS, d.TotalMS,
+			d.ConsoleErrors, d.FailedRequests, d.BlockedRequests, d.Console, d.Requests, d.AXTree, d.Viewport, d.BrowserVersion,
+			d.Screenshot); err != nil {
+			return fmt.Errorf("insert render diagnostics of %d: %w", id, err)
+		}
+	}
+	for _, d := range r.Diffs {
+		if _, err := tx.ExecContext(ctx, `INSERT INTO render_diff(url_id, field, raw, rendered, changed, only_rendered, detail)
+			VALUES (?, ?, ?, ?, ?, ?, ?)`, id, d.Field, d.Raw, d.Rendered, b2i(d.Changed), b2i(d.OnlyRendered), d.Detail); err != nil {
+			return fmt.Errorf("insert render diff of %d: %w", id, err)
+		}
+	}
+	if b := r.RenderedBody; b != nil {
+		if _, err := tx.ExecContext(ctx, `INSERT INTO bodies(url_id, kind, encoding, size, data) VALUES (?, ?, ?, ?, ?)
+			ON CONFLICT(url_id, kind) DO UPDATE SET encoding = excluded.encoding, size = excluded.size, data = excluded.data`,
+			id, string(b.Kind), b.Encoding, b.Size, b.Data); err != nil {
+			return fmt.Errorf("insert rendered body of %d: %w", id, err)
+		}
+	}
+	return nil
 }
 
 // rawOnly limits a delete to raw observations where the table has a
@@ -404,12 +541,12 @@ func insertPageFields(ctx context.Context, tx *sql.Tx, urlID int64, f *PageField
 	_, err := tx.ExecContext(ctx, `INSERT INTO page_fields(url_id, source, title, title_length, title_count,
 		meta_description, description_length, description_count, h1, h1_count, h2_count, canonical, canonical_header,
 		canonical_count, meta_robots, x_robots_tag, noindex, nofollow, lang, charset, word_count, content_hash,
-		rel_next, rel_prev, meta_refresh, internal_links, external_links, image_count, structured_blocks)
-		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+		rel_next, rel_prev, meta_refresh, internal_links, external_links, image_count, structured_blocks, simhash)
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
 		urlID, string(f.Source), f.Title, f.TitleLength, f.TitleCount, f.MetaDescription, f.DescriptionLength, f.DescriptionCount,
 		f.H1, f.H1Count, f.H2Count, f.Canonical, f.CanonicalHeader, f.CanonicalCount, f.MetaRobots, f.XRobotsTag,
 		b2i(f.Noindex), b2i(f.Nofollow), f.Lang, f.Charset, f.WordCount, f.ContentHash, f.RelNext, f.RelPrev, f.MetaRefresh,
-		f.InternalLinks, f.ExternalLinks, f.ImageCount, f.StructuredBlocks)
+		f.InternalLinks, f.ExternalLinks, f.ImageCount, f.StructuredBlocks, f.SimHash)
 	if err != nil {
 		return fmt.Errorf("insert page fields of %d: %w", urlID, err)
 	}
@@ -446,13 +583,13 @@ func (r Result) insertChildren(ctx context.Context, tx *sql.Tx) error {
 	}
 	if len(r.Images) > 0 {
 		stmt, err := tx.PrepareContext(ctx, `INSERT INTO images(url_id, src_id, src, source, alt, has_alt, alt_length, width, height, in_link, loading, ordinal)
-			VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`)
+			VALUES (?, CASE WHEN ? IS NULL THEN NULL ELSE (SELECT id FROM urls WHERE url_hash = ?) END, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`)
 		if err != nil {
 			return fmt.Errorf("prepare images: %w", err)
 		}
 		defer stmt.Close()
 		for _, im := range r.Images {
-			if _, err := stmt.ExecContext(ctx, id, im.SrcID, im.Src, string(im.Source), im.Alt, b2i(im.HasAlt), im.AltLength, im.Width, im.Height,
+			if _, err := stmt.ExecContext(ctx, id, im.SrcHash, im.SrcHash, im.Src, string(im.Source), im.Alt, b2i(im.HasAlt), im.AltLength, im.Width, im.Height,
 				b2i(im.InLink), im.Loading, im.Ordinal); err != nil {
 				return fmt.Errorf("insert image of %d: %w", id, err)
 			}
@@ -495,6 +632,14 @@ type SitemapEntryInput struct {
 	Lastmod    *string
 	Changefreq *string
 	Priority   *float64
+	// Alternates are the entry's xhtml:link hreflang annotations (D5).
+	Alternates []SitemapAlternateInput
+}
+
+// SitemapAlternateInput is one hreflang alternate of a sitemap entry.
+type SitemapAlternateInput struct {
+	Lang string
+	Href string
 }
 
 // SaveSitemap records one sitemap file and its entries, and marks known
@@ -527,6 +672,9 @@ func (s SaveSitemap) apply(ctx context.Context, tx *sql.Tx) error {
 	if err != nil {
 		return fmt.Errorf("save sitemap %s: %w", s.URL, err)
 	}
+	if _, err := tx.ExecContext(ctx, "DELETE FROM sitemap_alternates WHERE entry_id IN (SELECT id FROM sitemap_entries WHERE sitemap_id = ?)", id); err != nil {
+		return fmt.Errorf("clear sitemap alternates %s: %w", s.URL, err)
+	}
 	if _, err := tx.ExecContext(ctx, "DELETE FROM sitemap_entries WHERE sitemap_id = ?", id); err != nil {
 		return fmt.Errorf("clear sitemap %s: %w", s.URL, err)
 	}
@@ -534,7 +682,7 @@ func (s SaveSitemap) apply(ctx context.Context, tx *sql.Tx) error {
 		return nil
 	}
 	ins, err := tx.PrepareContext(ctx, `INSERT INTO sitemap_entries(sitemap_id, loc, url_id, lastmod, changefreq, priority)
-		VALUES (?, ?, CASE WHEN ? IS NULL THEN NULL ELSE (SELECT id FROM urls WHERE url_hash = ?) END, ?, ?, ?)`)
+		VALUES (?, ?, CASE WHEN ? IS NULL THEN NULL ELSE (SELECT id FROM urls WHERE url_hash = ?) END, ?, ?, ?) RETURNING id`)
 	if err != nil {
 		return fmt.Errorf("prepare sitemap entries: %w", err)
 	}
@@ -545,8 +693,17 @@ func (s SaveSitemap) apply(ctx context.Context, tx *sql.Tx) error {
 	}
 	defer mark.Close()
 	for _, e := range s.Entries {
-		if _, err := ins.ExecContext(ctx, id, e.Loc, e.Hash, e.Hash, e.Lastmod, e.Changefreq, e.Priority); err != nil {
+		var entryID int64
+		if err := ins.QueryRowContext(ctx, id, e.Loc, e.Hash, e.Hash, e.Lastmod, e.Changefreq, e.Priority).Scan(&entryID); err != nil {
 			return fmt.Errorf("insert sitemap entry %s: %w", e.Loc, err)
+		}
+		for _, a := range e.Alternates {
+			if a.Lang == "" || a.Href == "" {
+				continue
+			}
+			if _, err := tx.ExecContext(ctx, "INSERT INTO sitemap_alternates(entry_id, lang, href) VALUES (?, ?, ?)", entryID, a.Lang, a.Href); err != nil {
+				return fmt.Errorf("insert sitemap alternate of %s: %w", e.Loc, err)
+			}
 		}
 		if e.Hash != nil {
 			if _, err := mark.ExecContext(ctx, *e.Hash); err != nil {
@@ -567,6 +724,7 @@ func (Finalize) apply(ctx context.Context, tx *sql.Tx) error {
 		`UPDATE sitemap_entries SET url_id = (SELECT id FROM urls WHERE urls.url = sitemap_entries.loc) WHERE url_id IS NULL`,
 		`UPDATE urls SET in_sitemap = 1 WHERE in_sitemap = 0 AND id IN (SELECT url_id FROM sitemap_entries WHERE url_id IS NOT NULL)`,
 		`UPDATE links SET target_id = (SELECT id FROM urls WHERE urls.url = links.target_url) WHERE target_id IS NULL`,
+		`UPDATE images SET src_id = (SELECT id FROM urls WHERE urls.url = images.src) WHERE src_id IS NULL`,
 		`UPDATE urls SET redirect_target_id = (SELECT t.id FROM urls t WHERE t.url = urls.final_url)
 			WHERE redirect_count > 0 AND final_url IS NOT NULL`,
 		`UPDATE urls SET

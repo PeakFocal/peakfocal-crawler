@@ -78,6 +78,10 @@ type URLRow struct {
 	WordCount         *int
 	ContentHash       *string
 	Lang              *string
+	// Analysis flags (schema 2).
+	RenderedInlinks   int
+	LinkedOnlyAfterJS bool
+	Orphan            bool
 }
 
 // PageFieldsRow is one row of page_fields: the parsed fields of a page from
@@ -112,6 +116,8 @@ type PageFieldsRow struct {
 	ExternalLinks     int
 	ImageCount        int
 	StructuredBlocks  int
+	// SimHash is the 64-bit SimHash of the visible text (schema 2).
+	SimHash *int64
 }
 
 // HeadingRow is one heading.
@@ -260,6 +266,62 @@ type RenderDiagRow struct {
 	Console         *string
 	Requests        *string
 	AXTree          []byte
+	Viewport        *string
+	BrowserVersion  *string
+	Screenshot      []byte
+}
+
+// Render diff fields (schema 2), the fields handoff section 8 compares.
+const (
+	DiffTitle       = "title"
+	DiffDescription = "description"
+	DiffCanonical   = "canonical"
+	DiffMetaRobots  = "meta_robots"
+	DiffH1          = "h1"
+	DiffLinks       = "links"
+	DiffWordCount   = "word_count"
+)
+
+// DiffFields lists the render diff fields in display order.
+func DiffFields() []string {
+	return []string{DiffTitle, DiffDescription, DiffCanonical, DiffMetaRobots, DiffH1, DiffLinks, DiffWordCount}
+}
+
+// RenderDiffRow compares one field of a page between the raw HTML and the
+// rendered DOM. OnlyRendered marks a value that exists only after
+// JavaScript ran (empty raw, non-empty rendered); Detail holds JSON with
+// more evidence, such as the links that appear only after rendering.
+type RenderDiffRow struct {
+	URLID        int64
+	Field        string
+	Raw          *string
+	Rendered     *string
+	Changed      bool
+	OnlyRendered bool
+	Detail       *string
+}
+
+// ChainRow is a redirect or canonical chain found by the analysis pass.
+// Path is a JSON array of the URLs in order, starting with the page.
+type ChainRow struct {
+	ID          int64
+	Kind        string
+	URLID       int64
+	Length      int
+	FinalURL    *string
+	FinalURLID  *int64
+	FinalStatus *int
+	IsLoop      bool
+	Path        string
+}
+
+// SitemapAlternateRow is one xhtml:link hreflang alternate of a sitemap
+// entry.
+type SitemapAlternateRow struct {
+	ID      int64
+	EntryID int64
+	Lang    string
+	Href    string
 }
 
 // DuplicateGroupRow is one group of URLs sharing a value.

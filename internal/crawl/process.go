@@ -360,7 +360,7 @@ func (e *Engine) children(res *store.Result, p *parse.PageData, disc *discovery,
 		if im.Height > 0 {
 			row.Height = ptr(im.Height)
 		}
-		res.Images = append(res.Images, row)
+		res.Images = append(res.Images, store.ImageInput{ImageRow: row})
 	}
 	for i, h := range p.Hreflang {
 		res.Hreflang = append(res.Hreflang, e.hreflang(h, store.SourceRaw, disc, i))

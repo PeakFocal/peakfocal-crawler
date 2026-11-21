@@ -112,7 +112,7 @@ func TestResultWritesPageAndIsIdempotent(t *testing.T) {
 			{LinkRow: LinkRow{TargetURL: "http://h/a", Source: SourceRaw, Element: "a", Anchor: p("A"), IsInternal: true, Ordinal: 0}, TargetHash: p(int64(2))},
 			{LinkRow: LinkRow{TargetURL: "mailto:x@h", Source: SourceRaw, Element: "a", Ordinal: 1}},
 		},
-		Images:     []ImageRow{{Source: SourceRaw, Src: "http://h/i.png", HasAlt: true, Alt: p("logo"), Ordinal: 0}},
+		Images:     []ImageInput{{ImageRow: ImageRow{Source: SourceRaw, Src: "http://h/i.png", HasAlt: true, Alt: p("logo"), Ordinal: 0}}},
 		Hreflang:   []HreflangInput{{HreflangRow: HreflangRow{Source: SourceHeader, Lang: "en", Href: "http://h/", LangValid: true}, TargetHash: p(int64(1))}},
 		Structured: []StructuredDataRow{{Source: SourceRaw, Format: "json-ld", Types: p("Article"), ParseOK: true, Ordinal: 0}},
 		Discovered: []NewURL{nu("http://h/a", 2, 1, true)},
@@ -180,18 +180,92 @@ func TestResultWritesPageAndIsIdempotent(t *testing.T) {
 
 func TestResultValidation(t *testing.T) {
 	for name, r := range map[string]Result{
-		"state":     {URLID: 1, State: StateQueued},
-		"heading":   {URLID: 1, State: StateDone, Headings: []HeadingRow{{Source: SourceRaw, Level: 7}}},
-		"link":      {URLID: 1, State: StateDone, Links: []LinkInput{{LinkRow: LinkRow{Source: SourceRaw}}}},
-		"raw":       {URLID: 1, State: StateDone, Raw: &PageFieldsRow{Source: SourceRendered}},
-		"format":    {URLID: 1, State: StateDone, Structured: []StructuredDataRow{{Source: SourceRaw, Format: "xml"}}},
-		"body":      {URLID: 1, State: StateDone, Body: &BodyRow{Kind: "pdf", Encoding: "zstd"}},
-		"hreflang":  {URLID: 1, State: StateDone, Hreflang: []HreflangInput{{HreflangRow: HreflangRow{Source: "dns"}}}},
-		"discovery": {URLID: 1, State: StateDone, Discovered: []NewURL{{URL: "x"}}},
+		"state":                  {URLID: 1, State: StateQueued},
+		"heading":                {URLID: 1, State: StateDone, Headings: []HeadingRow{{Source: SourceRaw, Level: 7}}},
+		"link":                   {URLID: 1, State: StateDone, Links: []LinkInput{{LinkRow: LinkRow{Source: SourceRaw}}}},
+		"raw":                    {URLID: 1, State: StateDone, Raw: &PageFieldsRow{Source: SourceRendered}},
+		"format":                 {URLID: 1, State: StateDone, Structured: []StructuredDataRow{{Source: SourceRaw, Format: "xml"}}},
+		"body":                   {URLID: 1, State: StateDone, Body: &BodyRow{Kind: "pdf", Encoding: "zstd"}},
+		"hreflang":               {URLID: 1, State: StateDone, Hreflang: []HreflangInput{{HreflangRow: HreflangRow{Source: "dns"}}}},
+		"discovery":              {URLID: 1, State: StateDone, Discovered: []NewURL{{URL: "x"}}},
+		"rendered without state": {URLID: 1, State: StateDone, Rendered: &PageFieldsRow{Source: SourceRendered}},
+		"render state":           {URLID: 1, State: StateDone, RenderState: "partly"},
+		"rendered source":        {URLID: 1, State: StateDone, RenderState: RenderRendered, Rendered: &PageFieldsRow{Source: SourceRaw}},
+		"render status":          {URLID: 1, State: StateDone, RenderState: RenderFailed, RenderDiag: &RenderDiagRow{Status: "crashed"}},
+		"diff field":             {URLID: 1, State: StateDone, RenderState: RenderRendered, Diffs: []RenderDiffRow{{Field: "body"}}},
+		"rendered body kind":     {URLID: 1, State: StateDone, RenderState: RenderRendered, RenderedBody: &BodyRow{Kind: BodyRawHTML, Encoding: "zstd"}},
 	} {
 		assert.Error(t, r.validate(), name)
 	}
 	assert.NoError(t, Result{URLID: 1, State: StateFailed}.validate())
+	assert.NoError(t, Result{URLID: 1, State: StateDone, RenderState: RenderFailed,
+		RenderDiag: &RenderDiagRow{Status: RenderStatusTimeout}}.validate())
+}
+
+// TestRenderedResult checks that rendered observations are stored beside
+// the raw ones, replaced by a new render, and kept by a raw-only refetch.
+func TestRenderedResult(t *testing.T) {
+	s, w, _ := newStore(t)
+	ctx := context.Background()
+	require.NoError(t, w.Exec(ctx, EnqueueURLs{URLs: []NewURL{nu("http://h/", 1, 0, true)}}))
+	rendered := Result{URLID: 1, State: StateDone, StatusCode: p(200),
+		Raw:         &PageFieldsRow{Source: SourceRaw, Title: p("Raw"), WordCount: p(3), SimHash: p(int64(-5))},
+		Headings:    []HeadingRow{{Source: SourceRaw, Level: 1, Text: "Raw"}, {Source: SourceRendered, Level: 1, Text: "Rendered"}},
+		Links:       []LinkInput{{LinkRow: LinkRow{TargetURL: "http://h/js", Source: SourceRendered, Element: "a"}}},
+		RenderState: RenderRendered,
+		Rendered:    &PageFieldsRow{Source: SourceRendered, Title: p("Rendered"), WordCount: p(30)},
+		RenderDiag: &RenderDiagRow{Status: RenderStatusOK, FinalURL: p("http://h/"), LoadMS: p(int64(12)), ConsoleErrors: 2,
+			BlockedRequests: 1, Viewport: p("mobile"), BrowserVersion: p("HeadlessChrome/158"), AXTree: []byte("{}"), Screenshot: []byte{1}},
+		Diffs: []RenderDiffRow{{Field: DiffWordCount, Raw: p("3"), Rendered: p("30"), Changed: true},
+			{Field: DiffTitle, Raw: p("Raw"), Rendered: p("Rendered"), Changed: true}},
+		RenderedBody: &BodyRow{Kind: BodyRenderedHTML, Encoding: "identity", Size: 1, Data: []byte("x")},
+	}
+	for range 2 {
+		require.NoError(t, w.Exec(ctx, rendered))
+	}
+	row, err := s.URLByAddress(ctx, "http://h/")
+	require.NoError(t, err)
+	assert.Equal(t, RenderRendered, row.RenderState)
+	assert.Equal(t, "Raw", *row.Title, "the grid copy stays raw")
+	f, err := s.PageFieldsOf(ctx, 1, SourceRendered)
+	require.NoError(t, err)
+	assert.Equal(t, "Rendered", *f.Title)
+	raw, err := s.PageFieldsOf(ctx, 1, SourceRaw)
+	require.NoError(t, err)
+	assert.Equal(t, int64(-5), *raw.SimHash)
+	d, err := s.RenderDiagOf(ctx, 1)
+	require.NoError(t, err)
+	assert.Equal(t, 2, d.ConsoleErrors)
+	assert.Equal(t, "HeadlessChrome/158", *d.BrowserVersion)
+	diffs, err := s.RenderDiffOf(ctx, 1)
+	require.NoError(t, err)
+	require.Len(t, diffs, 2)
+	assert.Equal(t, DiffTitle, diffs[0].Field, "diffs come back in DiffFields order")
+	hs, err := s.HeadingsOf(ctx, 1, SourceRendered)
+	require.NoError(t, err)
+	assert.Len(t, hs, 1, "saving twice does not duplicate rendered rows")
+
+	// A raw-only refetch keeps the rendered observations.
+	require.NoError(t, w.Exec(ctx, Result{URLID: 1, State: StateDone, StatusCode: p(200), Raw: &PageFieldsRow{Source: SourceRaw, Title: p("Raw 2")}}))
+	_, err = s.PageFieldsOf(ctx, 1, SourceRendered)
+	require.NoError(t, err)
+	// A failed render replaces them.
+	require.NoError(t, w.Exec(ctx, Result{URLID: 1, State: StateDone, StatusCode: p(200), RenderState: RenderFailed,
+		RenderDiag: &RenderDiagRow{Status: RenderStatusTimeout, Error: p("timeout")}}))
+	_, err = s.PageFieldsOf(ctx, 1, SourceRendered)
+	require.ErrorIs(t, err, ErrNotFound)
+	diffs, err = s.RenderDiffOf(ctx, 1)
+	require.NoError(t, err)
+	assert.Empty(t, diffs)
+	_, err = s.BodyOf(ctx, 1, BodyRenderedHTML)
+	require.ErrorIs(t, err, ErrNotFound)
+	d, err = s.RenderDiagOf(ctx, 1)
+	require.NoError(t, err)
+	assert.Equal(t, RenderStatusTimeout, d.Status)
+	row, _ = s.URLByAddress(ctx, "http://h/")
+	assert.Equal(t, RenderFailed, row.RenderState)
+	_, err = s.RenderDiagOf(ctx, 99)
+	require.ErrorIs(t, err, ErrNotFound)
 }
 
 func TestSaveSitemapAndFinalize(t *testing.T) {
@@ -200,7 +274,12 @@ func TestSaveSitemapAndFinalize(t *testing.T) {
 	require.NoError(t, w.Exec(ctx, EnqueueURLs{URLs: []NewURL{nu("http://h/a", 2, 0, true)}}))
 	require.NoError(t, w.Exec(ctx, SaveSitemap{URL: "http://h/index.xml", Kind: "index", StatusCode: p(200)}))
 	require.NoError(t, w.Exec(ctx, SaveSitemap{URL: "http://h/s.xml", Kind: "urlset", ParentURL: p("http://h/index.xml"), StatusCode: p(200),
-		Entries: []SitemapEntryInput{{Loc: "http://h/a", Hash: p(int64(2)), Lastmod: p("2026-01-01")}, {Loc: "http://h/later", Hash: p(int64(3))}, {Loc: "not a url"}}}))
+		Entries: []SitemapEntryInput{{Loc: "http://h/a", Hash: p(int64(2)), Lastmod: p("2026-01-01"),
+			Alternates: []SitemapAlternateInput{{Lang: "en", Href: "http://h/a"}, {Lang: "fr", Href: "http://h/fr/a"}, {Lang: "", Href: "x"}}},
+			{Loc: "http://h/later", Hash: p(int64(3))}, {Loc: "not a url"}}}))
+	var alts int
+	require.NoError(t, s.rdb.QueryRowContext(ctx, "SELECT COUNT(*) FROM sitemap_alternates").Scan(&alts))
+	assert.Equal(t, 2, alts, "alternates are stored per entry; empty ones are dropped")
 	a, _ := s.URLByAddress(ctx, "http://h/a")
 	assert.True(t, a.InSitemap, "a known URL is marked at once")
 	require.NoError(t, w.Exec(ctx, EnqueueURLs{URLs: []NewURL{nu("http://h/later", 3, 1, true)}}))
@@ -212,6 +291,10 @@ func TestSaveSitemapAndFinalize(t *testing.T) {
 	r, err := s.Query(ctx, query.Request{View: query.ViewSitemap, Fields: []string{"sitemap_url", "loc", "status_code"}, CountTotal: true})
 	require.NoError(t, err)
 	assert.Equal(t, int64(3), r.Total)
+	// Saving the sitemap again replaces its entries and alternates.
+	require.NoError(t, w.Exec(ctx, SaveSitemap{URL: "http://h/s.xml", Kind: "urlset", StatusCode: p(200)}))
+	require.NoError(t, s.rdb.QueryRowContext(ctx, "SELECT COUNT(*) FROM sitemap_alternates").Scan(&alts))
+	assert.Zero(t, alts)
 	require.Error(t, w.Exec(ctx, SaveSitemap{URL: "http://h/x", Kind: "rss"}))
 }
 

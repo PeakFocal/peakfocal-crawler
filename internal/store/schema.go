@@ -13,7 +13,10 @@ type migration struct {
 // migrations returns every schema step in order. It is a function, not a
 // package variable, so the package holds no mutable state.
 func migrations() []migration {
-	return []migration{{version: 1, name: "initial schema", sql: schemaV1}}
+	return []migration{
+		{version: 1, name: "initial schema", sql: schemaV1},
+		{version: 2, name: "rendering and analysis", sql: schemaV2},
+	}
 }
 
 // SchemaVersion is the user_version a fully migrated crawl file has.
@@ -402,4 +405,67 @@ CREATE TABLE finding_urls (
 ) WITHOUT ROWID;
 CREATE INDEX finding_urls_url ON finding_urls(url_id);
 CREATE INDEX finding_urls_source ON finding_urls(source);
+`
+
+// schemaV2 adds what Phase 2 stores: the raw-versus-rendered field diff,
+// redirect and canonical chains, sitemap hreflang alternates, the
+// analysis flags on urls (rendered inlinks, linked only after
+// JavaScript, orphan), the SimHash of each page's text and extra render
+// diagnostics (viewport, browser version, screenshot).
+const schemaV2 = `
+ALTER TABLE urls ADD COLUMN rendered_inlinks INTEGER NOT NULL DEFAULT 0;
+ALTER TABLE urls ADD COLUMN linked_only_after_js INTEGER NOT NULL DEFAULT 0;
+ALTER TABLE urls ADD COLUMN orphan INTEGER NOT NULL DEFAULT 0;
+CREATE INDEX urls_rendered_inlinks ON urls(rendered_inlinks);
+CREATE INDEX urls_linked_only_after_js ON urls(linked_only_after_js);
+CREATE INDEX urls_orphan ON urls(orphan);
+
+ALTER TABLE page_fields ADD COLUMN simhash INTEGER;
+
+ALTER TABLE render_diag ADD COLUMN viewport TEXT;
+ALTER TABLE render_diag ADD COLUMN browser_version TEXT;
+ALTER TABLE render_diag ADD COLUMN screenshot BLOB;
+CREATE INDEX render_diag_final_url ON render_diag(final_url);
+
+CREATE TABLE render_diff (
+	url_id        INTEGER NOT NULL REFERENCES urls(id) ON DELETE CASCADE,
+	field         TEXT    NOT NULL CHECK (field IN ('title', 'description', 'canonical', 'meta_robots', 'h1', 'links', 'word_count')),
+	raw           TEXT,
+	rendered      TEXT,
+	changed       INTEGER NOT NULL,
+	only_rendered INTEGER NOT NULL DEFAULT 0,
+	detail        TEXT,
+	PRIMARY KEY (url_id, field)
+) WITHOUT ROWID;
+CREATE INDEX render_diff_field ON render_diff(field);
+CREATE INDEX render_diff_changed ON render_diff(changed);
+CREATE INDEX render_diff_only_rendered ON render_diff(only_rendered);
+CREATE INDEX render_diff_raw ON render_diff(raw);
+CREATE INDEX render_diff_rendered ON render_diff(rendered);
+
+CREATE TABLE chains (
+	id           INTEGER PRIMARY KEY,
+	kind         TEXT    NOT NULL CHECK (kind IN ('redirect', 'canonical')),
+	url_id       INTEGER NOT NULL REFERENCES urls(id) ON DELETE CASCADE,
+	length       INTEGER NOT NULL,
+	final_url    TEXT,
+	final_url_id INTEGER REFERENCES urls(id),
+	final_status INTEGER,
+	is_loop      INTEGER NOT NULL DEFAULT 0,
+	path         TEXT    NOT NULL
+);
+CREATE INDEX chains_kind ON chains(kind);
+CREATE INDEX chains_url ON chains(url_id);
+CREATE INDEX chains_length ON chains(length);
+CREATE INDEX chains_final_url ON chains(final_url);
+CREATE INDEX chains_final_status ON chains(final_status);
+CREATE INDEX chains_is_loop ON chains(is_loop);
+
+CREATE TABLE sitemap_alternates (
+	id       INTEGER PRIMARY KEY,
+	entry_id INTEGER NOT NULL REFERENCES sitemap_entries(id) ON DELETE CASCADE,
+	lang     TEXT    NOT NULL,
+	href     TEXT    NOT NULL
+);
+CREATE INDEX sitemap_alternates_entry ON sitemap_alternates(entry_id);
 `

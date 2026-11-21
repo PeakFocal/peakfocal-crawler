@@ -27,7 +27,7 @@ type Counts struct {
 
 // Counts reads the frontier counters.
 func (s *Store) Counts(ctx context.Context) (Counts, error) {
-	rows, err := s.rdb.QueryContext(ctx, "SELECT state, is_internal, COUNT(*) FROM urls GROUP BY state, is_internal")
+	rows, err := s.rdb.QueryContext(ctx, "SELECT state, is_internal, discovered_via = 'image', COUNT(*) FROM urls GROUP BY 1, 2, 3")
 	if err != nil {
 		return Counts{}, fmt.Errorf("counts: %w", err)
 	}
@@ -35,9 +35,9 @@ func (s *Store) Counts(ctx context.Context) (Counts, error) {
 	var c Counts
 	for rows.Next() {
 		var state string
-		var internal int
+		var internal, image int
 		var n int64
-		if err := rows.Scan(&state, &internal, &n); err != nil {
+		if err := rows.Scan(&state, &internal, &image, &n); err != nil {
 			return Counts{}, fmt.Errorf("counts: %w", err)
 		}
 		c.Total += n
@@ -53,7 +53,8 @@ func (s *Store) Counts(ctx context.Context) (Counts, error) {
 		case StateSkipped:
 			c.Skipped += n
 		}
-		if internal != 0 && (URLState(state) == StateDone || URLState(state) == StateFailed) {
+		// Image checks (D6) are not pages and do not count toward max_urls.
+		if internal != 0 && image == 0 && (URLState(state) == StateDone || URLState(state) == StateFailed) {
 			c.FetchedInternal += n
 		}
 	}
@@ -67,11 +68,11 @@ const urlColumns = `id, url, url_hash, host, is_internal, state, skip_reason, di
 	not_before, status_code, content_type, content_length, transfer_size, response_ms, fetched_at, final_url, redirect_count,
 	redirect_target_id, robots_allowed, robots_line, indexable, indexability_reason, error, in_sitemap, inlinks, unique_inlinks,
 	outlinks, render_state, title, title_length, meta_description, description_length, h1, h1_count, canonical,
-	canonical_header, meta_robots, x_robots_tag, word_count, content_hash, lang`
+	canonical_header, meta_robots, x_robots_tag, word_count, content_hash, lang, rendered_inlinks, linked_only_after_js, orphan`
 
 func scanURL(sc interface{ Scan(...any) error }) (URLRow, error) {
 	var u URLRow
-	var internal, inSitemap int
+	var internal, inSitemap, jsOnly, orphan int
 	var state string
 	var robots, indexable sql.NullInt64
 	err := sc.Scan(&u.ID, &u.URL, &u.URLHash, &u.Host, &internal, &state, &u.SkipReason, &u.DiscoveredVia, &u.DiscoveredFrom,
@@ -79,10 +80,11 @@ func scanURL(sc interface{ Scan(...any) error }) (URLRow, error) {
 		&u.FetchedAt, &u.FinalURL, &u.RedirectCount, &u.RedirectTargetID, &robots, &u.RobotsLine, &indexable,
 		&u.IndexabilityReason, &u.Error, &inSitemap, &u.Inlinks, &u.UniqueInlinks, &u.Outlinks, &u.RenderState, &u.Title,
 		&u.TitleLength, &u.MetaDescription, &u.DescriptionLength, &u.H1, &u.H1Count, &u.Canonical, &u.CanonicalHeader,
-		&u.MetaRobots, &u.XRobotsTag, &u.WordCount, &u.ContentHash, &u.Lang)
+		&u.MetaRobots, &u.XRobotsTag, &u.WordCount, &u.ContentHash, &u.Lang, &u.RenderedInlinks, &jsOnly, &orphan)
 	if err != nil {
 		return URLRow{}, err
 	}
+	u.LinkedOnlyAfterJS, u.Orphan = jsOnly != 0, orphan != 0
 	u.IsInternal, u.InSitemap, u.State = internal != 0, inSitemap != 0, URLState(state)
 	u.RobotsAllowed, u.Indexable = nullBool(robots), nullBool(indexable)
 	return u, nil
@@ -116,12 +118,12 @@ func (s *Store) PageFieldsOf(ctx context.Context, urlID int64, src Source) (*Pag
 	err := s.rdb.QueryRowContext(ctx, `SELECT url_id, source, title, title_length, title_count, meta_description,
 		description_length, description_count, h1, h1_count, h2_count, canonical, canonical_header, canonical_count, meta_robots,
 		x_robots_tag, noindex, nofollow, lang, charset, word_count, content_hash, rel_next, rel_prev, meta_refresh,
-		internal_links, external_links, image_count, structured_blocks FROM page_fields WHERE url_id = ? AND source = ?`,
+		internal_links, external_links, image_count, structured_blocks, simhash FROM page_fields WHERE url_id = ? AND source = ?`,
 		urlID, string(src)).Scan(&f.URLID, &source, &f.Title, &f.TitleLength, &f.TitleCount, &f.MetaDescription,
 		&f.DescriptionLength, &f.DescriptionCount, &f.H1, &f.H1Count, &f.H2Count, &f.Canonical, &f.CanonicalHeader,
 		&f.CanonicalCount, &f.MetaRobots, &f.XRobotsTag, &noindex, &nofollow, &f.Lang, &f.Charset, &f.WordCount,
 		&f.ContentHash, &f.RelNext, &f.RelPrev, &f.MetaRefresh, &f.InternalLinks, &f.ExternalLinks, &f.ImageCount,
-		&f.StructuredBlocks)
+		&f.StructuredBlocks, &f.SimHash)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, fmt.Errorf("page fields %d/%s: %w", urlID, src, ErrNotFound)
 	}
@@ -242,4 +244,52 @@ func (s *Store) BodyOf(ctx context.Context, urlID int64, kind BodyKind) (*BodyRo
 	}
 	b.Kind = BodyKind(k)
 	return b, nil
+}
+
+// RenderDiagOf returns a URL's render diagnostics, or ErrNotFound.
+func (s *Store) RenderDiagOf(ctx context.Context, urlID int64) (*RenderDiagRow, error) {
+	d := &RenderDiagRow{}
+	err := s.rdb.QueryRowContext(ctx, `SELECT url_id, status, error, final_url, started_at, load_ms, total_ms, console_errors,
+		failed_requests, blocked_requests, console, requests, ax_tree, viewport, browser_version, screenshot
+		FROM render_diag WHERE url_id = ?`, urlID).Scan(&d.URLID, &d.Status, &d.Error, &d.FinalURL, &d.StartedAt, &d.LoadMS,
+		&d.TotalMS, &d.ConsoleErrors, &d.FailedRequests, &d.BlockedRequests, &d.Console, &d.Requests, &d.AXTree, &d.Viewport,
+		&d.BrowserVersion, &d.Screenshot)
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil, fmt.Errorf("render diagnostics %d: %w", urlID, ErrNotFound)
+	}
+	if err != nil {
+		return nil, fmt.Errorf("render diagnostics %d: %w", urlID, err)
+	}
+	return d, nil
+}
+
+// RenderDiffOf returns a URL's raw-versus-rendered diff in DiffFields
+// order; it is empty when the page was not rendered.
+func (s *Store) RenderDiffOf(ctx context.Context, urlID int64) ([]RenderDiffRow, error) {
+	rows, err := s.rdb.QueryContext(ctx, `SELECT url_id, field, raw, rendered, changed, only_rendered, detail
+		FROM render_diff WHERE url_id = ?`, urlID)
+	if err != nil {
+		return nil, fmt.Errorf("render diff of %d: %w", urlID, err)
+	}
+	defer rows.Close()
+	byField := map[string]RenderDiffRow{}
+	for rows.Next() {
+		var d RenderDiffRow
+		var changed, only int
+		if err := rows.Scan(&d.URLID, &d.Field, &d.Raw, &d.Rendered, &changed, &only, &d.Detail); err != nil {
+			return nil, fmt.Errorf("render diff of %d: %w", urlID, err)
+		}
+		d.Changed, d.OnlyRendered = changed != 0, only != 0
+		byField[d.Field] = d
+	}
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("render diff of %d: %w", urlID, err)
+	}
+	var out []RenderDiffRow
+	for _, f := range DiffFields() {
+		if d, ok := byField[f]; ok {
+			out = append(out, d)
+		}
+	}
+	return out, nil
 }
