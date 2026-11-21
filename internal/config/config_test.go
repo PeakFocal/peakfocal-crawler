@@ -221,3 +221,35 @@ func TestDefaultProfileDir(t *testing.T) {
 	}
 	require.True(t, strings.HasSuffix(filepath.ToSlash(d), brand.Binary+"/profiles"))
 }
+
+func TestUserAgentPresets(t *testing.T) {
+	names := map[string]bool{}
+	for _, p := range UserAgentList() {
+		require.False(t, names[p.Name], "duplicate preset %s", p.Name)
+		names[p.Name] = true
+		require.NotEmpty(t, p.UserAgent)
+		require.NotEmpty(t, p.RobotsToken)
+		require.True(t, strings.HasPrefix(p.Source, "https://"), p.Name)
+		c := Default()
+		c.Request.UserAgent = p.Name
+		require.NoError(t, c.ValidateProfile(), p.Name)
+		require.Equal(t, p.UserAgent, c.UserAgent())
+		require.Equal(t, p.RobotsToken, c.RobotsToken())
+	}
+	c := Default()
+	c.Request.UserAgent = "googlebot-smartphone"
+	require.Contains(t, c.UserAgent(), "Googlebot/2.1")
+	require.Equal(t, "Googlebot", c.RobotsToken())
+	c.Request.UserAgent, c.Request.CustomUserAgent = "custom", "MyBot/1.0"
+	require.Equal(t, "MyBot/1.0", c.UserAgent())
+	require.Equal(t, brand.UserAgentToken, c.RobotsToken(), "custom agents obey the crawler's own group")
+}
+
+func TestStrictPolicyRefusesProxy(t *testing.T) {
+	c := Default()
+	c.StartURL = "https://example.com/"
+	c.Request.Proxy = "http://proxy.test:8080"
+	require.NoError(t, c.Validate())
+	c.Network = PolicyStrict
+	require.ErrorIs(t, c.Validate(), ErrInvalid)
+}

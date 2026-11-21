@@ -246,11 +246,58 @@ func MCPDefaults() CrawlConfig {
 	return c
 }
 
-// UserAgentPresets maps preset names to user agents. Only the crawler's
-// own identity ships in Phase 0; the presets that imitate other agents are
-// added in Phase 1 with their documented strings.
+// UserAgentPreset is a named user agent. RobotsToken is the product token
+// whose robots.txt group the crawl obeys when the preset is used.
+type UserAgentPreset struct {
+	Name        string `json:"name"`
+	UserAgent   string `json:"user_agent"`
+	RobotsToken string `json:"robots_token"`
+	// Source documents the string.
+	Source string `json:"source"`
+}
+
+// chromeVersion is the Chrome version written into the presets that carry
+// one. Google documents "W.X.Y.Z" as the current Chrome version.
+const chromeVersion = "142.0.0.0"
+
+// UserAgentList returns the presets in display order. Search-engine
+// presets obey that engine's robots.txt group, so a crawl shows what the
+// engine may fetch; browser presets keep the crawler's own token, because
+// the crawler is still the one fetching.
+func UserAgentList() []UserAgentPreset {
+	google := "https://developers.google.com/crawling/docs/crawlers-fetchers/google-common-crawlers"
+	ua := "https://www.chromium.org/updates/ua-reduction/"
+	return []UserAgentPreset{
+		{Name: "default", UserAgent: brand.DefaultUserAgent(), RobotsToken: brand.UserAgentToken, Source: brand.BotInfoURL},
+		{Name: "googlebot-smartphone", RobotsToken: "Googlebot", Source: google,
+			UserAgent: "Mozilla/5.0 (Linux; Android 6.0.1; Nexus 5X Build/MMB29P) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/" + chromeVersion + " Mobile Safari/537.36 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)"},
+		{Name: "googlebot-desktop", RobotsToken: "Googlebot", Source: google,
+			UserAgent: "Mozilla/5.0 AppleWebKit/537.36 (KHTML, like Gecko; compatible; Googlebot/2.1; +http://www.google.com/bot.html) Chrome/" + chromeVersion + " Safari/537.36"},
+		{Name: "chrome-desktop", RobotsToken: brand.UserAgentToken, Source: ua,
+			UserAgent: "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/" + chromeVersion + " Safari/537.36"},
+		{Name: "chrome-mobile", RobotsToken: brand.UserAgentToken, Source: ua,
+			UserAgent: "Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/" + chromeVersion + " Mobile Safari/537.36"},
+	}
+}
+
+// UserAgentPresets maps preset names to user agents.
 func UserAgentPresets() map[string]string {
-	return map[string]string{"default": brand.DefaultUserAgent()}
+	out := map[string]string{}
+	for _, p := range UserAgentList() {
+		out[p.Name] = p.UserAgent
+	}
+	return out
+}
+
+// RobotsToken returns the robots.txt product token the crawl obeys: the
+// preset's token, or the crawler's own token for a custom user agent.
+func (c CrawlConfig) RobotsToken() string {
+	for _, p := range UserAgentList() {
+		if p.Name == c.Request.UserAgent {
+			return p.RobotsToken
+		}
+	}
+	return brand.UserAgentToken
 }
 
 // UserAgent returns the user agent string the crawl sends.
@@ -458,6 +505,11 @@ func (c CrawlConfig) validateSettings() []error {
 	case PolicyLocal, PolicyStrict:
 	default:
 		bad("network_policy %q must be local or strict", c.Network)
+	}
+	if c.Network == PolicyStrict && c.Request.Proxy != "" {
+		// A proxy resolves and connects on the crawler's behalf, so the
+		// strict policy could not check the addresses it reaches.
+		bad("a proxy cannot be used with the strict network policy")
 	}
 	r := c.Render
 	switch r.Mode {
