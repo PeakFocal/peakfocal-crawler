@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 
-// Package export writes crawl data to files (handoff section 7, PRD E1):
-// CSV and NDJSON of any view, with the view's filter, sort and fields.
+// Package export writes crawl data to files (handoff section 7, PRD E1
+// and E2): CSV, NDJSON and XLSX of any view, with the view's filter, sort
+// and fields.
 // Rows stream from the crawl file through store.QueryEach, so an export of
 // a million rows holds one row in memory at a time. Files are written to
 // a temporary name and renamed into place, so a failed export never
@@ -86,6 +87,8 @@ func Write(ctx context.Context, st *store.Store, req query.Request, f Format, w 
 		n, err = writeCSV(ctx, st, req, bw)
 	case NDJSON:
 		n, err = writeNDJSON(ctx, st, req, bw)
+	case XLSX:
+		n, err = writeXLSX(ctx, st, req, bw, maxSheetRows)
 	default:
 		return 0, fmt.Errorf("export: unknown format %q", f)
 	}

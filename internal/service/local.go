@@ -679,8 +679,8 @@ func (l *Local) Rows(ctx context.Context, id CrawlID, req query.Request) (query.
 	return res, nil
 }
 
-// Export implements Exports for CSV and NDJSON; later phases add the
-// other formats.
+// Export implements Exports for CSV, NDJSON and XLSX; later phases add
+// the other formats.
 func (l *Local) Export(ctx context.Context, id CrawlID, req ExportRequest) (ExportResult, error) {
 	h, err := l.get(id)
 	if err != nil {
@@ -692,6 +692,8 @@ func (l *Local) Export(ctx context.Context, id CrawlID, req ExportRequest) (Expo
 		f = export.CSV
 	case ExportNDJSON:
 		f = export.NDJSON
+	case ExportXLSX:
+		f = export.XLSX
 	default:
 		return ExportResult{}, fmt.Errorf("export %s: %w", req.Format, ErrNotImplemented)
 	}
