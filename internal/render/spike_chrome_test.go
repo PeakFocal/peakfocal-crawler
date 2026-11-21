@@ -83,7 +83,13 @@ func spike(t *testing.T, graceful bool) {
 	}
 	allocCancel()
 
-	deadline := time.Now().Add(5 * time.Second)
+	// A CIM scan through PowerShell can take seconds on a cold Windows
+	// runner, so allow more time there.
+	wait := 5 * time.Second
+	if runtime.GOOS == "windows" {
+		wait = 20 * time.Second
+	}
+	deadline := time.Now().Add(wait)
 	for {
 		left, err := browserProcesses(profile)
 		require.NoError(t, err)
