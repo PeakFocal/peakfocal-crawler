@@ -72,7 +72,8 @@ func newRootCmd(stdout, stderr io.Writer) *cobra.Command {
 	}
 	root.RunE = func(cmd *cobra.Command, _ []string) error { return cmd.Help() }
 
-	root.AddCommand(newVersionCmd(opts), newCrawlCmd(opts), newResumeCmd(opts), newQueryCmd(opts), newExportCmd(opts))
+	root.AddCommand(newVersionCmd(opts), newCrawlCmd(opts), newResumeCmd(opts), newQueryCmd(opts), newExportCmd(opts),
+		newBrowserCmd(opts))
 	return root
 }
 

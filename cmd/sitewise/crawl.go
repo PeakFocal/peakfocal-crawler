@@ -41,6 +41,12 @@ type crawlFlags struct {
 	basicUser, proxy              string
 	output, failOn                string
 	quiet                         bool
+
+	render, viewport, browser              string
+	renderTabs                             int
+	renderTimeout, renderWaitCap, idleWait time.Duration
+	loadMedia, storeRendered, screenshots  bool
+	noSandbox, checkImages                 bool
 }
 
 func (f *crawlFlags) register(cmd *cobra.Command) {
@@ -76,6 +82,18 @@ func (f *crawlFlags) register(cmd *cobra.Command) {
 	fl.StringVarP(&f.output, "output", "o", "", "crawl file to write (default <host>-<timestamp>"+brand.FileExt+" in the current directory)")
 	fl.StringVar(&f.failOn, "fail-on", "", "exit with code 3 if findings at or above this severity exist: error, warning or notice")
 	fl.BoolVarP(&f.quiet, "quiet", "q", false, "no progress on stderr")
+	fl.StringVar(&f.render, "render", "", "JavaScript rendering: off (default), all, or auto (pages that look built by JavaScript)")
+	fl.IntVar(&f.renderTabs, "render-tabs", 0, "pages rendered at once in the browser (default 4)")
+	fl.StringVar(&f.viewport, "viewport", "", "rendering viewport: mobile (412x732, default) or desktop (1366x768)")
+	fl.StringVar(&f.browser, "browser", "", "browser binary for rendering (default: installed Chrome, Chromium or Edge, then the managed one)")
+	fl.DurationVar(&f.renderTimeout, "render-timeout", 0, "hard limit per rendered page (default 30s)")
+	fl.DurationVar(&f.renderWaitCap, "render-wait-cap", 0, "longest wait for network idle after the load event (default 5s)")
+	fl.DurationVar(&f.idleWait, "render-idle", 0, "how long at most two requests may be in flight to count as idle (default 500ms)")
+	fl.BoolVar(&f.loadMedia, "load-media", false, "let rendered pages load images, fonts and media (blocked by default)")
+	fl.BoolVar(&f.storeRendered, "store-rendered-html", false, "keep the rendered HTML of each page in the crawl file (compressed)")
+	fl.BoolVar(&f.screenshots, "screenshots", false, "keep a PNG of the viewport of each rendered page")
+	fl.BoolVar(&f.noSandbox, "no-sandbox", false, "run the browser without its sandbox; only for CI running as root (also "+service.EnvNoSandbox+"=1); never stored")
+	fl.BoolVar(&f.checkImages, "check-images", false, "request each image with HEAD for its status and file size")
 }
 
 func presetNames() string {
@@ -215,6 +233,7 @@ func (f *crawlFlags) buildConfig(ctx context.Context, cmd *cobra.Command, svc se
 	if set("proxy") {
 		c.Request.Proxy = f.proxy
 	}
+	f.applyRender(&c, set)
 	c.Request.BasicAuth.Password = os.Getenv(brand.EnvPrefix + "BASIC_AUTH_PASSWORD")
 	c.Request.ProxyUsername = os.Getenv(brand.EnvPrefix + "PROXY_USER")
 	c.Request.ProxyPassword = os.Getenv(brand.EnvPrefix + "PROXY_PASSWORD")
@@ -222,6 +241,44 @@ func (f *crawlFlags) buildConfig(ctx context.Context, cmd *cobra.Command, svc se
 		return c, usageError{err}
 	}
 	return c, nil
+}
+
+// applyRender copies the rendering flags the user set.
+func (f *crawlFlags) applyRender(c *config.CrawlConfig, set func(string) bool) {
+	if set("render") {
+		c.Render.Mode = config.RenderMode(f.render)
+	}
+	if set("render-tabs") {
+		c.Render.Tabs = f.renderTabs
+	}
+	if set("viewport") {
+		c.Render.Viewport = config.Viewport(f.viewport)
+	}
+	if set("browser") {
+		c.Render.BrowserPath = f.browser
+	}
+	if set("render-timeout") {
+		c.Render.Timeout = config.Duration(f.renderTimeout)
+	}
+	if set("render-wait-cap") {
+		c.Render.WaitCap = config.Duration(f.renderWaitCap)
+	}
+	if set("render-idle") {
+		c.Render.IdleWait = config.Duration(f.idleWait)
+	}
+	if set("load-media") {
+		c.Render.BlockMedia = !f.loadMedia
+	}
+	if set("store-rendered-html") {
+		c.Store.RenderedHTML = f.storeRendered
+	}
+	if set("screenshots") {
+		c.Render.Screenshot = f.screenshots
+	}
+	if set("check-images") {
+		c.Filters.CheckImages = f.checkImages
+	}
+	c.Render.NoSandbox = f.noSandbox || os.Getenv(service.EnvNoSandbox) == "1"
 }
 
 func readList(stdin io.Reader, path string) ([]string, error) {
@@ -331,7 +388,7 @@ func newCrawlCmd(opts *globalOptions) *cobra.Command {
 
 func newResumeCmd(opts *globalOptions) *cobra.Command {
 	var headers []string
-	var quiet bool
+	var quiet, noSandbox bool
 	var failOn string
 	cmd := &cobra.Command{
 		Use:   "resume <file>",
@@ -359,6 +416,7 @@ func newResumeCmd(opts *globalOptions) *cobra.Command {
 				ProxyUsername:     os.Getenv(brand.EnvPrefix + "PROXY_USER"),
 				ProxyPassword:     os.Getenv(brand.EnvPrefix + "PROXY_PASSWORD"),
 				Headers:           h,
+				NoSandbox:         noSandbox || os.Getenv(service.EnvNoSandbox) == "1",
 			}); err != nil {
 				_ = svc.Close(context.WithoutCancel(ctx), id)
 				return mapErr(err)
@@ -373,6 +431,7 @@ func newResumeCmd(opts *globalOptions) *cobra.Command {
 	cmd.Flags().StringArrayVar(&headers, "header", nil, `request header "Name: value" to add again (repeatable)`)
 	cmd.Flags().BoolVarP(&quiet, "quiet", "q", false, "no progress on stderr")
 	cmd.Flags().StringVar(&failOn, "fail-on", "", "exit with code 3 if findings at or above this severity exist: error, warning or notice")
+	cmd.Flags().BoolVar(&noSandbox, "no-sandbox", false, "run the browser without its sandbox; only for CI running as root; never stored")
 	return cmd
 }
 
@@ -392,8 +451,12 @@ func finishRun(ctx context.Context, cmd *cobra.Command, opts *globalOptions, svc
 		if !quiet && time.Since(lastPrint) >= time.Second {
 			lastPrint = time.Now()
 			c := st.Counters
-			_, _ = fmt.Fprintf(stderr, "%s: %d done, %d failed, %d skipped, %d queued, %d in flight, %.1f URLs/s\n",
-				st.State, c.Done, c.Failed, c.Skipped, c.Queued, c.InFlight, st.URLsPerSecond)
+			rendered := ""
+			if c.Rendered+c.RenderFailed > 0 {
+				rendered = fmt.Sprintf(", %d rendered, %d render failures", c.Rendered, c.RenderFailed)
+			}
+			_, _ = fmt.Fprintf(stderr, "%s: %d done, %d failed, %d skipped, %d queued, %d in flight%s, %.1f URLs/s\n",
+				st.State, c.Done, c.Failed, c.Skipped, c.Queued, c.InFlight, rendered, st.URLsPerSecond)
 		}
 		if st.State.Terminal() {
 			break
