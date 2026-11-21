@@ -8,6 +8,7 @@ import (
 	"errors"
 	"fmt"
 	"math"
+	"net"
 	"net/http"
 	"net/url"
 	"strconv"
@@ -19,6 +20,7 @@ import (
 
 	"github.com/cnu/sitewise/internal/config"
 	"github.com/cnu/sitewise/internal/fetch"
+	"github.com/cnu/sitewise/internal/netpolicy"
 	"github.com/cnu/sitewise/internal/parse"
 	"github.com/cnu/sitewise/internal/robots"
 	"github.com/cnu/sitewise/internal/store"
@@ -113,6 +115,11 @@ func (e *Engine) process(ctx context.Context, cl store.Claimed) (store.Op, store
 	}
 	resp, err := e.client.Do(ctx, req)
 	if err == nil && !cl.IsInternal && (resp.StatusCode == http.StatusMethodNotAllowed || resp.StatusCode == http.StatusNotImplemented) {
+		if e.limiter != nil {
+			if err := e.limiter.Wait(ctx); err != nil {
+				return nil, ""
+			}
+		}
 		resp, err = e.client.Do(ctx, fetch.Request{URL: cl.URL, NoBody: true, BeforeHop: e.beforeHop})
 	}
 	if err != nil {
@@ -500,8 +507,21 @@ func (e *Engine) fetchRobots(ctx context.Context, robotsURL string) (int, []byte
 		if err == nil && status != http.StatusTooManyRequests && status < 500 {
 			break
 		}
+		if err != nil && !retryable(err) {
+			break
+		}
 	}
 	return status, body, err
+}
+
+// retryable reports whether a robots.txt fetch error may pass: not a
+// network-policy refusal and not a name that does not exist.
+func retryable(err error) bool {
+	var dns *net.DNSError
+	if errors.Is(err, netpolicy.ErrBlocked) || (errors.As(err, &dns) && dns.IsNotFound) {
+		return false
+	}
+	return true
 }
 
 func (e *Engine) fetchRobotsOnce(ctx context.Context, robotsURL string) (int, []byte, error) {

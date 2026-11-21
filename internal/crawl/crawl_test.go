@@ -546,9 +546,11 @@ func TestPauseBeforeRunAndReseed(t *testing.T) {
 	out, err := h.eng.Run(ctx)
 	require.NoError(t, err)
 	assert.Equal(t, Paused, out, "a pause asked for during seeding applies to the run")
+	h.eng.Stop() // a stop that arrives after the run ended
+	h.eng.Prepare()
 	require.NoError(t, h.eng.Seed(ctx))
 	meta, _ = h.st.Meta(ctx)
-	assert.Equal(t, "1", meta[store.MetaSeeded])
+	assert.Equal(t, "1", meta[store.MetaSeeded], "Prepare cleared the stale stop")
 	out, err = h.eng.Run(ctx)
 	require.NoError(t, err)
 	assert.Equal(t, Completed, out)

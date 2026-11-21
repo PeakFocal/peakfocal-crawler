@@ -202,6 +202,11 @@ func (l *Local) Start(ctx context.Context, req StartRequest) (CrawlID, error) {
 		l.mu.Lock()
 		delete(l.crawls, id)
 		l.mu.Unlock()
+		h.mu.Lock()
+		if h.eng != nil {
+			h.eng.Close()
+		}
+		h.mu.Unlock()
 		_ = w.Close()
 		_ = st.Close()
 		return "", err
@@ -293,18 +298,22 @@ func (l *Local) launch(h *handle, seed bool) error {
 			return fmt.Errorf("resume: %w", err)
 		}
 	}
+	// Clear a pause or stop that reached the engine after its last run
+	// ended, and refetch robots.txt, before seeding or crawling again.
+	h.eng.Prepare()
 	ctx, cancel := context.WithCancel(context.Background())
 	h.cancel, h.done, h.running, h.err = cancel, make(chan struct{}), true, ""
 	h.state = StateRunning
 	h.rateFrom = time.Now()
-	if h.startedAt.IsZero() {
+	firstStart := h.startedAt.IsZero()
+	if firstStart {
 		h.startedAt = h.rateFrom
 	}
 	eng, done := h.eng, h.done
-	if seed && h.startedAt.Equal(h.rateFrom) {
+	if seed && firstStart {
 		if err := h.w.Submit(ctx, store.SetMeta{Key: store.MetaStartedAt, Value: strconv.FormatInt(h.startedAt.UnixMilli(), 10)}); err != nil {
 			cancel()
-			h.running, h.state, h.done = false, StateIdle, nil
+			h.running, h.state, h.done, h.startedAt = false, StateIdle, nil, time.Time{}
 			return fmt.Errorf("start: %w", err)
 		}
 	}
@@ -413,8 +422,8 @@ func (l *Local) SetSecrets(id CrawlID, s Secrets) error {
 	}
 	h.mu.Lock()
 	defer h.mu.Unlock()
-	if h.running {
-		return fmt.Errorf("crawl %q is running: %w", id, ErrState)
+	if h.running || h.closing {
+		return fmt.Errorf("crawl %q is running or closing: %w", id, ErrState)
 	}
 	h.secrets = s
 	if h.eng != nil {
@@ -468,6 +477,10 @@ func (l *Local) Stop(ctx context.Context, id CrawlID) error {
 		return err
 	}
 	h.mu.Lock()
+	if h.closing {
+		h.mu.Unlock()
+		return fmt.Errorf("crawl %q is closing: %w", id, ErrState)
+	}
 	if h.running {
 		h.eng.Stop()
 		h.mu.Unlock()

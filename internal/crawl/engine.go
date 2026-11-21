@@ -116,7 +116,6 @@ type Engine struct {
 	request atomic.Int32 // 0 none, 1 pause, 2 stop
 	wake    chan struct{}
 	running atomic.Bool
-	runs    atomic.Int32
 	// plainAuth allows credentials over http: the crawl itself started
 	// on http, so the user chose a cleartext site.
 	plainAuth bool
@@ -246,6 +245,18 @@ func (e *Engine) Pause() { e.ask(reqPause) }
 // requeued, then the analysis stage runs and Run returns Stopped.
 func (e *Engine) Stop() { e.ask(reqStop) }
 
+// Prepare readies the engine for a new Seed and Run: it clears a pause
+// or stop request left from an earlier run and drops the robots.txt
+// cache, so a transient failure in an earlier run does not block a host
+// for good. Call it before Seed or Run, never while Run is running.
+func (e *Engine) Prepare() {
+	if e.running.Load() {
+		return
+	}
+	e.request.Store(reqNone)
+	e.robots = robots.NewCache(e.fetchRobots)
+}
+
 func (e *Engine) ask(r int32) {
 	for {
 		cur := e.request.Load()
@@ -309,11 +320,6 @@ func (e *Engine) Run(ctx context.Context) (Outcome, error) {
 	// A pause or stop asked for before Run (during Seed) applies to this
 	// run; the request is cleared when the run ends.
 	defer e.request.Store(reqNone)
-	if e.runs.Add(1) > 1 {
-		// A new run fetches robots.txt again, so a transient failure in
-		// an earlier run does not block a host for good.
-		e.robots = robots.NewCache(e.fetchRobots)
-	}
 	e.c.fetched.Store(0)
 	e.phase.Store(PhaseRunning)
 	defer e.phase.Store(PhaseIdle)
@@ -481,6 +487,10 @@ loop:
 	go func() { wg.Wait(); close(done) }()
 	for f := range done {
 		finish(f)
+	}
+	if outcome == Paused && e.request.Load() == reqStop {
+		// A stop asked for while the pause wound down wins.
+		outcome = Stopped
 	}
 	// The end of a run must finish even when ctx is cancelled: requeue,
 	// analysis and the final state are what make the file resumable. The
