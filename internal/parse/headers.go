@@ -7,6 +7,8 @@ import (
 	"net/url"
 	"slices"
 	"strings"
+
+	"golang.org/x/text/language"
 )
 
 // ApplyHeaders records what the HTTP response headers say about a
@@ -183,4 +185,18 @@ func (p *PageData) Directives(agents ...string) Directives {
 		apply(v)
 	}
 	return d
+}
+
+// ValidHreflang reports whether an hreflang value is x-default or a
+// well-formed BCP 47 language tag (Google Search Central, "Tell Google
+// about localized versions of your page": the value is a language code
+// in ISO 639-1 format, optionally followed by a region in ISO 3166-1
+// Alpha 2 format). Rules judge the value further.
+func ValidHreflang(lang string) bool {
+	lang = strings.TrimSpace(lang)
+	if strings.EqualFold(lang, "x-default") {
+		return true
+	}
+	_, err := language.Parse(lang)
+	return err == nil
 }

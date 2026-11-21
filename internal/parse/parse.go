@@ -380,36 +380,29 @@ func appRoot(n *html.Node) string {
 	return label
 }
 
-// SimHash returns the 64-bit SimHash of a word list: each lower-cased
-// word 3-gram (or the words themselves when there are fewer than three)
-// is hashed with xxhash64 and votes on every bit. Texts that differ in a
-// few words have hashes a few bits apart.
+// SimHash returns the 64-bit SimHash (Charikar) of a word list. As in
+// Manku, Jain and Das Sarma ("Detecting near-duplicates for web
+// crawling", WWW 2007), the features are the words, lower-cased, each
+// weighted by how often it occurs: each word's xxhash64 votes on every bit
+// with its weight. Texts that differ in a few words have hashes a few bits
+// apart.
 func SimHash(words []string) uint64 {
 	if len(words) == 0 {
 		return 0
 	}
+	weight := map[string]int{}
+	for _, w := range words {
+		weight[strings.ToLower(w)]++
+	}
 	var v [64]int
-	add := func(s string) {
-		h := xxhash.Sum64String(s)
+	for w, n := range weight {
+		h := xxhash.Sum64String(w)
 		for i := range 64 {
 			if h&(1<<uint(i)) != 0 {
-				v[i]++
+				v[i] += n
 			} else {
-				v[i]--
+				v[i] -= n
 			}
-		}
-	}
-	lower := make([]string, len(words))
-	for i, w := range words {
-		lower[i] = strings.ToLower(w)
-	}
-	if len(lower) < 3 {
-		for _, w := range lower {
-			add(w)
-		}
-	} else {
-		for i := 0; i+3 <= len(lower); i++ {
-			add(lower[i] + " " + lower[i+1] + " " + lower[i+2])
 		}
 	}
 	var out uint64

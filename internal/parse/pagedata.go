@@ -74,9 +74,10 @@ type PageData struct {
 	// whitespace collapsed; equal hashes mean exact duplicate content.
 	ContentHash string `json:"content_hash"`
 
-	// SimHash is the 64-bit SimHash of the visible text (word 3-grams,
-	// lower case), for near-duplicate detection (Manku, Jain and Das
-	// Sarma, "Detecting near-duplicates for web crawling", WWW 2007).
+	// SimHash is the 64-bit SimHash of the visible text (lower-cased
+	// words weighted by frequency), for near-duplicate detection (Manku,
+	// Jain and Das Sarma, "Detecting near-duplicates for web crawling",
+	// WWW 2007).
 	SimHash uint64 `json:"simhash,omitempty"`
 
 	// ScriptCount counts <script> elements other than JSON-LD, inline or
