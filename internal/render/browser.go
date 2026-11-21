@@ -34,6 +34,8 @@ type System struct {
 	LookPath func(string) (string, error)
 	// IsFile reports whether an absolute path is an existing regular file.
 	IsFile func(string) bool
+	// Version asks a browser binary for its version; nil reports none.
+	Version func(ctx context.Context, path string) string
 }
 
 // HostSystem returns the System of the running process.
@@ -46,6 +48,7 @@ func HostSystem(goos string) System {
 			fi, err := os.Stat(p)
 			return err == nil && fi.Mode().IsRegular()
 		},
+		Version: browserVersion,
 	}
 }
 
@@ -85,8 +88,8 @@ func Candidates(goos string, getenv func(string) string) []string {
 }
 
 // FindBrowser resolves the browser binary: a configured path first, then
-// the EnvBrowser override, then installed browsers in Candidates order.
-// Steps 3 and 4 (managed chrome-headless-shell) arrive in Phase 2.
+// the EnvBrowser override, then installed browsers in Candidates order
+// (provisioning steps 1 and 2; Provisioner adds steps 3 and 4).
 func FindBrowser(ctx context.Context, sys System, configured string) (string, error) {
 	if err := ctx.Err(); err != nil {
 		return "", fmt.Errorf("find browser: %w", err)

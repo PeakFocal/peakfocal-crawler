@@ -1,0 +1,194 @@
+// SPDX-License-Identifier: Apache-2.0
+
+package render
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"io"
+	"log/slog"
+	"net"
+	"net/http"
+	"net/url"
+	"strings"
+	"sync"
+	"time"
+
+	"github.com/cnu/sitewise/internal/netpolicy"
+)
+
+// policyProxy is a local HTTP proxy that reaches the network only through
+// the network policy's dialer. Under the strict policy the browser sends
+// every request through it, so a page cannot make the browser connect to
+// an internal address: names are resolved and checked by the policy, and
+// the checked address is the one dialled (handoff section 12). Request
+// interception (see Pool) checks URLs before this; the proxy is the check
+// that a host name resolving to a private address cannot pass.
+type policyProxy struct {
+	ln      net.Listener
+	srv     *http.Server
+	policy  *netpolicy.Policy
+	tr      *http.Transport
+	log     *slog.Logger
+	refused sync.Map // "host:port" the policy refused
+	wg      sync.WaitGroup
+}
+
+func startProxy(policy *netpolicy.Policy, log *slog.Logger) (*policyProxy, error) {
+	var lc net.ListenConfig
+	ln, err := lc.Listen(context.Background(), "tcp", "127.0.0.1:0")
+	if err != nil {
+		return nil, fmt.Errorf("render proxy: %w", err)
+	}
+	p := &policyProxy{ln: ln, policy: policy, log: log}
+	p.tr = &http.Transport{
+		DialContext:           policy.DialContext,
+		Proxy:                 nil,
+		DisableCompression:    true,
+		MaxIdleConnsPerHost:   4,
+		IdleConnTimeout:       30 * time.Second,
+		ResponseHeaderTimeout: 30 * time.Second,
+		TLSHandshakeTimeout:   10 * time.Second,
+	}
+	p.srv = &http.Server{Handler: p, ReadHeaderTimeout: 10 * time.Second}
+	p.wg.Go(func() { _ = p.srv.Serve(ln) })
+	return p, nil
+}
+
+// URL is the proxy address for --proxy-server.
+func (p *policyProxy) URL() string { return "http://" + p.ln.Addr().String() }
+
+// Close stops the proxy and its connections.
+func (p *policyProxy) Close() error {
+	err := p.srv.Close()
+	p.tr.CloseIdleConnections()
+	p.wg.Wait()
+	if errors.Is(err, http.ErrServerClosed) {
+		return nil
+	}
+	return err
+}
+
+// wasRefused reports whether the policy refused a connection to hostport.
+func (p *policyProxy) wasRefused(hostport string) bool {
+	_, ok := p.refused.Load(strings.ToLower(hostport))
+	return ok
+}
+
+func (p *policyProxy) refuse(w http.ResponseWriter, hostport string, err error) {
+	p.refused.Store(strings.ToLower(hostport), struct{}{})
+	p.log.Debug("render proxy refused", "host", hostport, "err", err)
+	http.Error(w, "blocked by network policy", http.StatusForbidden)
+}
+
+// hopHeaders are removed when forwarding (RFC 9110 section 7.6.1).
+var hopHeaders = []string{"Connection", "Proxy-Connection", "Keep-Alive", "Proxy-Authenticate",
+	"Proxy-Authorization", "Te", "Trailer", "Transfer-Encoding", "Upgrade"}
+
+func (p *policyProxy) ServeHTTP(w http.ResponseWriter, r *http.Request) {
+	if r.Method == http.MethodConnect {
+		p.connect(w, r)
+		return
+	}
+	if !r.URL.IsAbs() {
+		http.Error(w, "proxy needs an absolute URL", http.StatusBadRequest)
+		return
+	}
+	hostport := withPort(r.URL.Host, r.URL.Scheme)
+	if err := p.policy.CheckURL(r.URL); err != nil {
+		p.refuse(w, hostport, err)
+		return
+	}
+	out := r.Clone(r.Context())
+	out.RequestURI = ""
+	for _, h := range hopHeaders {
+		out.Header.Del(h)
+	}
+	resp, err := p.tr.RoundTrip(out)
+	if err != nil {
+		if errors.Is(err, netpolicy.ErrBlocked) {
+			p.refuse(w, hostport, err)
+			return
+		}
+		http.Error(w, "proxy: "+err.Error(), http.StatusBadGateway)
+		return
+	}
+	defer resp.Body.Close()
+	for _, h := range hopHeaders {
+		resp.Header.Del(h)
+	}
+	for k, v := range resp.Header {
+		w.Header()[k] = v
+	}
+	w.WriteHeader(resp.StatusCode)
+	_, _ = io.Copy(w, resp.Body)
+}
+
+// connect tunnels a CONNECT request (HTTPS and WebSocket over TLS) to an
+// address the policy allows.
+func (p *policyProxy) connect(w http.ResponseWriter, r *http.Request) {
+	hostport := r.Host
+	if _, _, err := net.SplitHostPort(hostport); err != nil {
+		http.Error(w, "bad CONNECT target", http.StatusBadRequest)
+		return
+	}
+	if err := p.policy.CheckURL(&url.URL{Scheme: "https", Host: hostport}); err != nil {
+		p.refuse(w, hostport, err)
+		return
+	}
+	ctx, cancel := context.WithTimeout(r.Context(), 15*time.Second)
+	upstream, err := p.policy.DialContext(ctx, "tcp", hostport)
+	cancel()
+	if err != nil {
+		if errors.Is(err, netpolicy.ErrBlocked) {
+			p.refuse(w, hostport, err)
+			return
+		}
+		http.Error(w, "proxy: "+err.Error(), http.StatusBadGateway)
+		return
+	}
+	hj, ok := w.(http.Hijacker)
+	if !ok {
+		_ = upstream.Close()
+		http.Error(w, "proxy: hijacking unsupported", http.StatusInternalServerError)
+		return
+	}
+	client, buf, err := hj.Hijack()
+	if err != nil {
+		_ = upstream.Close()
+		return
+	}
+	if _, err := client.Write([]byte("HTTP/1.1 200 Connection Established\r\n\r\n")); err != nil {
+		_ = client.Close()
+		_ = upstream.Close()
+		return
+	}
+	if n := buf.Reader.Buffered(); n > 0 {
+		pending, _ := buf.Peek(n)
+		if _, err := upstream.Write(pending); err != nil {
+			_ = client.Close()
+			_ = upstream.Close()
+			return
+		}
+	}
+	p.wg.Go(func() {
+		done := make(chan struct{}, 2)
+		go func() { _, _ = io.Copy(upstream, client); done <- struct{}{} }()
+		go func() { _, _ = io.Copy(client, upstream); done <- struct{}{} }()
+		<-done
+		_ = client.Close()
+		_ = upstream.Close()
+		<-done
+	})
+}
+
+func withPort(host, scheme string) string {
+	if _, _, err := net.SplitHostPort(host); err == nil {
+		return host
+	}
+	if scheme == "https" || scheme == "wss" {
+		return net.JoinHostPort(strings.Trim(host, "[]"), "443")
+	}
+	return net.JoinHostPort(strings.Trim(host, "[]"), "80")
+}
