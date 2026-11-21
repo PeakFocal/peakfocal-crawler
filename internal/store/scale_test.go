@@ -60,11 +60,21 @@ func TestScale(t *testing.T) {
 			(i * 104729) % 5000, printf('%016x', (i * 2654435761) % 4294967296), 'en'
 		FROM n`
 	require.NoError(t, w.Exec(ctx, rawExec{sql: gen, args: []any{n}}))
+	// Two links per page, so the analysis stage has inlinks to count.
+	links := `INSERT INTO links(source_id, target_id, target_url, source, element, anchor, is_internal, ordinal)
+		SELECT id, 1 + (id * 7) % ?, 'https://scale.test/x', 'raw', 'a', 'link', 1, 0 FROM urls
+		UNION ALL SELECT id, 1 + (id * 13) % ?, 'https://scale.test/y', 'raw', 'a', 'link', 1, 1 FROM urls`
+	require.NoError(t, w.Exec(ctx, rawExec{sql: links, args: []any{n, n}}))
+	t.Logf("generated %d rows and %d links in %s", n, 2*n, time.Since(start).Round(time.Millisecond))
+	start = time.Now()
+	require.NoError(t, w.Exec(ctx, Finalize{}))
+	t.Logf("analysis stage (Finalize): %s", time.Since(start).Round(time.Millisecond))
+	start = time.Now()
 	require.NoError(t, w.Close())
 	require.NoError(t, s.Close())
 	info, err := os.Stat(path)
 	require.NoError(t, err)
-	t.Logf("generated %d rows in %s; file %.0f MB", n, time.Since(start).Round(time.Millisecond), float64(info.Size())/(1<<20))
+	t.Logf("closed in %s; file %.0f MB", time.Since(start).Round(time.Millisecond), float64(info.Size())/(1<<20))
 
 	var before runtime.MemStats
 	runtime.GC()
