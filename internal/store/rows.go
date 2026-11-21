@@ -63,6 +63,21 @@ type URLRow struct {
 	UniqueInlinks      int
 	Outlinks           int
 	RenderState        string
+	// Copies of the raw PageFieldsRow, written in the same operation, so
+	// the URL grid can sort on them through an index (ADR 0021).
+	Title             *string
+	TitleLength       *int
+	MetaDescription   *string
+	DescriptionLength *int
+	H1                *string
+	H1Count           *int
+	Canonical         *string
+	CanonicalHeader   *string
+	MetaRobots        *string
+	XRobotsTag        *string
+	WordCount         *int
+	ContentHash       *string
+	Lang              *string
 }
 
 // PageFieldsRow is one row of page_fields: the parsed fields of a page from
