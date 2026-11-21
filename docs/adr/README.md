@@ -1,6 +1,6 @@
 # Architecture decision records
 
-One record per settled decision in handoff section 3. Phase 0 adds records for the three unpinned library choices (MCP SDK, HTML-to-Markdown converter, main-content extractor).
+One record per settled decision in handoff section 3, plus records added in Phase 0 for the three unpinned library choices and the defaults adopted while building the foundation.
 
 - [0001 Language](0001-language.md)
 - [0002 Desktop framework](0002-desktop-framework.md)
@@ -17,3 +17,6 @@ One record per settled decision in handoff section 3. Phase 0 adds records for t
 - [0013 LLM use](0013-llm-use.md)
 - [0014 Scoring](0014-scoring.md)
 - [0015 MCP surface](0015-mcp-surface.md)
+- [0016 MCP SDK](0016-mcp-sdk.md)
+- [0017 HTML-to-Markdown converter](0017-html-to-markdown.md)
+- [0018 Main-content extractor](0018-main-content-extractor.md)
