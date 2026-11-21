@@ -1,0 +1,517 @@
+// SPDX-License-Identifier: Apache-2.0
+
+// Package crawl is the crawl engine (handoff section 5): a frontier in the
+// crawl file, a scheduler that claims queued URLs breadth-first, N workers
+// that check robots.txt and fetch through per-host slots and an optional
+// rate cap, an inline stage that parses each page and decides its
+// indexability, and the single store writer that commits results in
+// batches. Pause, stop and cancellation leave the frontier consistent, so
+// a crawl resumes from its file after a pause, a restart or a crash.
+package crawl
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"log/slog"
+	"net/url"
+	"regexp"
+	"sync"
+	"sync/atomic"
+	"time"
+
+	"github.com/klauspost/compress/zstd"
+	"golang.org/x/time/rate"
+
+	"github.com/cnu/sitewise/internal/config"
+	"github.com/cnu/sitewise/internal/fetch"
+	"github.com/cnu/sitewise/internal/netpolicy"
+	"github.com/cnu/sitewise/internal/robots"
+	"github.com/cnu/sitewise/internal/store"
+	"github.com/cnu/sitewise/internal/urlx"
+)
+
+// Phase is what the engine is doing, reported in Stats.
+type Phase string
+
+// Phases. They map onto the service lifecycle states.
+const (
+	PhaseIdle      Phase = "idle"
+	PhaseRunning   Phase = "running"
+	PhasePausing   Phase = "pausing"
+	PhaseStopping  Phase = "stopping"
+	PhaseAnalysing Phase = "analysing"
+)
+
+// Outcome is how Run ended.
+type Outcome string
+
+// Outcomes.
+const (
+	// Completed: the frontier is exhausted (or limits reached) and the
+	// analysis stage ran.
+	Completed Outcome = "completed"
+	// Paused: Pause was called; in-flight URLs finished, the rest stay
+	// queued.
+	Paused Outcome = "paused"
+	// Stopped: Stop was called; in-flight URLs were returned to the queue
+	// and the analysis stage ran on what was fetched.
+	Stopped Outcome = "stopped"
+	// Cancelled: the context ended; in-flight URLs were returned to the
+	// queue and nothing else ran.
+	Cancelled Outcome = "cancelled"
+)
+
+// Options configure an Engine.
+type Options struct {
+	Store  *store.Store
+	Writer *store.Writer
+	Config config.CrawlConfig
+	Logger *slog.Logger
+	// Net replaces the system resolver and dialer (tests).
+	Net netpolicy.Options
+}
+
+// Stats is a snapshot of the engine's counters.
+type Stats struct {
+	Phase           Phase
+	Discovered      int64
+	Queued          int64
+	InFlight        int64
+	Done            int64
+	Failed          int64
+	Skipped         int64
+	BytesDownloaded int64
+	// Fetched counts responses received in this process, for rates.
+	Fetched int64
+}
+
+type counters struct {
+	discovered, queued, inFlight, done, failed, skipped, bytes, fetched atomic.Int64
+}
+
+// Engine runs one crawl. Run may be called again after it returns, to
+// resume; it must not run twice at once.
+type Engine struct {
+	cfg     config.CrawlConfig
+	st      *store.Store
+	w       *store.Writer
+	log     *slog.Logger
+	policy  *netpolicy.Policy
+	client  *fetch.Client
+	robots  *robots.Cache
+	scope   urlx.Scope
+	seeds   map[string]bool // hosts of list and sitemap seeds
+	follow  bool
+	norm    urlx.Options
+	include []*regexp.Regexp
+	exclude []*regexp.Regexp
+	token   string
+	limiter *rate.Limiter
+	hosts   *hosts
+	zenc    *zstd.Encoder
+
+	c       counters
+	phase   atomic.Value // Phase
+	request atomic.Int32 // 0 none, 1 pause, 2 stop
+	wake    chan struct{}
+	running atomic.Bool
+
+	fatalMu sync.Mutex
+	fatal   error
+}
+
+const (
+	reqNone int32 = iota
+	reqPause
+	reqStop
+)
+
+// New builds an engine for cfg, which must be valid.
+func New(opts Options) (*Engine, error) {
+	cfg := opts.Config
+	if err := cfg.Validate(); err != nil {
+		return nil, fmt.Errorf("crawl: %w", err)
+	}
+	if opts.Store == nil || opts.Writer == nil {
+		return nil, errors.New("crawl: a store and its writer are required")
+	}
+	log := opts.Logger
+	if log == nil {
+		log = slog.New(slog.DiscardHandler)
+	}
+	e := &Engine{
+		cfg: cfg, st: opts.Store, w: opts.Writer, log: log,
+		norm:   urlx.Options{StripParams: cfg.Filters.StripParams},
+		token:  cfg.RobotsToken(),
+		hosts:  newHosts(cfg.Speed.PerHost),
+		follow: cfg.Mode == config.ModeSpider,
+		seeds:  map[string]bool{},
+		wake:   make(chan struct{}, 1),
+	}
+	e.phase.Store(PhaseIdle)
+	for _, re := range cfg.Filters.Include {
+		e.include = append(e.include, regexp.MustCompile(re))
+	}
+	for _, re := range cfg.Filters.Exclude {
+		e.exclude = append(e.exclude, regexp.MustCompile(re))
+	}
+	if cfg.Speed.MaxURLsPerSecond > 0 {
+		e.limiter = rate.NewLimiter(rate.Limit(cfg.Speed.MaxURLsPerSecond), 1)
+	}
+	if cfg.Mode == config.ModeSpider {
+		start, err := urlx.Parse(cfg.StartURL, nil, e.norm)
+		if err != nil {
+			return nil, fmt.Errorf("crawl: start URL: %w", err)
+		}
+		e.scope = urlx.NewScope(start, cfg.Scope)
+	} else {
+		for _, s := range cfg.URLs {
+			if u, err := urlx.Parse(s, nil, e.norm); err == nil {
+				e.seeds[u.Host] = true
+			}
+		}
+		if u, err := urlx.Parse(cfg.SitemapURL, nil, e.norm); err == nil && cfg.Mode == config.ModeSitemap {
+			e.seeds[u.Host] = true
+		}
+	}
+	e.policy = netpolicy.New(cfg.Network, opts.Net)
+	client, err := fetch.New(fetch.Options{
+		UserAgent: cfg.UserAgent(), Headers: cfg.Request.Headers, Timeout: cfg.Limits.RequestTimeout.D(),
+		MaxBytes: cfg.Limits.MaxResponseBytes, MaxRedirects: cfg.Limits.MaxRedirects, Policy: e.policy,
+		BasicAuthUser: cfg.Request.BasicAuth.Username, BasicAuthPassword: cfg.Request.BasicAuth.Password,
+		Proxy: cfg.Request.Proxy, ProxyUser: cfg.Request.ProxyUsername, ProxyPassword: cfg.Request.ProxyPassword,
+		Cookies: cfg.Request.Cookies, Private: e.internal, MaxConnsPerHost: cfg.Speed.PerHost, StripParams: cfg.Filters.StripParams,
+	})
+	if err != nil {
+		return nil, fmt.Errorf("crawl: %w", err)
+	}
+	e.client = client
+	e.robots = robots.NewCache(e.fetchRobots)
+	if cfg.Store.RawHTML {
+		e.zenc, err = zstd.NewWriter(nil, zstd.WithEncoderConcurrency(1))
+		if err != nil {
+			return nil, fmt.Errorf("crawl: zstd: %w", err)
+		}
+	}
+	return e, nil
+}
+
+// Close releases the engine's connections.
+func (e *Engine) Close() {
+	e.client.Close()
+	if e.zenc != nil {
+		_ = e.zenc.Close()
+	}
+}
+
+// internal reports whether u belongs to the crawl: the scope in spider
+// mode, the seed hosts in list and sitemap mode.
+func (e *Engine) internal(u *url.URL) bool {
+	if e.cfg.Mode == config.ModeSpider {
+		return e.scope.Contains(u)
+	}
+	return e.seeds[u.Host]
+}
+
+// Stats returns the current counters.
+func (e *Engine) Stats() Stats {
+	p, _ := e.phase.Load().(Phase)
+	return Stats{
+		Phase: p, Discovered: e.c.discovered.Load(), Queued: e.c.queued.Load(), InFlight: e.c.inFlight.Load(),
+		Done: e.c.done.Load(), Failed: e.c.failed.Load(), Skipped: e.c.skipped.Load(),
+		BytesDownloaded: e.c.bytes.Load(), Fetched: e.c.fetched.Load(),
+	}
+}
+
+// Pause asks a running crawl to stop claiming URLs; Run returns Paused
+// once in-flight URLs finish.
+func (e *Engine) Pause() { e.ask(reqPause) }
+
+// Stop asks a running crawl to end: in-flight requests are cancelled and
+// requeued, then the analysis stage runs and Run returns Stopped.
+func (e *Engine) Stop() { e.ask(reqStop) }
+
+func (e *Engine) ask(r int32) {
+	for {
+		cur := e.request.Load()
+		if cur >= r || e.request.CompareAndSwap(cur, r) {
+			break
+		}
+	}
+	select {
+	case e.wake <- struct{}{}:
+	default:
+	}
+}
+
+func (e *Engine) setFatal(err error) {
+	e.fatalMu.Lock()
+	defer e.fatalMu.Unlock()
+	if e.fatal == nil {
+		e.fatal = err
+	}
+}
+
+func (e *Engine) fatalErr() error {
+	e.fatalMu.Lock()
+	defer e.fatalMu.Unlock()
+	return e.fatal
+}
+
+// LoadCounts initialises the counters from the crawl file, for a resumed
+// crawl.
+func (e *Engine) LoadCounts(ctx context.Context) error {
+	c, err := e.st.Counts(ctx)
+	if err != nil {
+		return err
+	}
+	e.c.discovered.Store(c.Total)
+	e.c.queued.Store(c.Queued + c.Fetching)
+	e.c.done.Store(c.Done)
+	e.c.failed.Store(c.Failed)
+	e.c.skipped.Store(c.Skipped)
+	return nil
+}
+
+type finished struct {
+	id      int64
+	depth   int
+	requeue bool
+}
+
+// Run crawls until the frontier is exhausted, Pause or Stop is called, or
+// ctx ends. Store failures end it with an error; errors on single URLs
+// are recorded on those URLs.
+func (e *Engine) Run(ctx context.Context) (Outcome, error) {
+	if !e.running.CompareAndSwap(false, true) {
+		return "", errors.New("crawl: already running")
+	}
+	defer e.running.Store(false)
+	e.request.Store(reqNone)
+	e.phase.Store(PhaseRunning)
+	defer e.phase.Store(PhaseIdle)
+	if err := e.w.Submit(ctx, store.SetMeta{Key: store.MetaState, Value: "running"}); err != nil {
+		return "", fmt.Errorf("crawl: %w", err)
+	}
+	counts, err := e.st.Counts(ctx)
+	if err != nil {
+		return "", fmt.Errorf("crawl: %w", err)
+	}
+	fetchedInternal := counts.FetchedInternal
+
+	runCtx, cancelRun := context.WithCancel(ctx)
+	defer cancelRun()
+	workers := e.cfg.Speed.Workers
+	work := make(chan store.Claimed)
+	done := make(chan finished, workers*4)
+	var wg sync.WaitGroup
+	for range workers {
+		wg.Go(func() {
+			for cl := range work {
+				done <- e.work(runCtx, cl)
+			}
+		})
+	}
+
+	inflight := map[int64]int{} // claimed and not finished: id -> depth
+	var pending []store.Claimed // claimed, not yet handed to a worker
+	var requeue []int64
+	lastCount := time.Time{}
+	var deferredTimer *time.Timer
+	outcome := Completed
+
+	minInflight := func() int {
+		m := -1
+		for _, d := range inflight {
+			if m < 0 || d < m {
+				m = d
+			}
+		}
+		return m
+	}
+	finish := func(f finished) {
+		delete(inflight, f.id)
+		e.c.inFlight.Add(-1)
+		if f.requeue {
+			requeue = append(requeue, f.id)
+		}
+	}
+
+loop:
+	for {
+		if err := e.fatalErr(); err != nil {
+			cancelRun()
+			outcome = Cancelled
+			break
+		}
+		switch e.request.Load() {
+		case reqPause:
+			outcome = Paused
+			break loop
+		case reqStop:
+			outcome = Stopped
+			break loop
+		}
+		if ctx.Err() != nil {
+			outcome = Cancelled
+			break
+		}
+		// Hand claimed URLs to idle workers.
+		for len(pending) > 0 {
+			select {
+			case work <- pending[0]:
+				pending = pending[1:]
+				continue
+			default:
+			}
+			break
+		}
+		// Claim more when the local buffer runs low.
+		var wait <-chan time.Time
+		if len(pending) < workers {
+			limit := 2*workers - len(pending)
+			externalOnly := false
+			if maxURLs := int64(e.cfg.Limits.MaxURLs); maxURLs > 0 {
+				left := maxURLs - fetchedInternal
+				if left <= 0 {
+					externalOnly = true
+				} else if int64(limit) > left {
+					limit = int(left)
+				}
+			}
+			var res store.ClaimResult
+			count := time.Since(lastCount) > time.Second
+			op := store.ClaimURLs{Limit: limit, MaxDepth: minInflight(), Now: time.Now().UnixMilli(), ExternalOnly: externalOnly, Count: count, Result: &res}
+			if err := e.w.Exec(context.WithoutCancel(ctx), op); err != nil {
+				e.setFatal(fmt.Errorf("claim: %w", err))
+				continue
+			}
+			e.c.discovered.Store(res.MaxID)
+			if count {
+				e.c.queued.Store(res.Queued)
+				lastCount = time.Now()
+			}
+			for _, cl := range res.URLs {
+				inflight[cl.ID] = cl.Depth
+				e.c.inFlight.Add(1)
+				if cl.IsInternal {
+					fetchedInternal++
+				}
+			}
+			pending = append(pending, res.URLs...)
+			if len(res.URLs) > 0 {
+				continue
+			}
+			if len(inflight) == 0 {
+				switch {
+				case res.MinDepth < 0:
+					break loop
+				case res.NextAt > 0:
+					d := time.Until(time.UnixMilli(res.NextAt))
+					if d < 0 {
+						d = 0
+					}
+					if deferredTimer != nil {
+						deferredTimer.Stop()
+					}
+					deferredTimer = time.NewTimer(d)
+					wait = deferredTimer.C
+				default:
+					break loop
+				}
+			}
+		}
+		select {
+		case f := <-done:
+			finish(f)
+		case <-e.wake:
+		case <-ctx.Done():
+		case <-wait:
+		}
+	}
+	if deferredTimer != nil {
+		deferredTimer.Stop()
+	}
+	switch outcome {
+	case Stopped, Cancelled:
+		e.phase.Store(PhaseStopping)
+		cancelRun()
+	case Paused:
+		e.phase.Store(PhasePausing)
+	}
+	// Unclaimed buffer and everything in flight goes back to the queue or
+	// finishes.
+	for _, cl := range pending {
+		requeue = append(requeue, cl.ID)
+		delete(inflight, cl.ID)
+		e.c.inFlight.Add(-1)
+	}
+	close(work)
+	go func() { wg.Wait(); close(done) }()
+	for f := range done {
+		finish(f)
+	}
+	wctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 30*time.Second)
+	defer cancel()
+	if len(requeue) > 0 {
+		if err := e.w.Exec(wctx, store.Requeue{IDs: requeue}); err != nil {
+			e.setFatal(err)
+		}
+	}
+	if err := e.fatalErr(); err != nil {
+		return Cancelled, fmt.Errorf("crawl: store failure: %w", err)
+	}
+	if outcome == Completed || outcome == Stopped {
+		e.phase.Store(PhaseAnalysing)
+		if err := e.w.Submit(wctx, store.SetMeta{Key: store.MetaState, Value: "analysing"}); err != nil {
+			return outcome, fmt.Errorf("crawl: %w", err)
+		}
+		if err := e.w.Exec(wctx, store.Finalize{}); err != nil {
+			return outcome, fmt.Errorf("crawl: analysis: %w", err)
+		}
+	}
+	state := map[Outcome]string{Completed: "complete", Stopped: "complete", Paused: "paused", Cancelled: "interrupted"}[outcome]
+	if err := e.w.Submit(wctx, store.SetMeta{Key: store.MetaState, Value: state}); err != nil {
+		return outcome, fmt.Errorf("crawl: %w", err)
+	}
+	if outcome == Completed || outcome == Stopped {
+		if err := e.w.Submit(wctx, store.SetMeta{Key: store.MetaEndedAt, Value: fmt.Sprint(time.Now().UnixMilli())}); err != nil {
+			return outcome, fmt.Errorf("crawl: %w", err)
+		}
+	}
+	if err := e.w.Flush(wctx); err != nil {
+		return outcome, fmt.Errorf("crawl: %w", err)
+	}
+	if c, err := e.st.Counts(wctx); err == nil {
+		e.c.queued.Store(c.Queued)
+		e.c.discovered.Store(c.Total)
+	}
+	return outcome, nil
+}
+
+// work processes one claimed URL and submits its result.
+func (e *Engine) work(ctx context.Context, cl store.Claimed) finished {
+	f := finished{id: cl.ID, depth: cl.Depth}
+	op, state := e.process(ctx, cl)
+	if op == nil {
+		f.requeue = true
+		return f
+	}
+	// The result must be written even if the crawl is being cancelled:
+	// the work is done.
+	if err := e.w.Submit(context.WithoutCancel(ctx), op); err != nil {
+		e.setFatal(err)
+		f.requeue = true
+		return f
+	}
+	switch state {
+	case store.StateDone:
+		e.c.done.Add(1)
+	case store.StateFailed:
+		e.c.failed.Add(1)
+	case store.StateSkipped:
+		e.c.skipped.Add(1)
+	}
+	return f
+}

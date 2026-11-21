@@ -1,0 +1,457 @@
+// SPDX-License-Identifier: Apache-2.0
+
+package crawl
+
+import (
+	"bytes"
+	"context"
+	"math"
+	"net/http"
+	"net/url"
+	"strconv"
+	"strings"
+	"time"
+	"unicode/utf8"
+
+	"golang.org/x/text/language"
+
+	"github.com/cnu/sitewise/internal/config"
+	"github.com/cnu/sitewise/internal/fetch"
+	"github.com/cnu/sitewise/internal/parse"
+	"github.com/cnu/sitewise/internal/store"
+	"github.com/cnu/sitewise/internal/urlx"
+)
+
+// Skip reasons stored in urls.skip_reason.
+const (
+	SkipBlockedByRobots    = "blocked_by_robots"
+	SkipMaxDepth           = "max_depth"
+	SkipExcluded           = "excluded_by_filter"
+	SkipNotIncluded        = "not_included_by_filter"
+	SkipExternalNotChecked = "external_not_checked"
+)
+
+// Discovery sources stored in urls.discovered_via.
+const (
+	ViaStart      = "start"
+	ViaList       = "list"
+	ViaSitemap    = "sitemap"
+	ViaLink       = "link"
+	ViaRedirect   = "redirect"
+	ViaCanonical  = "canonical"
+	ViaHreflang   = "hreflang"
+	ViaPagination = "pagination"
+)
+
+func ptr[T any](v T) *T { return &v }
+
+func strPtr(s string) *string {
+	if s == "" {
+		return nil
+	}
+	return &s
+}
+
+// process fetches one claimed URL and returns the operation recording
+// the outcome, with the URL's resulting state. A nil operation means the
+// crawl is being cancelled and the URL goes back to the queue.
+func (e *Engine) process(ctx context.Context, cl store.Claimed) (store.Op, store.URLState) {
+	u, err := url.Parse(cl.URL)
+	if err != nil {
+		return e.failed(cl, nil, err), store.StateFailed
+	}
+	res := &store.Result{URLID: cl.ID, Attempts: cl.Attempts + 1}
+
+	// robots.txt (RFC 9309) for internal and external URLs alike.
+	rf, err := e.robots.Get(ctx, u)
+	if err != nil {
+		return nil, ""
+	}
+	verdict := rf.Match(e.token, u)
+	res.RobotsAllowed = ptr(verdict.Allowed)
+	if !verdict.Allowed || verdict.Line > 0 {
+		res.RobotsLine = ptr(verdict.String())
+	}
+	if !verdict.Allowed && e.cfg.Robots == config.RobotsRespect {
+		res.State, res.SkipReason = store.StateSkipped, ptr(SkipBlockedByRobots)
+		if cl.IsInternal {
+			res.Indexable, res.IndexabilityReason = ptr(false), ptr(ReasonBlockedByRobots)
+		}
+		return res, store.StateSkipped
+	}
+
+	release, err := e.hosts.acquire(ctx, u.Host)
+	if err != nil {
+		return nil, ""
+	}
+	defer release()
+	if e.limiter != nil {
+		if err := e.limiter.Wait(ctx); err != nil {
+			return nil, ""
+		}
+	}
+	req := fetch.Request{URL: cl.URL}
+	if !cl.IsInternal {
+		req.Method, req.NoBody = http.MethodHead, true
+	}
+	resp, err := e.client.Do(ctx, req)
+	if err == nil && !cl.IsInternal && (resp.StatusCode == http.StatusMethodNotAllowed || resp.StatusCode == http.StatusNotImplemented) {
+		resp, err = e.client.Do(ctx, fetch.Request{URL: cl.URL, NoBody: true})
+	}
+	if err != nil {
+		if ctx.Err() != nil {
+			return nil, ""
+		}
+		return e.failed(cl, res, err), store.StateFailed
+	}
+	e.c.fetched.Add(1)
+	e.c.bytes.Add(resp.TransferSize)
+
+	// Back off on 429 and 503 (handoff section 7), honouring Retry-After.
+	if (resp.StatusCode == http.StatusTooManyRequests || resp.StatusCode == http.StatusServiceUnavailable) &&
+		cl.Attempts < e.cfg.Speed.MaxRetries {
+		delay := time.Duration(math.Pow(2, float64(cl.Attempts))) * time.Second
+		if resp.HasRetryAfter {
+			delay = resp.RetryAfter
+		}
+		if maxB := e.cfg.Speed.MaxBackoff.D(); maxB > 0 && delay > maxB {
+			delay = maxB
+		}
+		until := time.Now().Add(delay)
+		e.hosts.backoff(u.Host, until)
+		return store.Retry{URLID: cl.ID, NotBefore: until.UnixMilli(), Attempts: cl.Attempts + 1, StatusCode: resp.StatusCode,
+			Error: http.StatusText(resp.StatusCode) + ": retry scheduled"}, store.StateQueued
+	}
+
+	res.State = store.StateDone
+	res.StatusCode = ptr(resp.StatusCode)
+	res.ContentType = strPtr(resp.ContentType)
+	res.ResponseMS = ptr(resp.Duration.Milliseconds())
+	res.FetchedAt = ptr(resp.FetchedAt.UnixMilli())
+	if resp.Body != nil || cl.IsInternal && !fetch.IsRedirect(resp.StatusCode) {
+		res.ContentLength, res.TransferSize = ptr(resp.ContentLength), ptr(resp.TransferSize)
+	}
+	if resp.FinalURL != "" {
+		res.FinalURL = ptr(resp.FinalURL)
+	}
+	res.RedirectCount = len(resp.Hops)
+	for i, h := range resp.Hops {
+		res.Hops = append(res.Hops, store.RedirectHop{Hop: i + 1, FromURL: h.From, ToURL: h.To, StatusCode: h.Status})
+	}
+	var errs []string
+	if resp.RedirectError != "" {
+		errs = append(errs, resp.RedirectError)
+	}
+	if resp.Truncated {
+		errs = append(errs, "response exceeded the size limit; the first "+formatBytes(e.cfg.Limits.MaxResponseBytes)+" were parsed")
+	}
+	res.Error = strPtr(strings.Join(errs, "; "))
+	if !cl.IsInternal {
+		return res, store.StateDone
+	}
+
+	disc := newDiscovery(e, cl)
+	if len(resp.Hops) > 0 {
+		disc.add(resp.Hops[0].To, ViaRedirect)
+	}
+	page := &parse.PageData{Source: parse.SourceRaw, URL: cl.URL}
+	if resp.IsHTML() && resp.Body != nil {
+		p, err := parse.Parse(ctx, bytes.NewReader(resp.Body), u, parse.SourceRaw)
+		if err != nil {
+			if ctx.Err() != nil {
+				return nil, ""
+			}
+			res.Error = strPtr(strings.Join(append(errs, err.Error()), "; "))
+		} else {
+			page = p
+		}
+	}
+	parse.ApplyHeaders(page, resp.Header, u)
+	dirs := page.Directives(IndexAgents()...)
+	norm := func(list []string) []string {
+		var out []string
+		for _, s := range list {
+			if n, err := urlx.Normalize(s, nil, e.norm); err == nil {
+				out = append(out, n)
+			} else {
+				out = append(out, s)
+			}
+		}
+		return out
+	}
+	heads, hdrs := norm(page.Canonicals), norm(page.HeaderCanonicals)
+	ok, reason := indexability(indexInput{URL: cl.URL, Status: resp.StatusCode, Noindex: dirs.Noindex, HeadCanonicals: heads, HTTPCanonicals: hdrs})
+	res.Indexable, res.IndexabilityReason = ptr(ok), strPtr(reason)
+
+	if resp.IsHTML() && resp.Body != nil {
+		res.Raw = e.fields(page, resp, dirs, heads, hdrs)
+		ok2xx := resp.StatusCode >= 200 && resp.StatusCode < 300
+		e.children(res, page, disc, ok2xx)
+		if ok2xx {
+			for _, c := range heads {
+				disc.add(c, ViaCanonical)
+			}
+			if page.Pagination.Next != "" {
+				disc.add(page.Pagination.Next, ViaPagination)
+			}
+			if page.Pagination.Prev != "" {
+				disc.add(page.Pagination.Prev, ViaPagination)
+			}
+		}
+		if e.zenc != nil {
+			res.Body = &store.BodyRow{Kind: store.BodyRawHTML, Encoding: "zstd", Size: int64(len(resp.Body)), Data: e.zenc.EncodeAll(resp.Body, nil)}
+		}
+	}
+	for _, c := range hdrs {
+		disc.add(c, ViaCanonical)
+	}
+	for i, h := range page.HeaderHreflang {
+		res.Hreflang = append(res.Hreflang, e.hreflang(h, store.SourceHeader, disc, i))
+	}
+	res.Discovered = disc.urls
+	return res, store.StateDone
+}
+
+func formatBytes(n int64) string {
+	if n%(1<<20) == 0 {
+		return strconv.FormatInt(n>>20, 10) + " MB"
+	}
+	return strconv.FormatInt(n, 10) + " bytes"
+}
+
+func (e *Engine) failed(cl store.Claimed, res *store.Result, err error) *store.Result {
+	if res == nil {
+		res = &store.Result{URLID: cl.ID, Attempts: cl.Attempts + 1}
+	}
+	res.State = store.StateFailed
+	res.Error = ptr(err.Error())
+	if cl.IsInternal {
+		res.Indexable, res.IndexabilityReason = ptr(false), ptr(ReasonFetchError)
+	}
+	return res
+}
+
+// fields builds the raw page_fields row.
+func (e *Engine) fields(p *parse.PageData, resp *fetch.Response, d parse.Directives, heads, hdrs []string) *store.PageFieldsRow {
+	f := &store.PageFieldsRow{Source: store.SourceRaw, TitleCount: len(p.Titles), DescriptionCount: len(p.Descriptions),
+		CanonicalCount: len(p.Canonicals), Noindex: d.Noindex, Nofollow: d.Nofollow, ImageCount: len(p.Images),
+		StructuredBlocks: len(p.StructuredData)}
+	if len(p.Titles) > 0 {
+		f.Title, f.TitleLength = ptr(p.Title), ptr(utf8.RuneCountInString(p.Title))
+	}
+	if len(p.Descriptions) > 0 {
+		f.MetaDescription, f.DescriptionLength = ptr(p.MetaDescription), ptr(utf8.RuneCountInString(p.MetaDescription))
+	}
+	for _, h := range p.Headings {
+		switch h.Level {
+		case 1:
+			if f.H1Count == 0 {
+				f.H1 = ptr(h.Text)
+			}
+			f.H1Count++
+		case 2:
+			f.H2Count++
+		}
+	}
+	if len(heads) > 0 {
+		f.Canonical = ptr(heads[0])
+	}
+	if len(hdrs) > 0 {
+		f.CanonicalHeader = ptr(hdrs[0])
+	}
+	var metas []string
+	for _, m := range p.Robots {
+		if m.Name == "robots" {
+			metas = append(metas, m.Content)
+		} else {
+			metas = append(metas, m.Name+": "+m.Content)
+		}
+	}
+	f.MetaRobots = strPtr(strings.Join(metas, " | "))
+	f.XRobotsTag = strPtr(strings.Join(p.XRobotsTags, " | "))
+	f.Lang = strPtr(p.Lang)
+	f.Charset = strPtr(resp.Charset)
+	f.WordCount = ptr(p.WordCount)
+	f.ContentHash = strPtr(p.ContentHash)
+	f.RelNext, f.RelPrev = strPtr(p.Pagination.Next), strPtr(p.Pagination.Prev)
+	f.MetaRefresh = strPtr(p.MetaRefresh)
+	for _, l := range p.Links {
+		if l.URL == "" || (l.Scheme != "http" && l.Scheme != "https") {
+			continue
+		}
+		if lu, err := url.Parse(l.URL); err == nil && e.internal(lu) {
+			f.InternalLinks++
+		} else {
+			f.ExternalLinks++
+		}
+	}
+	return f
+}
+
+// children adds headings, links, images, hreflang and structured data to
+// res and records link targets for discovery.
+func (e *Engine) children(res *store.Result, p *parse.PageData, disc *discovery, follow bool) {
+	for i, h := range p.Headings {
+		res.Headings = append(res.Headings, store.HeadingRow{Source: store.SourceRaw, Level: h.Level, Ordinal: i, Text: h.Text})
+	}
+	for i, l := range p.Links {
+		row := store.LinkRow{Source: store.SourceRaw, Element: l.Element, Anchor: ptr(l.Anchor), Alt: strPtr(l.ImageAlt),
+			Rel: strPtr(l.Rel), Nofollow: l.Nofollow, Position: ptr(string(l.Position)), Ordinal: i}
+		in := store.LinkInput{LinkRow: row}
+		target := l.URL
+		if target == "" {
+			target = l.Href
+		}
+		if (l.Scheme == "http" || l.Scheme == "https") && l.URL != "" {
+			if nu, err := urlx.Parse(l.URL, nil, e.norm); err == nil {
+				target = nu.String()
+				in.IsInternal = e.internal(nu)
+				in.TargetHash = ptr(urlx.Hash(target))
+				if follow {
+					disc.addParsed(nu, ViaLink)
+				}
+			}
+		}
+		if target == "" {
+			target = "(empty href)"
+		}
+		in.TargetURL = target
+		res.Links = append(res.Links, in)
+	}
+	for i, im := range p.Images {
+		src := im.Src
+		if n, err := urlx.Normalize(im.Src, nil, e.norm); err == nil {
+			src = n
+		}
+		row := store.ImageRow{Source: store.SourceRaw, Src: src, HasAlt: im.HasAlt, InLink: im.InLink, Loading: strPtr(im.Loading), Ordinal: i}
+		if im.HasAlt {
+			row.Alt, row.AltLength = ptr(im.Alt), ptr(utf8.RuneCountInString(im.Alt))
+		}
+		if im.Width > 0 {
+			row.Width = ptr(im.Width)
+		}
+		if im.Height > 0 {
+			row.Height = ptr(im.Height)
+		}
+		res.Images = append(res.Images, row)
+	}
+	for i, h := range p.Hreflang {
+		res.Hreflang = append(res.Hreflang, e.hreflang(h, store.SourceRaw, disc, i))
+	}
+	for i, d := range p.StructuredData {
+		res.Structured = append(res.Structured, store.StructuredDataRow{Source: store.SourceRaw, Format: d.Format,
+			Types: strPtr(strings.Join(d.Types, " ")), ParseOK: d.ParseOK, ParseError: strPtr(d.ParseError), Raw: strPtr(d.Raw), Ordinal: i})
+	}
+}
+
+// hreflang builds one hreflang row. The language value is valid when it is
+// x-default or a well-formed BCP 47 tag; Phase 2 rules judge it further.
+func (e *Engine) hreflang(h parse.Hreflang, src store.Source, disc *discovery, _ int) store.HreflangInput {
+	in := store.HreflangInput{HreflangRow: store.HreflangRow{Source: src, Lang: h.Lang, Href: h.Href}}
+	if strings.EqualFold(h.Lang, "x-default") {
+		in.LangValid = true
+	} else if _, err := language.Parse(h.Lang); err == nil {
+		in.LangValid = true
+	}
+	if nu, err := urlx.Parse(h.Href, nil, e.norm); err == nil {
+		in.Href = nu.String()
+		in.TargetHash = ptr(urlx.Hash(in.Href))
+		disc.addParsed(nu, ViaHreflang)
+	}
+	return in
+}
+
+// discovery collects the new frontier entries one page yields, once each.
+type discovery struct {
+	e     *Engine
+	from  store.Claimed
+	seen  map[int64]bool
+	urls  []store.NewURL
+	depth int
+}
+
+func newDiscovery(e *Engine, from store.Claimed) *discovery {
+	return &discovery{e: e, from: from, seen: map[int64]bool{}, depth: from.Depth + 1}
+}
+
+func (d *discovery) add(raw, via string) {
+	if nu, err := urlx.Parse(raw, nil, d.e.norm); err == nil {
+		d.addParsed(nu, via)
+	}
+}
+
+// addParsed decides how a discovered URL enters the frontier: queued,
+// or skipped with a reason so it is still listed and never re-checked.
+// Only spider crawls discover URLs.
+func (d *discovery) addParsed(nu *url.URL, via string) {
+	e := d.e
+	if !e.follow {
+		return
+	}
+	s := nu.String()
+	h := urlx.Hash(s)
+	if d.seen[h] {
+		return
+	}
+	d.seen[h] = true
+	n := store.NewURL{URL: s, Hash: h, Host: strings.ToLower(nu.Host), Depth: d.depth, DiscoveredVia: via,
+		DiscoveredFrom: ptr(d.from.ID), State: store.StateQueued}
+	n.IsInternal = e.internal(nu)
+	switch {
+	case !n.IsInternal:
+		if !e.cfg.Filters.CheckExternal {
+			n.State, n.SkipReason = store.StateSkipped, ptr(SkipExternalNotChecked)
+		}
+	case e.cfg.Limits.MaxDepth > 0 && d.depth > e.cfg.Limits.MaxDepth:
+		n.State, n.SkipReason = store.StateSkipped, ptr(SkipMaxDepth)
+	default:
+		if reason := e.filter(s); reason != "" {
+			n.State, n.SkipReason = store.StateSkipped, ptr(reason)
+		}
+	}
+	d.urls = append(d.urls, n)
+}
+
+// filter applies the include and exclude expressions to an internal URL.
+func (e *Engine) filter(s string) string {
+	for _, re := range e.exclude {
+		if re.MatchString(s) {
+			return SkipExcluded
+		}
+	}
+	if len(e.include) == 0 {
+		return ""
+	}
+	for _, re := range e.include {
+		if re.MatchString(s) {
+			return ""
+		}
+	}
+	return SkipNotIncluded
+}
+
+// fetchRobots fetches robots.txt. A redirect chain of more than five
+// hops, or one that fails, makes the file unavailable (RFC 9309 section
+// 2.3.1.2); otherwise the chain's end is fetched.
+func (e *Engine) fetchRobots(ctx context.Context, robotsURL string) (int, []byte, error) {
+	req := fetch.Request{URL: robotsURL, Accept: "text/plain,*/*;q=0.5"}
+	resp, err := e.client.Do(ctx, req)
+	if err != nil {
+		return 0, nil, err
+	}
+	if !fetch.IsRedirect(resp.StatusCode) {
+		return resp.StatusCode, resp.Body, nil
+	}
+	if resp.RedirectError != "" || len(resp.Hops) > 5 || resp.FinalURL == "" {
+		return http.StatusNotFound, nil, nil
+	}
+	req.URL = resp.FinalURL
+	resp, err = e.client.Do(ctx, req)
+	if err != nil {
+		return 0, nil, err
+	}
+	if fetch.IsRedirect(resp.StatusCode) {
+		return http.StatusNotFound, nil, nil
+	}
+	return resp.StatusCode, resp.Body, nil
+}
