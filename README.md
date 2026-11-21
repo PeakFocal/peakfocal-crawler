@@ -9,9 +9,12 @@ Everything needed to build the open-source Sitewise Crawler: a Go engine with a 
 | `CLAUDE.md` | Working rules for Claude Code. Copy to the repository root. |
 | `docs/HANDOFF.md` | Source of truth: decisions, architecture, stack versions, scope, rendering, agent features, findings, interfaces, safety, roadmap, tests, rules. Read-only. |
 | `docs/PRD.md` | v1 scope: users, feature IDs with priority and phase, CLI and MCP surface, quality bars, non-goals, open questions with recommended answers. |
-| `docs/ARCHITECTURE.md` | Draft architecture: layers, repository layout, pipeline, concurrency, crawl-file schema (draft), rendering, network policy. |
+| `docs/ARCHITECTURE.md` | Architecture: layers, dependency rules, service surface, windowed queries, crawl-file schema (final for Phase 0), pipeline, rendering, network policy. |
 | `docs/ROADMAP.md` | Phases 0 to 6 with an acceptance checklist each. |
-| `docs/adr/` | 15 architecture decision records from the settled decisions. |
+| `docs/PHASES.md` | Each finished phase's checklist with pass, fail or not verifiable, and evidence. |
+| `docs/DECISIONS.md` | Running log of decisions taken while building. |
+| `docs/RULES.md` | Rule documentation generated from the rule catalogue. |
+| `docs/adr/` | Architecture decision records: 15 from the settled decisions, 6 added in Phase 0. |
 | `docs/mockups/` | Five desktop-app mockups and a README describing them and what is missing. |
 | `docs/SITEWISE_MODELS.md` | Context: Sitewise brand, how the crawler relates to the Chrome extension and a later hosted service. Not build scope. |
 | `docs/COMPETITORS.md` | Comparison with Scrawly, CrawlObserver and SiteOne; use it to keep positioning sharp. Not build scope. |
