@@ -64,10 +64,27 @@ CREATE TABLE urls (
 	unique_inlinks      INTEGER NOT NULL DEFAULT 0,
 	outlinks            INTEGER NOT NULL DEFAULT 0,
 	render_state        TEXT    NOT NULL DEFAULT 'none'
-	                    CHECK (render_state IN ('none', 'rendered', 'failed'))
+	                    CHECK (render_state IN ('none', 'rendered', 'failed')),
+	-- Copies of the raw page_fields row, written in the same transaction,
+	-- so the URL grid can sort on them through an index (a LEFT JOIN
+	-- cannot drive ORDER BY from the joined table).
+	title               TEXT,
+	title_length        INTEGER,
+	meta_description    TEXT,
+	description_length  INTEGER,
+	h1                  TEXT,
+	h1_count            INTEGER,
+	canonical           TEXT,
+	canonical_header    TEXT,
+	meta_robots         TEXT,
+	x_robots_tag        TEXT,
+	word_count          INTEGER,
+	content_hash        TEXT,
+	lang                TEXT
 );
 CREATE UNIQUE INDEX urls_url_hash ON urls(url_hash);
 CREATE INDEX urls_frontier ON urls(state, depth, id);
+CREATE INDEX urls_state ON urls(state);
 CREATE INDEX urls_url ON urls(url);
 CREATE INDEX urls_host ON urls(host);
 CREATE INDEX urls_is_internal ON urls(is_internal);
@@ -82,7 +99,7 @@ CREATE INDEX urls_fetched_at ON urls(fetched_at);
 CREATE INDEX urls_final_url ON urls(final_url);
 CREATE INDEX urls_redirect_count ON urls(redirect_count);
 CREATE INDEX urls_robots_allowed ON urls(robots_allowed);
-CREATE INDEX urls_indexable ON urls(indexable, indexability_reason);
+CREATE INDEX urls_indexable ON urls(indexable);
 CREATE INDEX urls_indexability_reason ON urls(indexability_reason);
 CREATE INDEX urls_error ON urls(error);
 CREATE INDEX urls_in_sitemap ON urls(in_sitemap);
@@ -90,6 +107,19 @@ CREATE INDEX urls_inlinks ON urls(inlinks);
 CREATE INDEX urls_unique_inlinks ON urls(unique_inlinks);
 CREATE INDEX urls_outlinks ON urls(outlinks);
 CREATE INDEX urls_render_state ON urls(render_state);
+CREATE INDEX urls_title ON urls(title);
+CREATE INDEX urls_title_length ON urls(title_length);
+CREATE INDEX urls_meta_description ON urls(meta_description);
+CREATE INDEX urls_description_length ON urls(description_length);
+CREATE INDEX urls_h1 ON urls(h1);
+CREATE INDEX urls_h1_count ON urls(h1_count);
+CREATE INDEX urls_canonical ON urls(canonical);
+CREATE INDEX urls_canonical_header ON urls(canonical_header);
+CREATE INDEX urls_meta_robots ON urls(meta_robots);
+CREATE INDEX urls_x_robots_tag ON urls(x_robots_tag);
+CREATE INDEX urls_word_count ON urls(word_count);
+CREATE INDEX urls_content_hash ON urls(content_hash);
+CREATE INDEX urls_lang ON urls(lang);
 
 CREATE TABLE page_fields (
 	url_id             INTEGER NOT NULL REFERENCES urls(id) ON DELETE CASCADE,

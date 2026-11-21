@@ -5,6 +5,7 @@ package store
 import (
 	"context"
 	"fmt"
+	"slices"
 	"strings"
 
 	"github.com/cnu/sitewise/internal/query"
@@ -13,9 +14,9 @@ import (
 // viewDef maps a view's public field names to SQL. Only these strings
 // reach the database as SQL text; every value is a bound parameter.
 type viewDef struct {
-	from  string
-	idCol string // unique row key, appended to every ORDER BY
-	cols  map[string]string
+	from string
+	ids  []string // unique row key, appended to every ORDER BY
+	cols map[string]string
 }
 
 // isBool reports whether a field type is stored as a 0/1 integer.
@@ -26,9 +27,8 @@ func viewDefs(v query.View) (viewDef, bool) {
 	case query.ViewURLs:
 		return viewDef{
 			from: `urls u
-				LEFT JOIN page_fields p ON p.url_id = u.id AND p.source = 'raw'
 				LEFT JOIN page_fields r ON r.url_id = u.id AND r.source = 'rendered'`,
-			idCol: "u.id",
+			ids: []string{"u.id"},
 			cols: map[string]string{
 				"id": "u.id", "url": "u.url", "host": "u.host", "is_internal": "u.is_internal", "state": "u.state",
 				"skip_reason": "u.skip_reason", "discovered_via": "u.discovered_via", "depth": "u.depth",
@@ -37,19 +37,19 @@ func viewDefs(v query.View) (viewDef, bool) {
 				"redirect_count": "u.redirect_count", "robots_allowed": "u.robots_allowed", "indexable": "u.indexable",
 				"indexability_reason": "u.indexability_reason", "error": "u.error", "in_sitemap": "u.in_sitemap",
 				"inlinks": "u.inlinks", "unique_inlinks": "u.unique_inlinks", "outlinks": "u.outlinks",
-				"title": "p.title", "title_length": "p.title_length", "meta_description": "p.meta_description",
-				"description_length": "p.description_length", "h1": "p.h1", "h1_count": "p.h1_count",
-				"canonical": "p.canonical", "canonical_header": "p.canonical_header", "meta_robots": "p.meta_robots",
-				"x_robots_tag": "p.x_robots_tag", "word_count": "p.word_count", "content_hash": "p.content_hash",
-				"lang": "p.lang", "render_state": "u.render_state", "rendered_title": "r.title",
+				"title": "u.title", "title_length": "u.title_length", "meta_description": "u.meta_description",
+				"description_length": "u.description_length", "h1": "u.h1", "h1_count": "u.h1_count",
+				"canonical": "u.canonical", "canonical_header": "u.canonical_header", "meta_robots": "u.meta_robots",
+				"x_robots_tag": "u.x_robots_tag", "word_count": "u.word_count", "content_hash": "u.content_hash",
+				"lang": "u.lang", "render_state": "u.render_state", "rendered_title": "r.title",
 				"rendered_canonical": "r.canonical", "rendered_meta_robots": "r.meta_robots", "rendered_h1": "r.h1",
 				"rendered_word_count": "r.word_count",
 			},
 		}, true
 	case query.ViewLinks:
 		return viewDef{
-			from:  `links l JOIN urls s ON s.id = l.source_id LEFT JOIN urls t ON t.id = l.target_id`,
-			idCol: "l.id",
+			from: `links l JOIN urls s ON s.id = l.source_id LEFT JOIN urls t ON t.id = l.target_id`,
+			ids:  []string{"l.id"},
 			cols: map[string]string{
 				"id": "l.id", "source_url": "s.url", "target_url": "l.target_url", "target_status": "t.status_code",
 				"anchor": "l.anchor", "alt": "l.alt", "rel": "l.rel", "nofollow": "l.nofollow", "position": "l.position",
@@ -58,8 +58,8 @@ func viewDefs(v query.View) (viewDef, bool) {
 		}, true
 	case query.ViewImages:
 		return viewDef{
-			from:  `images i JOIN urls p ON p.id = i.url_id LEFT JOIN urls f ON f.id = i.src_id`,
-			idCol: "i.id",
+			from: `images i JOIN urls p ON p.id = i.url_id LEFT JOIN urls f ON f.id = i.src_id`,
+			ids:  []string{"i.id"},
 			cols: map[string]string{
 				"id": "i.id", "page_url": "p.url", "src": "i.src", "alt": "i.alt", "has_alt": "i.has_alt",
 				"alt_length": "i.alt_length", "width": "i.width", "height": "i.height", "file_size": "f.content_length",
@@ -68,8 +68,8 @@ func viewDefs(v query.View) (viewDef, bool) {
 		}, true
 	case query.ViewRedirects:
 		return viewDef{
-			from:  `redirect_hops h JOIN urls u ON u.id = h.url_id`,
-			idCol: "h.url_id, h.hop",
+			from: `redirect_hops h JOIN urls u ON u.id = h.url_id`,
+			ids:  []string{"h.url_id", "h.hop"},
 			cols: map[string]string{
 				"url": "u.url", "hop": "h.hop", "from_url": "h.from_url", "to_url": "h.to_url",
 				"status_code": "h.status_code", "redirect_count": "u.redirect_count", "final_url": "u.final_url",
@@ -77,14 +77,14 @@ func viewDefs(v query.View) (viewDef, bool) {
 		}, true
 	case query.ViewHeadings:
 		return viewDef{
-			from:  `headings h JOIN urls u ON u.id = h.url_id`,
-			idCol: "h.id",
-			cols:  map[string]string{"url": "u.url", "source": "h.source", "level": "h.level", "ordinal": "h.ordinal", "text": "h.text"},
+			from: `headings h JOIN urls u ON u.id = h.url_id`,
+			ids:  []string{"h.id"},
+			cols: map[string]string{"url": "u.url", "source": "h.source", "level": "h.level", "ordinal": "h.ordinal", "text": "h.text"},
 		}, true
 	case query.ViewHreflang:
 		return viewDef{
-			from:  `hreflang h JOIN urls u ON u.id = h.url_id LEFT JOIN urls t ON t.id = h.target_id`,
-			idCol: "h.id",
+			from: `hreflang h JOIN urls u ON u.id = h.url_id LEFT JOIN urls t ON t.id = h.target_id`,
+			ids:  []string{"h.id"},
 			cols: map[string]string{
 				"url": "u.url", "source": "h.source", "lang": "h.lang", "href": "h.href", "lang_valid": "h.lang_valid",
 				"has_return": "h.has_return", "target_status": "t.status_code",
@@ -92,8 +92,8 @@ func viewDefs(v query.View) (viewDef, bool) {
 		}, true
 	case query.ViewStructuredData:
 		return viewDef{
-			from:  `structured_data d JOIN urls u ON u.id = d.url_id`,
-			idCol: "d.id",
+			from: `structured_data d JOIN urls u ON u.id = d.url_id`,
+			ids:  []string{"d.id"},
 			cols: map[string]string{
 				"url": "u.url", "source": "d.source", "format": "d.format", "types": "d.types",
 				"parse_ok": "d.parse_ok", "parse_error": "d.parse_error",
@@ -101,8 +101,8 @@ func viewDefs(v query.View) (viewDef, bool) {
 		}, true
 	case query.ViewSitemap:
 		return viewDef{
-			from:  `sitemap_entries e JOIN sitemaps m ON m.id = e.sitemap_id LEFT JOIN urls u ON u.id = e.url_id`,
-			idCol: "e.id",
+			from: `sitemap_entries e JOIN sitemaps m ON m.id = e.sitemap_id LEFT JOIN urls u ON u.id = e.url_id`,
+			ids:  []string{"e.id"},
 			cols: map[string]string{
 				"sitemap_url": "m.url", "loc": "e.loc", "lastmod": "e.lastmod", "changefreq": "e.changefreq",
 				"priority": "e.priority", "status_code": "u.status_code", "indexable": "u.indexable",
@@ -110,16 +110,16 @@ func viewDefs(v query.View) (viewDef, bool) {
 		}, true
 	case query.ViewDuplicates:
 		return viewDef{
-			from:  `duplicate_members m JOIN duplicate_groups g ON g.id = m.group_id JOIN urls u ON u.id = m.url_id`,
-			idCol: "m.group_id, m.url_id",
+			from: `duplicate_members m JOIN duplicate_groups g ON g.id = m.group_id JOIN urls u ON u.id = m.url_id`,
+			ids:  []string{"m.group_id", "m.url_id"},
 			cols: map[string]string{
-				"group_id": "g.id", "kind": "g.kind", "value": "g.value", "size": "g.size", "url": "u.url",
+				"group_id": "m.group_id", "kind": "g.kind", "value": "g.value", "size": "g.size", "url": "u.url",
 			},
 		}, true
 	case query.ViewFindings:
 		return viewDef{
-			from:  `findings f`,
-			idCol: "f.id",
+			from: `findings f`,
+			ids:  []string{"f.id"},
 			cols: map[string]string{
 				"id": "f.id", "rule_id": "f.rule_id", "category": "f.category", "severity": "f.severity",
 				"kind": "f.kind", "observed": "f.observed", "url_count": "f.url_count", "confidence": "f.confidence",
@@ -127,16 +127,16 @@ func viewDefs(v query.View) (viewDef, bool) {
 		}, true
 	case query.ViewFindingURLs:
 		return viewDef{
-			from:  `finding_urls fu JOIN findings f ON f.id = fu.finding_id JOIN urls u ON u.id = fu.url_id`,
-			idCol: "fu.finding_id, fu.url_id",
+			from: `finding_urls fu JOIN findings f ON f.id = fu.finding_id JOIN urls u ON u.id = fu.url_id`,
+			ids:  []string{"fu.finding_id", "fu.url_id"},
 			cols: map[string]string{
 				"finding_id": "fu.finding_id", "rule_id": "f.rule_id", "severity": "f.severity", "url": "u.url", "source": "fu.source",
 			},
 		}, true
 	case query.ViewRender:
 		return viewDef{
-			from:  `render_diag d JOIN urls u ON u.id = d.url_id`,
-			idCol: "d.url_id",
+			from: `render_diag d JOIN urls u ON u.id = d.url_id`,
+			ids:  []string{"d.url_id"},
 			cols: map[string]string{
 				"url": "u.url", "status": "d.status", "error": "d.error", "load_ms": "d.load_ms", "total_ms": "d.total_ms",
 				"console_errors": "d.console_errors", "failed_requests": "d.failed_requests", "blocked_requests": "d.blocked_requests",
@@ -200,19 +200,29 @@ func (s *Store) Query(ctx context.Context, req query.Request) (query.Result, err
 		selects = append(selects, expr)
 		res.Columns = append(res.Columns, query.Column{Name: f, Type: types[f]})
 	}
-	order := make([]string, 0, len(req.Sort)+1)
+	order := make([]string, 0, len(req.Sort)+len(def.ids))
+	dir := " ASC"
+	var sorted []string
 	for _, srt := range req.Sort {
 		expr, err := col(srt.Field)
 		if err != nil {
 			return query.Result{}, err
 		}
-		dir := " ASC"
+		sorted = append(sorted, expr)
+		dir = " ASC"
 		if srt.Desc {
 			dir = " DESC"
 		}
 		order = append(order, expr+dir)
 	}
-	order = append(order, def.idCol)
+	// The row-key tiebreak follows the last sort key's direction, so one
+	// index scan (forward or backward) serves the whole ORDER BY. Key
+	// columns already sorted on are not repeated.
+	for _, id := range def.ids {
+		if !slices.Contains(sorted, id) {
+			order = append(order, id+dir)
+		}
+	}
 
 	q := "SELECT " + strings.Join(selects, ", ") + " FROM " + def.from + whereSQL +
 		" ORDER BY " + strings.Join(order, ", ") + " LIMIT ? OFFSET ?"

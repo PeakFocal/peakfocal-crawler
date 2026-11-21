@@ -10,6 +10,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"runtime"
 	"slices"
 	"strings"
 	"testing"
@@ -61,7 +62,11 @@ func TestCreateWritesSchema(t *testing.T) {
 }
 
 func TestPathWithSpecialCharacters(t *testing.T) {
-	path := filepath.Join(t.TempDir(), "a dir #1", "100% ?crawl.test")
+	name := "100% ?crawl.test"
+	if runtime.GOOS == "windows" {
+		name = "100% crawl.test" // '?' is not allowed in Windows file names
+	}
+	path := filepath.Join(t.TempDir(), "a dir #1", name)
 	require.NoError(t, os.MkdirAll(filepath.Dir(path), 0o755))
 	s, err := Create(context.Background(), path, Options{})
 	require.NoError(t, err)
@@ -221,12 +226,12 @@ func seed(t *testing.T, w *Writer) {
 	t.Helper()
 	ctx := context.Background()
 	stmts := []rawExec{
-		{`INSERT INTO urls(id, url, url_hash, host, state, depth, status_code, content_type, indexable, indexability_reason) VALUES
-			(1, 'http://h/', 1, 'h', 'done', 0, 200, 'text/html', 1, NULL),
-			(2, 'http://h/a', 2, 'h', 'done', 1, 404, 'text/html', 0, 'client_error'),
-			(3, 'http://h/b_x', 3, 'h', 'done', 1, 301, NULL, 0, 'redirected'),
-			(4, 'http://h/c%d', 4, 'h', 'queued', 2, NULL, NULL, NULL, NULL),
-			(5, 'http://x/', 5, 'x', 'done', 1, 500, 'text/html', 0, 'server_error')`, nil},
+		{`INSERT INTO urls(id, url, url_hash, host, state, depth, status_code, content_type, indexable, indexability_reason, title) VALUES
+			(1, 'http://h/', 1, 'h', 'done', 0, 200, 'text/html', 1, NULL, 'Home page'),
+			(2, 'http://h/a', 2, 'h', 'done', 1, 404, 'text/html', 0, 'client_error', 'Missing 100%'),
+			(3, 'http://h/b_x', 3, 'h', 'done', 1, 301, NULL, 0, 'redirected', NULL),
+			(4, 'http://h/c%d', 4, 'h', 'queued', 2, NULL, NULL, NULL, NULL, NULL),
+			(5, 'http://x/', 5, 'x', 'done', 1, 500, 'text/html', 0, 'server_error', NULL)`, nil},
 		{`INSERT INTO page_fields(url_id, source, title, h1_count) VALUES
 			(1, 'raw', 'Home page', 1), (1, 'rendered', 'Rendered home', 1), (2, 'raw', 'Missing 100%', 0)`, nil},
 		{`INSERT INTO links(id, source_id, target_id, target_url, source, anchor, nofollow, position, is_internal, ordinal) VALUES
@@ -437,4 +442,80 @@ func TestFindingConfidenceConstraint(t *testing.T) {
 	err := w.Exec(ctx, rawExec{`INSERT INTO findings(rule_id, category, severity, kind, observed, why, fix, validate, confidence, created_at)
 		VALUES ('X', 'c', 'error', 'deterministic', 'o', 'w', 'f', 'v', 0.5, 0)`, nil})
 	require.Error(t, err, "deterministic findings carry no confidence")
+}
+
+// TestSortUsesIndex checks with EXPLAIN QUERY PLAN that sorting a view by
+// a column of its base table needs no temporary sort over the whole view
+// (the 300 ms windowed-query bar at 1,000,000 rows, handoff section 14).
+// Sorting by a joined column (for example links by source_url) may use a
+// temporary B-tree; those views are usually filtered to one page first,
+// and the Phase 1 scale benchmark decides whether they need copies.
+func TestSortUsesIndex(t *testing.T) {
+	s, _, _ := newStore(t)
+	aliasRe := regexp.MustCompile(`^\s*\w+ (\w+)`)
+	var temp []string
+	for _, v := range query.Views() {
+		def, _ := viewDefs(v)
+		base := aliasRe.FindStringSubmatch(def.from)[1]
+		cat, _ := query.Fields(v)
+		for _, f := range cat {
+			if !f.Sortable || !strings.HasPrefix(def.cols[f.Name], base+".") {
+				continue
+			}
+			for _, desc := range []bool{false, true} {
+				dir := " ASC"
+				if desc {
+					dir = " DESC"
+				}
+				order := def.cols[f.Name] + dir
+				for _, id := range def.ids {
+					if id != def.cols[f.Name] {
+						order += ", " + id + dir
+					}
+				}
+				rows, err := s.rdb.QueryContext(context.Background(), "EXPLAIN QUERY PLAN SELECT "+def.cols[f.Name]+" FROM "+def.from+" ORDER BY "+order+" LIMIT 100")
+				require.NoError(t, err)
+				var plan []string
+				for rows.Next() {
+					var id, parent, notused int
+					var detail string
+					require.NoError(t, rows.Scan(&id, &parent, &notused, &detail))
+					plan = append(plan, detail)
+				}
+				require.NoError(t, rows.Close())
+				key := string(v) + "." + f.Name
+				if strings.Contains(strings.Join(plan, "; "), "TEMP B-TREE") {
+					temp = append(temp, key+dir+": "+strings.Join(plan, "; "))
+				}
+			}
+		}
+	}
+	require.Empty(t, temp, "sorts that need a temporary B-tree")
+}
+
+func TestOpenLocksTheFile(t *testing.T) {
+	ctx := context.Background()
+	_, _, path := newStore(t)
+	_, err := Open(ctx, path, Options{})
+	require.ErrorIs(t, err, ErrLocked, "a second read-write open must fail")
+	ro, err := OpenReadOnly(ctx, path, Options{})
+	require.NoError(t, err, "read-only opens do not need the lock")
+	require.NoError(t, ro.Close())
+}
+
+func TestLockReleasedOnClose(t *testing.T) {
+	ctx := context.Background()
+	path := filepath.Join(t.TempDir(), "crawl.test")
+	s, err := Create(ctx, path, Options{})
+	require.NoError(t, err)
+	require.NoError(t, s.Close())
+	s, err = Open(ctx, path, Options{})
+	require.NoError(t, err)
+	require.NoError(t, s.Close())
+}
+
+func TestSingleWriter(t *testing.T) {
+	s, _, _ := newStore(t)
+	_, err := s.NewWriter(WriterOptions{})
+	require.ErrorIs(t, err, ErrWriterExists)
 }

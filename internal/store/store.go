@@ -21,6 +21,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"sync/atomic"
 
 	// Register the pure-Go SQLite driver as "sqlite".
 	_ "modernc.org/sqlite"
@@ -48,6 +49,10 @@ type Store struct {
 	wdb *sql.DB
 	// rdb is the read-only pool every query uses.
 	rdb *sql.DB
+	// lock is held for as long as the store is open read-write.
+	lock *os.File
+	// writerStarted enforces one Writer per Store.
+	writerStarted atomic.Bool
 }
 
 // Options tunes how a crawl file is opened.
@@ -65,7 +70,8 @@ func (o Options) readConns() int {
 
 // fileURI turns a filesystem path into a SQLite "file:" URI. Characters
 // SQLite treats specially in URIs (?, #, %) are percent-encoded, and
-// Windows drive paths become file:/C:/...
+// Windows drive paths become file:/C:/... Windows UNC paths (\\server\share)
+// are not supported: SQLite reads the server as a URI authority.
 func fileURI(path string, params string) (string, error) {
 	abs, err := filepath.Abs(path)
 	if err != nil {
@@ -106,7 +112,9 @@ func Create(ctx context.Context, path string, opts Options) (*Store, error) {
 
 // Open opens an existing crawl file read-write, applies pending
 // migrations and resets URLs left in state "fetching" to "queued", which
-// is how a killed crawl resumes (handoff section 5).
+// is how a killed crawl resumes (handoff section 5). It takes an exclusive
+// lock on path+LockSuffix first and fails with ErrLocked if another
+// read-write Store holds it, so two writers never share a file.
 func Open(ctx context.Context, path string, opts Options) (*Store, error) {
 	if _, err := os.Stat(path); err != nil {
 		return nil, fmt.Errorf("open %s: %w", path, err)
@@ -114,7 +122,16 @@ func Open(ctx context.Context, path string, opts Options) (*Store, error) {
 	return openRW(ctx, path, opts, false)
 }
 
-func openRW(ctx context.Context, path string, opts Options, fresh bool) (*Store, error) {
+func openRW(ctx context.Context, path string, opts Options, fresh bool) (s *Store, err error) {
+	lock, err := acquireLock(path)
+	if err != nil {
+		return nil, err
+	}
+	defer func() {
+		if err != nil {
+			_ = lock.Close()
+		}
+	}()
 	wdsn, err := fileURI(path, writeParams)
 	if err != nil {
 		return nil, err
@@ -145,7 +162,7 @@ func openRW(ctx context.Context, path string, opts Options, fresh bool) (*Store,
 		_ = wdb.Close()
 		return nil, err
 	}
-	return &Store{path: path, wdb: wdb, rdb: rdb}, nil
+	return &Store{path: path, wdb: wdb, rdb: rdb, lock: lock}, nil
 }
 
 // OpenReadOnly opens a crawl file for queries only. It never writes, so it
@@ -228,6 +245,9 @@ func (s *Store) Close() error {
 		errs = append(errs, s.wdb.Close())
 	}
 	errs = append(errs, s.rdb.Close())
+	if s.lock != nil {
+		errs = append(errs, s.lock.Close())
+	}
 	if err := errors.Join(errs...); err != nil {
 		return fmt.Errorf("close %s: %w", s.path, err)
 	}

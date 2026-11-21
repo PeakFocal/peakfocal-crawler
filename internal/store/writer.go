@@ -15,6 +15,9 @@ import (
 // ErrWriterClosed is returned by a Writer after Close.
 var ErrWriterClosed = errors.New("store writer closed")
 
+// ErrWriterExists is returned by a second NewWriter on one Store.
+var ErrWriterExists = errors.New("store already has a writer")
+
 // Op is one unit of work for the Writer. The interface has an unexported
 // method, so only this package defines operations and SQL stays here.
 // Phase 1 adds the crawl operations (enqueue URLs, claim a batch, save a
@@ -75,6 +78,9 @@ func (s *Store) NewWriter(opts WriterOptions) (*Writer, error) {
 	if s.readOnly || s.wdb == nil {
 		return nil, ErrReadOnly
 	}
+	if !s.writerStarted.CompareAndSwap(false, true) {
+		return nil, ErrWriterExists
+	}
 	opts = opts.withDefaults()
 	w := &Writer{db: s.wdb, opts: opts, in: make(chan item, opts.QueueSize), done: make(chan struct{})}
 	go w.run()
@@ -89,7 +95,9 @@ func (w *Writer) Submit(ctx context.Context, op Op) error {
 	return w.send(ctx, item{op: op})
 }
 
-// Exec queues op and waits until the batch holding it commits.
+// Exec queues op and waits until the batch holding it commits. If ctx ends
+// first, Exec returns the context error but the operation may still
+// commit; callers that retry must make their operations idempotent.
 func (w *Writer) Exec(ctx context.Context, op Op) error {
 	if op == nil {
 		return errors.New("store: nil op")
