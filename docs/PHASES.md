@@ -30,12 +30,44 @@ Verification run on the development machine (Linux x86_64, go1.27.3-X:nodwarf5 l
 | C1 breadth-first crawl from a start URL | Pass | `crawl.TestFixtureCrawl`; claims are ordered by depth then id, one level at a time (`store.TestClaimBreadthFirstWithLevelBarrier`). |
 | C2 scope: subdomains, host, folder | Pass | `urlx.TestScope` (public-suffix domains, ports, IP and single-label fallbacks, folder prefixes). |
 | C3 list mode and sitemap mode (sitemap index, gzip) | Pass | `crawl.TestModes`, `sitemap.TestFixtureSitemaps`. |
-| C4 robots.txt respected; ignore-but-report setting | Pass | `crawl.TestFixtureCrawl` (wildcard, `$`, longest match, own group) and `crawl.TestRobotsIgnoreReport`; `robots.TestGooglePathMatching` and `TestGooglePrecedence` check Google's documented examples; the crawl file records `robots_mode`. |
+| C4 robots.txt respected; ignore-but-report setting | Pass | `crawl.TestFixtureCrawl` (wildcard, `# Phase checklists
+
+Each phase ends with its checklist from `docs/ROADMAP.md`, marked pass, fail or not verifiable here, with the evidence. Decisions taken during the phase are in `docs/DECISIONS.md`.
+
+## Phase 0: Foundation (22 Nov 2026)
+
+Verification run on the development machine (Linux x86_64, Go 1.27.3, golangci-lint 2.15.0, Chromium and Google Chrome installed):
+`gofmt -l .` empty; `go vet ./...` and `go vet -tags chrome ./...` clean; `golangci-lint run ./...` 0 issues; `CGO_ENABLED=0 go test ./...` all 14 packages pass; `go test -tags chrome ./internal/render` passes with Chrome and with Chromium (`SITEWISE_BROWSER=/usr/bin/chromium`); `make cross` builds `cmd/sitewise` and `go build ./...` with `CGO_ENABLED=0` for darwin, linux and windows on amd64 and arm64; `GOOS=darwin` and `GOOS=windows` `go vet -tags chrome ./...` clean; `go test -race` clean for the store, fixture site, fixture command and MCP packages. A separate review (checker agent) was run before closing the phase; its findings were fixed or logged in `docs/DECISIONS.md`.
+
+| Item | Result | Evidence |
+| --- | --- | --- |
+| Repository created and `docs/` copied in; repository location, module path and org answered | Pass (defaults) | Git repository in this folder; module `github.com/cnu/sitewise` (ADR 0019); no remote created, as instructed. The GitHub org is not chosen; nothing is pushed. |
+| Product name in one constants file | Pass | `internal/brand`; `internal/archtest` fails on the name in any other non-test string literal. |
+| CI green on macOS, Windows and Linux, including a `CGO_ENABLED=0` cross-compile of `cmd/sitewise` | Not verifiable here | `.github/workflows/ci.yml` has lint, import-guard, test (3 OS), rendering (3 OS) and six-target cross-compile jobs. It has never run: no remote exists and nothing may be pushed. Every command it runs passes locally on Linux, and the six-target cross-compile passes locally. |
+| Lint clean (`golangci-lint`) | Pass | v2.15.0, configuration `.golangci.yml`, 0 issues, including `chrome`-tagged files. |
+| Fixture site in `testdata/` with every case in handoff section 14 | Pass (location changed) | `internal/fixturesite` and `cmd/fixture` (ADR 0020 explains why not `testdata/`). `fixturesite.Cases()` lists the 22 cases; `TestEveryCaseHasRoutes` and `TestRoutesAnswerWithExpectedStatus` check every route, and per-case tests check content (redirect hops, robots groups, sitemaps, hreflang return links, encodings, sizes, delays, 429, JavaScript pages, Markdown negotiation, llms.txt, JSON-LD, images, external host). |
+| Three library ADRs written | Pass | ADRs 0016 (MCP SDK), 0017 (HTML to Markdown), 0018 (main-content extractor), each with a compiling smoke test. ADRs 0019 to 0021 record the other defaults. |
+| chromedp spike renders one fixture page on all three operating systems and leaves no process behind | Pass on Linux; macOS and Windows not verifiable here | `internal/render/spike_chrome_test.go` renders `/js/app` (content exists only after JavaScript), then closes the browser gracefully and by cancelling the allocator, and finds no surviving process with its profile directory and a dead root process. Process scans for macOS (`ps`) and Windows (CIM) are written but have only been compiled. |
+
+Shared contracts delivered for later phases (beyond the roadmap checklist): `internal/query` (windowed-query contract), `internal/store` (schema v1, migrations, writer, `Query` over 12 views with injection tests and an index check), `internal/parse` (`PageData`, first `Parse`), `internal/rules` (finding model, catalogue, `docs/RULES.md` generation), `internal/config` (`CrawlConfig`, profiles), `internal/service` (interface, types, state machine, `Unimplemented`), `internal/archtest` (import guard). `docs/ARCHITECTURE.md` now holds the final schema and service surface.
+
+Gaps and follow-ups: mixed-content fixture needs a TLS host (later phase); user-agent presets other than the crawler's own arrive in Phase 1; AI-access tables arrive as migration 2 in Phase 3; the CI workflow needs one real run once a remote exists.
+
+## Phase 1: Crawler and CLI (22 Nov 2026)
+
+Verification run on the development machine (Linux x86_64, go1.27.3-X:nodwarf5 linux/amd64, golangci-lint 2.15.0): `gofmt -l .` empty; `go vet ./...` and `go vet -tags chrome ./...` clean, also with `GOOS=windows` and `GOOS=darwin`; `golangci-lint run ./...` 0 issues; `CGO_ENABLED=0 go test ./...` all 21 packages pass; `go test -race` clean for crawl, fetch, robots, netpolicy, service, store, export and (with `-short`) the CLI; `cmd/sitewise` cross-builds with `CGO_ENABLED=0` for windows/amd64, windows/arm64, darwin/amd64, darwin/arm64 and linux/arm64.
+
+| Item | Result | Evidence |
+| --- | --- | --- |
+| C1 breadth-first crawl from a start URL | Pass | `crawl.TestFixtureCrawl`; claims are ordered by depth then id, one level at a time (`store.TestClaimBreadthFirstWithLevelBarrier`). |
+| C2 scope: subdomains, host, folder | Pass | `urlx.TestScope` (public-suffix domains, ports, IP and single-label fallbacks, folder prefixes). |
+| C3 list mode and sitemap mode (sitemap index, gzip) | Pass | `crawl.TestModes`, `sitemap.TestFixtureSitemaps`. |
+, longest match, own group), `crawl.TestRobotsIgnoreReport` and `crawl.TestRedirectHopsRespectRobots` (a redirect into a disallowed path is never requested); `robots.TestGooglePathMatching` and `TestGooglePrecedence` check Google's documented examples; the crawl file records `robots_mode`. |
 | C5 max URLs, max depth, include and exclude | Pass | `crawl.TestLimitsAndFilters`, `crawl.TestMaxURLsCountsFetchesOnly` (exact cap on the full fixture, nothing more on resume). |
 | C6 5 workers default, URLs/s cap, back-off on 429/503 with Retry-After | Pass | Defaults in `config.Default`; `/ratelimit/once` succeeds on attempt 2 and `/ratelimit/always` stops after 3 retries (`TestFixtureCrawl`); `fetch.TestRetryAfter`; the rate cap paces `TestPauseResumeAndStop` and the kill test. |
 | C7 user-agent presets, custom string, custom headers | Pass | `config.TestUserAgentPresets`; `fetch.TestCredentialsStayOnPrivateHosts`; the CLI test crawls with `googlebot-smartphone` and obeys the Googlebot group. |
 | C8 manual redirects, hops recorded, loops detected, at most 10 hops | Pass | `fetch.TestRedirects`, `crawl.TestFixtureCrawl` (3-hop chain, loop, self loop, 11-hop chain, missing Location). |
-| C9 pause, resume, stop, resume after restart or crash | Pass | `crawl.TestPauseResumeAndStop`, `service.TestLifecycle` (pause, close, reopen, resume), `cmd/sitewise.TestKillAndResume` (below). |
+| C9 pause, resume, stop, resume after restart or crash | Pass | `crawl.TestPauseResumeAndStop`, `crawl.TestPauseBeforeRunAndReseed`, `crawl.TestSingleWorker`, `service.TestLifecycle` (pause, close, reopen, resume), `cmd/sitewise.TestKillAndResume` (below). |
 | C10 external links checked for status only | Pass | `TestFixtureCrawl`: external URLs have a status, no parsed fields, and the external host's `/deeper` is never requested. |
 | C11 URL normalisation, every rule documented and tested; tracking-parameter stripping | Pass | Thirteen rules in the `urlx` package comment, each in `TestNormalizeRules` with negative cases; `FuzzNormalize` (idempotence) ran 20 s without a failure. |
 | C12 network policy `local` and `strict` for the fetcher | Pass | `netpolicy` tests (IPv4 and IPv6 ranges, mapped, NAT64 and 6to4 embeddings, reserved names, pinned dial, DNS rebinding, socket re-check); `fetch.TestStrictPolicyRevalidatesRedirects`; `crawl.TestStrictPolicy`. The renderer part is Phase 2. |
@@ -54,6 +86,8 @@ Verification run on the development machine (Linux x86_64, go1.27.3-X:nodwarf5 l
 | `strict` network policy exists and is tested | Pass | See C12. |
 | Cancellation stops everything within 2 s (handoff section 5) | Pass | `crawl.TestCancelStopsWithinTwoSeconds`: with a request hanging, cancel returned in under 1 ms and the URL went back to the queue. |
 | Memory stays bounded | Pass at this scale | Peak RSS of the CLI (VmHWM): 57 MB for a 15,000-page crawl and 55 MB for 60,000 pages; Go heap in use after 3,000 pages 7 to 8 MB. The 1 GB at 1,000,000 URLs bar was not run end to end. |
-| Scale benchmark (deferred from Phase 0) | Pass with one slow case | `store.TestScale` with `SITEWISE_SCALE=1000000` (on disk, 829 MB file, generated in 6 min 43 s): open to first results 4 ms; sort by url 21 ms, title 51 ms, word_count 1 ms; filter status_code=404 7 ms, indexable=false 1.5 ms, URL prefix 7 ms; window at offset 500,000 137 ms; count 3 ms; Go heap 2.4 MB. A filter on one column sorted by another took 769 ms and a non-indexed contains filter 785 ms: logged for Phase 5. |
+| Scale benchmark (deferred from Phase 0) | Pass for first windows; deep offsets are slow | `store.TestScale` with `SITEWISE_SCALE=1000000`, run twice on disk (the second run adds 2,000,000 links and times the analysis stage; file 1.2 GB). Open to first results 4 and 21 ms. First windows sorted by url, title, word_count or response_ms: 0.5 to 51 ms. Filters status_code=404, indexable=false and URL prefix: 1.4 to 7 ms; count of a filter 3 to 11 ms. Analysis stage (`Finalize`, inlinks and outlinks over 2,000,000 links): 24 s. Go heap 2.4 MB. Slow cases: a filter on one column sorted by another 176 to 769 ms; a window at offset 500,000 137 ms to 1.3 s (offset paging walks the skipped rows); a non-indexed contains filter 137 to 785 ms. Logged for Phase 5 (keyset paging, composite indexes or `ANALYZE`). |
+
+A separate review (checker agent) was run before closing the phase, after an advisor review; the bugs both found were fixed with tests and are listed at the end of the Phase 1 section of `docs/DECISIONS.md`.
 
 Gaps and follow-ups: findings (and so `--fail-on` exit 3), duplicates, chains and the other analysis passes arrive in Phase 2; sitemap hreflang, image file sizes and rendered fields too. The proxy path and a 1,000,000-URL engine crawl are untested. CI has still never run (no remote).
