@@ -8,9 +8,11 @@ import (
 	"fmt"
 	"strings"
 	"time"
+	"unicode/utf8"
 
 	"github.com/klauspost/compress/zstd"
 
+	"github.com/cnu/sitewise/internal/config"
 	"github.com/cnu/sitewise/internal/parse"
 	"github.com/cnu/sitewise/internal/query"
 	"github.com/cnu/sitewise/internal/store"
@@ -113,25 +115,71 @@ func (l *Local) Page(ctx context.Context, id CrawlID, req PageRequest) (PageView
 		if err != nil {
 			return PageView{}, err
 		}
-		data := b.Data
-		if b.Encoding == "zstd" {
-			dec, err := zstd.NewReader(nil, zstd.WithDecoderConcurrency(1))
-			if err != nil {
-				return PageView{}, fmt.Errorf("page: %w", err)
-			}
-			data, err = dec.DecodeAll(b.Data, nil)
-			dec.Close()
-			if err != nil {
-				return PageView{}, fmt.Errorf("page: %w", err)
-			}
+		data, err := decodeBody(b.Encoding, b.Data)
+		if err != nil {
+			return PageView{}, err
 		}
 		v.ContentType = "text/html; charset=utf-8"
-		if len(data) > maxBytes {
-			data, v.Truncated = data[:maxBytes], true
+		v.Content, v.Truncated = capText(data, maxBytes)
+	case RepRendered:
+		if row.RenderState == store.RenderNone {
+			v.Unavailable = notRendered(h)
+			return v, nil
 		}
-		v.Content = string(data)
-	case RepRendered, RepDiff, RepAccessibilityTree:
-		v.Unavailable = "rendering was off for this crawl"
+		b, err := h.st.BodyOf(ctx, row.ID, store.BodyRenderedHTML)
+		if errors.Is(err, store.ErrNotFound) {
+			v.Unavailable = "the rendered HTML was not stored for this crawl (enable store.rendered_html); the rendered fields are in the metadata and diff representations"
+			if row.RenderState == store.RenderFailed {
+				v.Unavailable = "rendering failed for this page; see the render view for the reason"
+			}
+			return v, nil
+		}
+		if err != nil {
+			return PageView{}, err
+		}
+		data, err := decodeBody(b.Encoding, b.Data)
+		if err != nil {
+			return PageView{}, err
+		}
+		v.ContentType = "text/html; charset=utf-8"
+		v.Content, v.Truncated = capText(data, maxBytes)
+	case RepDiff:
+		if row.RenderState == store.RenderNone {
+			v.Unavailable = notRendered(h)
+			return v, nil
+		}
+		diffs, err := h.st.RenderDiffOf(ctx, row.ID)
+		if err != nil {
+			return PageView{}, err
+		}
+		if len(diffs) == 0 {
+			v.Unavailable = "rendering failed for this page; see the render view for the reason"
+			return v, nil
+		}
+		v.Diff = make([]FieldDiff, 0, len(diffs))
+		for _, d := range diffs {
+			v.Diff = append(v.Diff, FieldDiff{Field: d.Field, Raw: deref(d.Raw), Rendered: deref(d.Rendered), Changed: d.Changed,
+				OnlyRendered: d.OnlyRendered, Detail: deref(d.Detail)})
+		}
+	case RepAccessibilityTree:
+		if row.RenderState == store.RenderNone {
+			v.Unavailable = notRendered(h)
+			return v, nil
+		}
+		d, err := h.st.RenderDiagOf(ctx, row.ID)
+		if err != nil && !errors.Is(err, store.ErrNotFound) {
+			return PageView{}, err
+		}
+		if d == nil || len(d.AXTree) == 0 {
+			v.Unavailable = "no accessibility tree was captured for this page (rendering failed or the browser did not report one)"
+			return v, nil
+		}
+		data, err := decodeBody("zstd", d.AXTree)
+		if err != nil {
+			return PageView{}, err
+		}
+		v.ContentType = "application/json"
+		v.Content, v.Truncated = capText(data, maxBytes)
 	case RepMarkdown:
 		v.Unavailable = "Markdown extraction is not available in this version"
 	default:
@@ -140,7 +188,52 @@ func (l *Local) Page(ctx context.Context, id CrawlID, req PageRequest) (PageView
 	return v, nil
 }
 
-// record builds the structured page record from the stored raw fields.
+// notRendered explains why a page has no rendered representation.
+func notRendered(h *handle) string {
+	h.mu.Lock()
+	mode := h.cfg.Render.Mode
+	h.mu.Unlock()
+	switch mode {
+	case config.RenderAll:
+		return "this page was not rendered (only HTML pages answering 2xx are)"
+	case config.RenderAuto:
+		return "this page was not rendered: render mode auto renders only pages that look built by JavaScript"
+	}
+	return "rendering was off for this crawl"
+}
+
+// decodeBody returns a stored body's bytes.
+func decodeBody(encoding string, data []byte) ([]byte, error) {
+	if encoding != "zstd" {
+		return data, nil
+	}
+	dec, err := zstd.NewReader(nil, zstd.WithDecoderConcurrency(1))
+	if err != nil {
+		return nil, fmt.Errorf("page: %w", err)
+	}
+	defer dec.Close()
+	out, err := dec.DecodeAll(data, nil)
+	if err != nil {
+		return nil, fmt.Errorf("page: %w", err)
+	}
+	return out, nil
+}
+
+// capText returns at most maxBytes of data as text, cut on a UTF-8
+// boundary, and whether it was cut.
+func capText(data []byte, maxBytes int) (string, bool) {
+	if len(data) <= maxBytes {
+		return string(data), false
+	}
+	cut := maxBytes
+	for cut > 0 && !utf8.RuneStart(data[cut]) {
+		cut--
+	}
+	return string(data[:cut]), true
+}
+
+// record builds the structured page record from the stored raw and
+// rendered fields.
 func (l *Local) record(ctx context.Context, h *handle, row store.URLRow) (*PageRecord, error) {
 	rec := &PageRecord{CrawlID: h.id, RequestedURL: row.URL, FinalURL: row.URL, Indexable: row.Indexable,
 		Indexability: deref(row.IndexabilityReason)}
@@ -165,14 +258,38 @@ func (l *Local) record(ctx context.Context, h *handle, row store.URLRow) (*PageR
 	if row.Error != nil {
 		rec.Warnings = append(rec.Warnings, *row.Error)
 	}
-	f, err := h.st.PageFieldsOf(ctx, row.ID, store.SourceRaw)
-	if errors.Is(err, store.ErrNotFound) {
-		return rec, nil
+	raw, more, err := l.pageData(ctx, h, row, store.SourceRaw)
+	if err != nil || raw == nil {
+		return rec, err
 	}
+	rec.Raw = raw
+	if more {
+		rec.Warnings = append(rec.Warnings, fmt.Sprintf("only the first %d links are listed; use the links representation to page through all", query.MaxLimit))
+	}
+	rendered, _, err := l.pageData(ctx, h, row, store.SourceRendered)
 	if err != nil {
 		return nil, err
 	}
-	p := &parse.PageData{Source: parse.SourceRaw, URL: row.URL, Lang: deref(f.Lang), Charset: deref(f.Charset),
+	rec.Rendered = rendered
+	if row.RenderState == store.RenderFailed {
+		rec.Warnings = append(rec.Warnings, "rendering failed for this page; see the render view for the reason")
+	}
+	rec.Warnings = append(rec.Warnings, "images, hreflang and structured data are listed in the images, hreflang and structured_data views")
+	return rec, nil
+}
+
+// pageData rebuilds the PageData of one source from stored fields, or nil
+// when the page has none from that source; more reports that links were
+// cut at query.MaxLimit.
+func (l *Local) pageData(ctx context.Context, h *handle, row store.URLRow, src store.Source) (*parse.PageData, bool, error) {
+	f, err := h.st.PageFieldsOf(ctx, row.ID, src)
+	if errors.Is(err, store.ErrNotFound) {
+		return nil, false, nil
+	}
+	if err != nil {
+		return nil, false, err
+	}
+	p := &parse.PageData{Source: parse.Source(src), URL: row.URL, Lang: deref(f.Lang), Charset: deref(f.Charset),
 		Title: deref(f.Title), MetaDescription: deref(f.MetaDescription), MetaRefresh: deref(f.MetaRefresh),
 		Pagination: parse.Pagination{Next: deref(f.RelNext), Prev: deref(f.RelPrev)}, ContentHash: deref(f.ContentHash)}
 	if f.Title != nil {
@@ -202,25 +319,23 @@ func (l *Local) record(ctx context.Context, h *handle, row store.URLRow) (*PageR
 			p.Robots = append(p.Robots, parse.RobotsMeta{Name: name, Content: content})
 		}
 	}
-	heads, err := h.st.HeadingsOf(ctx, row.ID, store.SourceRaw)
+	if f.SimHash != nil {
+		p.SimHash = uint64(*f.SimHash) //nolint:gosec // the column stores the bits of a uint64
+	}
+	heads, err := h.st.HeadingsOf(ctx, row.ID, src)
 	if err != nil {
-		return nil, err
+		return nil, false, err
 	}
 	for _, hd := range heads {
 		p.Headings = append(p.Headings, parse.Heading{Level: hd.Level, Text: hd.Text})
 	}
-	links, more, err := h.st.LinksOf(ctx, row.ID, false, 0, query.MaxLimit)
+	links, more, err := h.st.LinksOfSource(ctx, row.ID, src, 0, query.MaxLimit)
 	if err != nil {
-		return nil, err
+		return nil, false, err
 	}
 	for _, lk := range links {
 		p.Links = append(p.Links, parse.Link{URL: lk.TargetURL, Anchor: deref(lk.Anchor), ImageAlt: deref(lk.Alt), Rel: deref(lk.Rel),
 			Nofollow: lk.Nofollow, Position: parse.Position(deref(lk.Position)), Element: lk.Element})
 	}
-	if more {
-		rec.Warnings = append(rec.Warnings, fmt.Sprintf("only the first %d links are listed; use the links representation to page through all", query.MaxLimit))
-	}
-	rec.Warnings = append(rec.Warnings, "images, hreflang and structured data are listed in the images, hreflang and structured_data views")
-	rec.Raw = p
-	return rec, nil
+	return p, more, nil
 }

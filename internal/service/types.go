@@ -169,6 +169,12 @@ type FieldDiff struct {
 	Raw      string `json:"raw"`
 	Rendered string `json:"rendered"`
 	Changed  bool   `json:"changed"`
+	// OnlyRendered marks a value that exists only after JavaScript runs
+	// (for links: links found only in the rendered DOM).
+	OnlyRendered bool `json:"only_rendered,omitempty"`
+	// Detail is JSON with more evidence, such as the links added and
+	// removed by rendering.
+	Detail string `json:"detail,omitempty"`
 }
 
 // PageView is one representation of a page. Exactly one of Record,

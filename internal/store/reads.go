@@ -196,14 +196,25 @@ type LinkView struct {
 // LinksOf returns a window of a URL's outgoing (incoming false) or
 // incoming links in a stable order, and whether more follow.
 func (s *Store) LinksOf(ctx context.Context, urlID int64, incoming bool, offset, limit int) ([]LinkView, bool, error) {
-	where, order := "l.source_id = ?", "l.id"
+	where := "l.source_id = ?"
 	if incoming {
-		where, order = "l.target_id = ?", "l.id"
+		where = "l.target_id = ?"
 	}
+	return s.links(ctx, where, []any{urlID}, offset, limit)
+}
+
+// LinksOfSource returns a window of a URL's outgoing links from one
+// source (raw HTML or rendered DOM).
+func (s *Store) LinksOfSource(ctx context.Context, urlID int64, src Source, offset, limit int) ([]LinkView, bool, error) {
+	return s.links(ctx, "l.source_id = ? AND +l.source = ?", []any{urlID, string(src)}, offset, limit)
+}
+
+func (s *Store) links(ctx context.Context, where string, args []any, offset, limit int) ([]LinkView, bool, error) {
+	urlID := args[0]
 	rows, err := s.rdb.QueryContext(ctx, `SELECT s.url, l.target_url, t.status_code, l.anchor, l.alt, l.rel, l.nofollow, l.position,
 		l.is_internal, l.element, l.source
 		FROM links l JOIN urls s ON s.id = l.source_id LEFT JOIN urls t ON t.id = l.target_id
-		WHERE `+where+` ORDER BY `+order+` LIMIT ? OFFSET ?`, urlID, limit+1, offset)
+		WHERE `+where+` ORDER BY l.id LIMIT ? OFFSET ?`, append(args, limit+1, offset)...)
 	if err != nil {
 		return nil, false, fmt.Errorf("links of %d: %w", urlID, err)
 	}

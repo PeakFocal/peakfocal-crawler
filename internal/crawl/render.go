@@ -52,7 +52,9 @@ func (e *Engine) startRenderer(ctx context.Context) error {
 		if e.browserCache != "" {
 			cache = e.browserCache
 		}
-		b, err := render.Provisioner{System: render.HostSystem(e.goos), GOOS: e.goos, GOARCH: e.goarch, CacheDir: cache}.Detect(ctx, r.BrowserPath)
+		sys := render.HostSystem(e.goos)
+		sys.Version = nil // the pool reports the version of the running browser
+		b, err := render.Provisioner{System: sys, GOOS: e.goos, GOARCH: e.goarch, CacheDir: cache}.Detect(ctx, r.BrowserPath)
 		if err != nil {
 			return fmt.Errorf("rendering: %s: %w", b.Note, err)
 		}

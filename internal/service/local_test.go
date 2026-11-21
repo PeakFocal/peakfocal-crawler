@@ -285,8 +285,11 @@ func TestPagesAndLinks(t *testing.T) {
 	assert.Positive(t, res.Items)
 	_, err = l.Export(ctx, id, ExportRequest{Format: ExportCSV, Path: csvPath})
 	assert.ErrorIs(t, err, ErrInvalid, "no overwrite without asking")
-	_, err = l.Export(ctx, id, ExportRequest{Format: ExportXLSX, Path: csvPath})
+	_, err = l.Export(ctx, id, ExportRequest{Format: ExportMarkdownCorpus, Path: csvPath})
 	assert.ErrorIs(t, err, ErrNotImplemented)
+	res, err = l.Export(ctx, id, ExportRequest{Format: ExportXLSX, Path: filepath.Join(t.TempDir(), "urls.xlsx")})
+	require.NoError(t, err)
+	assert.Positive(t, res.Items)
 	require.NoError(t, l.Close(ctx, id))
 }
 

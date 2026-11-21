@@ -8,6 +8,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"net/http"
 	"net/url"
 	"os"
 	"path/filepath"
@@ -42,6 +43,15 @@ type Options struct {
 	Logger   *slog.Logger
 	// Net replaces the resolver and dialer of the network policy (tests).
 	Net netpolicy.Options
+	// BrowserCacheDir holds the managed browser; empty means
+	// render.DefaultCacheDir.
+	BrowserCacheDir string
+	// BrowserEndpoint replaces the Chrome for Testing endpoint and
+	// BrowserClient its HTTP client (tests).
+	BrowserEndpoint string
+	BrowserClient   *http.Client
+	// NewRenderer replaces the browser for crawls (tests).
+	NewRenderer crawl.NewRendererFunc
 }
 
 // Secrets are the settings never stored in a crawl file or profile. A
@@ -53,6 +63,9 @@ type Secrets struct {
 	// Headers adds request headers that were dropped from the stored
 	// configuration because their names look sensitive.
 	Headers map[string]string
+	// NoSandbox passes --no-sandbox to the browser (CI running as root
+	// only); like the secrets, it is never stored.
+	NoSandbox bool
 }
 
 // Local is the in-process Service: the engine, the crawl files and the
@@ -253,6 +266,9 @@ func (l *Local) engineFor(h *handle) (*crawl.Engine, error) {
 	if s.ProxyUsername != "" || s.ProxyPassword != "" {
 		cfg.Request.ProxyUsername, cfg.Request.ProxyPassword = s.ProxyUsername, s.ProxyPassword
 	}
+	if s.NoSandbox {
+		cfg.Render.NoSandbox = true
+	}
 	if len(s.Headers) > 0 {
 		hdr := map[string]string{}
 		for k, v := range cfg.Request.Headers {
@@ -263,7 +279,8 @@ func (l *Local) engineFor(h *handle) (*crawl.Engine, error) {
 		}
 		cfg.Request.Headers = hdr
 	}
-	eng, err := crawl.New(crawl.Options{Store: h.st, Writer: h.w, Config: cfg, Logger: l.opts.Logger, Net: l.opts.Net})
+	eng, err := crawl.New(crawl.Options{Store: h.st, Writer: h.w, Config: cfg, Logger: l.opts.Logger, Net: l.opts.Net,
+		BrowserCacheDir: l.opts.BrowserCacheDir, NewRenderer: l.opts.NewRenderer})
 	if err != nil {
 		return nil, fmt.Errorf("%w: %w", ErrInvalid, err)
 	}
@@ -600,7 +617,7 @@ func (l *Local) status(ctx context.Context, h *handle) Status {
 			}
 		}
 		s.Counters = Counters{Discovered: st.Discovered, Queued: st.Queued, InFlight: st.InFlight, Done: st.Done,
-			Failed: st.Failed, Skipped: st.Skipped, BytesDownloaded: st.BytesDownloaded}
+			Failed: st.Failed, Skipped: st.Skipped, BytesDownloaded: st.BytesDownloaded, Rendered: st.Rendered, RenderFailed: st.RenderFailed}
 		if el := time.Since(h.rateFrom).Seconds(); h.running && el > 0 {
 			s.URLsPerSecond = float64(st.Fetched) / el
 		}
