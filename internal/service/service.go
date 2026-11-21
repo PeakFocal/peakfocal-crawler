@@ -72,9 +72,9 @@ type Queries interface {
 // FindingQueries read findings.
 type FindingQueries interface {
 	// Findings lists findings, most severe first, then by rule id.
-	Findings(ctx context.Context, id CrawlID, f FindingFilter) (query.Window[Finding], error)
+	Findings(ctx context.Context, id CrawlID, f FindingFilter) (query.Window[StoredFinding], error)
 	// Finding returns one finding with its evidence.
-	Finding(ctx context.Context, id CrawlID, findingID int64) (Finding, error)
+	Finding(ctx context.Context, id CrawlID, findingID int64) (StoredFinding, error)
 	// FindingURLs returns a window of a finding's affected URLs.
 	FindingURLs(ctx context.Context, id CrawlID, findingID int64, offset, limit int) (query.Window[string], error)
 }

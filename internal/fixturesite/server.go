@@ -66,6 +66,10 @@ type Site struct {
 
 // Close shuts both hosts down.
 func (s *Site) Close() {
+	// Drop open connections first so a client stuck on /slow/hang cannot
+	// hold up shutdown.
+	s.main.CloseClientConnections()
+	s.external.CloseClientConnections()
 	s.main.Close()
 	s.external.Close()
 }

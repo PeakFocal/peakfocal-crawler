@@ -28,7 +28,7 @@ func ParseCond(s string) (Cond, error) {
 	if f, vals, ok := strings.Cut(s, ":in:"); ok && isIdent(f) {
 		var vs []any
 		for _, v := range strings.Split(vals, ",") {
-			vs = append(vs, v)
+			vs = append(vs, strings.TrimSpace(v))
 		}
 		return Cond{Field: f, Op: OpIn, Values: vs}, nil
 	}

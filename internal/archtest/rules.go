@@ -66,6 +66,9 @@ func Check(f File) []string {
 		bad("first line must be %q", SPDXHeader)
 	}
 	for _, imp := range f.Imports {
+		if under(f.Dir, "internal/query") && !f.isTest() && strings.Contains(strings.SplitN(imp, "/", 2)[0], ".") {
+			bad("internal/query is a leaf: it imports only the standard library, not %s", imp)
+		}
 		if strings.HasPrefix(imp, "github.com/wailsapp/") && f.Dir != "." && !under(f.Dir, "internal/desktop") {
 			bad("imports Wails (%s); only internal/desktop and the root main package may", imp)
 		}
@@ -80,7 +83,11 @@ func Check(f File) []string {
 		case isInterface(f.Dir):
 			own := f.Dir != "." && under(rel, f.Dir)
 			fixture := f.isTest() && under(rel, "internal/fixturesite")
-			if !own && !interfaceAllowed(rel) && !fixture {
+			// The CLI starts the MCP server ("sitewise mcp"), and the
+			// desktop main starts the Wails services.
+			wiring := (under(f.Dir, "cmd/sitewise") && under(rel, "internal/mcp")) ||
+				(f.Dir == "." && under(rel, "internal/desktop"))
+			if !own && !interfaceAllowed(rel) && !fixture && !wiring {
 				bad("interface package imports %s; interfaces call internal/service only", rel)
 			}
 		case under(f.Dir, "internal/service"):
@@ -88,6 +95,8 @@ func Check(f File) []string {
 				bad("service layer imports interface package %s", rel)
 			}
 		case under(f.Dir, "internal/archtest"):
+		case under(f.Dir, "internal/query") || under(f.Dir, "internal/brand"):
+			bad("leaf package imports %s; it may import only the standard library", rel)
 		default:
 			if under(rel, "internal/service") || isInterface(rel) {
 				bad("core package imports %s; only interfaces may call the service layer", rel)

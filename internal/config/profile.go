@@ -60,7 +60,10 @@ func Encode(w io.Writer, c CrawlConfig) error {
 }
 
 // LoadFile reads a profile file.
-func LoadFile(path string) (CrawlConfig, error) {
+func LoadFile(ctx context.Context, path string) (CrawlConfig, error) {
+	if err := ctx.Err(); err != nil {
+		return CrawlConfig{}, fmt.Errorf("load profile: %w", err)
+	}
 	b, err := os.ReadFile(path)
 	if err != nil {
 		return CrawlConfig{}, fmt.Errorf("load profile: %w", err)
@@ -74,7 +77,10 @@ func LoadFile(path string) (CrawlConfig, error) {
 
 // SaveFile writes a profile atomically (temporary file, then rename) with
 // owner-only permissions.
-func SaveFile(path string, c CrawlConfig) error {
+func SaveFile(ctx context.Context, path string, c CrawlConfig) error {
+	if err := ctx.Err(); err != nil {
+		return fmt.Errorf("save profile: %w", err)
+	}
 	if err := c.ValidateProfile(); err != nil {
 		return err
 	}
@@ -156,7 +162,7 @@ func (p Profiles) Load(ctx context.Context, name string) (CrawlConfig, error) {
 	if err != nil {
 		return CrawlConfig{}, err
 	}
-	return LoadFile(path)
+	return LoadFile(ctx, path)
 }
 
 // Save writes a named profile.
@@ -168,7 +174,7 @@ func (p Profiles) Save(ctx context.Context, name string, c CrawlConfig) error {
 	if err != nil {
 		return err
 	}
-	return SaveFile(path, c)
+	return SaveFile(ctx, path, c)
 }
 
 // Delete removes a named profile.

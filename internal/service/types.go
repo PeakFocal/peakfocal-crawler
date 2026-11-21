@@ -43,6 +43,13 @@ type (
 	PageData = parse.PageData
 )
 
+// StoredFinding is a finding as stored in a crawl file: the twelve fields
+// plus the numeric id that FindingQueries.Finding and FindingURLs take.
+type StoredFinding struct {
+	FindingID int64 `json:"finding_id"`
+	Finding
+}
+
 // CrawlID names an open crawl: the crawl file's base name without the
 // extension.
 type CrawlID string

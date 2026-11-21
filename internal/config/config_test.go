@@ -91,6 +91,7 @@ func TestValidateRejects(t *testing.T) {
 		"proxy scheme":      func(c *CrawlConfig) { c.Request.Proxy = "ftp://proxy:1" },
 		"proxy credentials": func(c *CrawlConfig) { c.Request.Proxy = "http://u:p@proxy:8080" },
 		"policy":            func(c *CrawlConfig) { c.Network = "open" },
+		"start credentials": func(c *CrawlConfig) { c.StartURL = "https://user:pass@example.test/" },
 		"render mode":       func(c *CrawlConfig) { c.Render.Mode = "some" },
 		"tabs":              func(c *CrawlConfig) { c.Render.Tabs = 0 },
 		"viewport":          func(c *CrawlConfig) { c.Render.Viewport = "tv" },
@@ -109,7 +110,9 @@ func secretConfig() CrawlConfig {
 	c.Request.Proxy = "http://proxy.test:8080"
 	c.Request.ProxyUsername = "bob"
 	c.Request.ProxyPassword = "hunter2-proxy"
-	c.Request.Headers = map[string]string{"Authorization": "Bearer hunter2-token", "cookie": "s=hunter2-cookie", "X-Env": "staging"}
+	c.Request.Headers = map[string]string{"Authorization": "Bearer hunter2-token", "cookie": "s=hunter2-cookie",
+		"X-API-Token": "hunter2-x", "Api-Key": "hunter2-y", "X-Session-Id": "hunter2-z", "X-Env": "staging"}
+	c.Render.NoSandbox = true
 	return c
 }
 
@@ -124,6 +127,7 @@ func TestSecretsNeverPersist(t *testing.T) {
 		require.NotContains(t, out, "bob")
 		require.Contains(t, out, "alice", "the basic-auth username is kept so the app can prompt")
 		require.Contains(t, out, "X-Env")
+		require.NotContains(t, out, "no_sandbox")
 	}
 	// Even marshalling the live config directly omits the password fields.
 	raw, err := json.Marshal(c)

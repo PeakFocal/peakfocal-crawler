@@ -34,7 +34,7 @@ func TestSpikeRenderAndExit(t *testing.T) {
 }
 
 func spike(t *testing.T, graceful bool) {
-	bin, err := FindBrowser(HostSystem(runtime.GOOS), "")
+	bin, err := FindBrowser(context.Background(), HostSystem(runtime.GOOS), "")
 	if err != nil {
 		t.Fatalf("rendering tests need a browser: %v (set %s)", err, EnvBrowser)
 	}

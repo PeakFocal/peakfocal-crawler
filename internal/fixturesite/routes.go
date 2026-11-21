@@ -13,8 +13,9 @@ const (
 	ExternalHost
 )
 
-// Route is one URL of the fixture and the status it answers a plain GET
-// with (no redirect following, no special Accept header).
+// Route is one URL of the fixture and the status it answers the first plain
+// GET to a fresh server with (no redirect following, no special Accept
+// header).
 type Route struct {
 	Case   string
 	Host   Host
@@ -78,6 +79,7 @@ func Routes() []Route {
 		r("non-UTF-8", "/charset/header-wins", ok), r("non-UTF-8", "/charset/utf8-bom", ok), r("non-UTF-8", "/charset/shift-jis", ok),
 		r("oversized", "/large/oversized", ok), r("oversized", "/large/chunked", ok),
 		r("slow", "/slow/page", ok), r("slow", "/slow/trickle", ok),
+		r("429 Retry-After", "/ratelimit/once", http.StatusTooManyRequests), // first request only
 		r("429 Retry-After", "/ratelimit/always", http.StatusTooManyRequests), r("429 Retry-After", "/ratelimit/http-date", http.StatusServiceUnavailable),
 		r("client-side JavaScript", "/js/app", ok), r("client-side JavaScript", "/static/app.js", ok), r("client-side JavaScript", "/js/framework-root", ok),
 		r("client-side JavaScript", "/js/links-only-rendered", ok), r("client-side JavaScript", "/js/only-linked-by-js", ok),

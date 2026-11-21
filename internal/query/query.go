@@ -303,6 +303,9 @@ func convert(f Field, v any) (any, error) {
 		case int64:
 			return float64(n), nil
 		case float64:
+			if math.IsNaN(n) || math.IsInf(n, 0) {
+				return nil, bad()
+			}
 			return n, nil
 		case string:
 			x, err := strconv.ParseFloat(strings.TrimSpace(n), 64)
@@ -323,6 +326,14 @@ func convert(f Field, v any) (any, error) {
 				return false, nil
 			}
 		case float64:
+			if b == 0 || b == 1 {
+				return b == 1, nil
+			}
+		case int:
+			if b == 0 || b == 1 {
+				return b == 1, nil
+			}
+		case int64:
 			if b == 0 || b == 1 {
 				return b == 1, nil
 			}

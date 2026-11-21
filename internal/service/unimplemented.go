@@ -71,13 +71,13 @@ func (Unimplemented) Links(context.Context, CrawlID, LinksRequest) (query.Window
 }
 
 // Findings implements FindingQueries.
-func (Unimplemented) Findings(context.Context, CrawlID, FindingFilter) (query.Window[Finding], error) {
-	return query.Window[Finding]{}, notYet("findings")
+func (Unimplemented) Findings(context.Context, CrawlID, FindingFilter) (query.Window[StoredFinding], error) {
+	return query.Window[StoredFinding]{}, notYet("findings")
 }
 
 // Finding implements FindingQueries.
-func (Unimplemented) Finding(context.Context, CrawlID, int64) (Finding, error) {
-	return Finding{}, notYet("finding")
+func (Unimplemented) Finding(context.Context, CrawlID, int64) (StoredFinding, error) {
+	return StoredFinding{}, notYet("finding")
 }
 
 // FindingURLs implements FindingQueries.

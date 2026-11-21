@@ -3,6 +3,7 @@
 package query
 
 import (
+	"math"
 	"testing"
 
 	"github.com/stretchr/testify/require"
@@ -40,12 +41,14 @@ func TestValidateConvertsValues(t *testing.T) {
 		{Field: "title", Op: OpContains, Value: "widget"},
 		{Field: "depth", Op: OpIn, Values: []any{"1", 2, float64(3)}},
 		{Field: "canonical", Op: OpIsNull},
+		{Field: "in_sitemap", Op: OpEq, Value: 1},
 	}}}.Validate()
 	require.NoError(t, err)
 	require.Equal(t, int64(400), r.Filter.Conds[0].Value)
 	require.Equal(t, false, r.Filter.Conds[1].Value)
 	require.Equal(t, "widget", r.Filter.Conds[2].Value)
 	require.Equal(t, []any{int64(1), int64(2), int64(3)}, r.Filter.Conds[3].Values)
+	require.Equal(t, true, r.Filter.Conds[5].Value)
 }
 
 func TestValidateRejects(t *testing.T) {
@@ -61,6 +64,8 @@ func TestValidateRejects(t *testing.T) {
 		"string for int":         {View: ViewURLs, Filter: Filter{Conds: []Cond{{Field: "status_code", Op: OpEq, Value: "abc"}}}},
 		"fraction for int":       {View: ViewURLs, Filter: Filter{Conds: []Cond{{Field: "status_code", Op: OpEq, Value: 200.5}}}},
 		"bad bool":               {View: ViewURLs, Filter: Filter{Conds: []Cond{{Field: "indexable", Op: OpEq, Value: "maybe"}}}},
+		"int 2 for bool":         {View: ViewURLs, Filter: Filter{Conds: []Cond{{Field: "indexable", Op: OpEq, Value: 2}}}},
+		"NaN for float":          {View: ViewSitemap, Filter: Filter{Conds: []Cond{{Field: "priority", Op: OpGt, Value: math.NaN()}}}},
 		"null with value":        {View: ViewURLs, Filter: Filter{Conds: []Cond{{Field: "title", Op: OpIsNull, Value: "x"}}}},
 		"empty in":               {View: ViewURLs, Filter: Filter{Conds: []Cond{{Field: "depth", Op: OpIn}}}},
 		"empty contains":         {View: ViewURLs, Filter: Filter{Conds: []Cond{{Field: "title", Op: OpContains, Value: ""}}}},
@@ -89,6 +94,7 @@ func TestParseCond(t *testing.T) {
 		"canonical:null":                {Field: "canonical", Op: OpIsNull},
 		"h1:notnull":                    {Field: "h1", Op: OpNotNull},
 		"content_type:in:text/html,a/b": {Field: "content_type", Op: OpIn, Values: []any{"text/html", "a/b"}},
+		"depth:in:1, 2":                 {Field: "depth", Op: OpIn, Values: []any{"1", "2"}},
 	}
 	for in, want := range cases {
 		got, err := ParseCond(in)

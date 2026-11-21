@@ -3,6 +3,7 @@
 package render
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"os"
@@ -86,7 +87,10 @@ func Candidates(goos string, getenv func(string) string) []string {
 // FindBrowser resolves the browser binary: a configured path first, then
 // the EnvBrowser override, then installed browsers in Candidates order.
 // Steps 3 and 4 (managed chrome-headless-shell) arrive in Phase 2.
-func FindBrowser(sys System, configured string) (string, error) {
+func FindBrowser(ctx context.Context, sys System, configured string) (string, error) {
+	if err := ctx.Err(); err != nil {
+		return "", fmt.Errorf("find browser: %w", err)
+	}
 	for _, explicit := range []string{configured, sys.Getenv(EnvBrowser)} {
 		if explicit == "" {
 			continue

@@ -173,14 +173,17 @@ func (f Finding) Check() error {
 			bad("deterministic findings carry no confidence")
 		}
 	case KindInferred:
-		if f.Confidence == nil || *f.Confidence < 0 || *f.Confidence > 1 {
+		if f.Confidence == nil || !(*f.Confidence >= 0 && *f.Confidence <= 1) { // NaN fails too
 			bad("inferred findings need a confidence between 0 and 1")
 		}
 	default:
 		bad("unknown kind %q", f.Kind)
 	}
-	if f.URLCount < len(f.URLs) {
-		bad("url_count %d is less than the %d sample URLs", f.URLCount, len(f.URLs))
+	if f.URLCount < len(f.URLs) || f.URLCount < 1 || len(f.URLs) == 0 {
+		bad("a finding names at least one URL, and url_count (%d) covers the %d sample URLs", f.URLCount, len(f.URLs))
+	}
+	if len(f.Evidence) == 0 {
+		bad("a finding carries evidence (handoff section 10)")
 	}
 	for name, v := range map[string]string{"observed": f.Observed, "why": f.Why, "fix": f.Fix, "validate": f.Validate} {
 		if strings.TrimSpace(v) == "" {

@@ -62,6 +62,13 @@ func TestRepresentationsMatchMCP(t *testing.T) {
 	require.Equal(t, want, got)
 }
 
+func TestStoredFindingJSON(t *testing.T) {
+	b, err := json.Marshal(StoredFinding{FindingID: 7, Finding: Finding{ID: "TITLE_MISSING"}})
+	require.NoError(t, err)
+	require.Contains(t, string(b), `"finding_id":7`)
+	require.Contains(t, string(b), `"id":"TITLE_MISSING"`, "the finding's fields are inlined")
+}
+
 func TestStatusJSON(t *testing.T) {
 	b, err := json.Marshal(Status{ID: "crawl", State: StateRunning})
 	require.NoError(t, err)

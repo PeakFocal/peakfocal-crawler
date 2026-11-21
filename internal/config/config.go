@@ -192,8 +192,9 @@ type Render struct {
 	IdleWait Duration `toml:"idle_wait" json:"idle_wait"`
 	WaitCap  Duration `toml:"wait_cap" json:"wait_cap"`
 	Timeout  Duration `toml:"timeout" json:"timeout"`
-	// NoSandbox passes --no-sandbox. Only for CI running as root.
-	NoSandbox bool `toml:"no_sandbox" json:"no_sandbox"`
+	// NoSandbox passes --no-sandbox. Only for CI running as root, so it is
+	// a runtime flag that profiles and crawl files never carry.
+	NoSandbox bool `toml:"-" json:"-"`
 }
 
 // StoreOptions chooses what the crawl file keeps besides parsed fields.
@@ -263,13 +264,17 @@ func (c CrawlConfig) UserAgent() string {
 	return brand.DefaultUserAgent()
 }
 
-// sensitiveHeaders are never persisted.
-func sensitiveHeaders() []string {
-	return []string{"Authorization", "Proxy-Authorization", "Cookie", "X-Api-Key", "X-Auth-Token"}
-}
-
+// isSensitiveHeader reports whether a request header may carry a secret.
+// It errs on the side of dropping: any name mentioning auth, token, key,
+// secret, password, session or cookie is never persisted.
 func isSensitiveHeader(name string) bool {
-	return slices.Contains(sensitiveHeaders(), http.CanonicalHeaderKey(name))
+	n := strings.ToLower(name)
+	for _, s := range []string{"auth", "token", "key", "secret", "passw", "session", "cookie", "credential", "signature"} {
+		if strings.Contains(n, s) {
+			return true
+		}
+	}
+	return false
 }
 
 // Persisted returns a copy safe to write to a crawl file or profile:
@@ -319,6 +324,11 @@ func checkHTTPURL(field, s string) error {
 	u, err := url.Parse(s)
 	if err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" {
 		return fmt.Errorf("%s %q must be an absolute http or https URL", field, s)
+	}
+	if u.User != nil {
+		// Credentials in a URL would be stored in the crawl file; use
+		// basic_auth instead (handoff section 12).
+		return fmt.Errorf("%s must not contain credentials; use the basic-auth settings", field)
 	}
 	return nil
 }

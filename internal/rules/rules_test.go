@@ -8,6 +8,7 @@ import (
 	"encoding/json"
 	"flag"
 	"fmt"
+	"math"
 	"os"
 	"path/filepath"
 	"testing"
@@ -32,7 +33,8 @@ func validFinding() Finding {
 	return Finding{
 		ID: "TITLE_MISSING", Category: CategoryOnPage, Severity: SeverityWarning, Kind: KindDeterministic,
 		URLs: []string{"http://h/"}, URLCount: 1, Observed: "o", Why: "w", Fix: "f", Validate: "v",
-		Rule: RuleRef{Rationale: []Link{{Title: "Doc", URL: "https://example.org/doc"}}},
+		Evidence: []Evidence{{URL: "http://h/", Source: EvidenceRaw, Field: "title", Value: "(none)"}},
+		Rule:     RuleRef{Rationale: []Link{{Title: "Doc", URL: "https://example.org/doc"}}},
 	}
 }
 
@@ -43,7 +45,7 @@ func TestFindingCheck(t *testing.T) {
 	inferred.Kind, inferred.Confidence = KindInferred, &conf
 	require.NoError(t, inferred.Check())
 
-	tooHigh := 1.5
+	tooHigh, nan := 1.5, math.NaN()
 	for name, mutate := range map[string]func(*Finding){
 		"lower-case id":               func(f *Finding) { f.ID = "title_missing" },
 		"unknown category":            func(f *Finding) { f.Category = "speed" },
@@ -52,6 +54,9 @@ func TestFindingCheck(t *testing.T) {
 		"confidence on deterministic": func(f *Finding) { f.Confidence = &conf },
 		"inferred without confidence": func(f *Finding) { f.Kind = KindInferred },
 		"confidence out of range":     func(f *Finding) { f.Kind, f.Confidence = KindInferred, &tooHigh },
+		"confidence NaN":              func(f *Finding) { f.Kind, f.Confidence = KindInferred, &nan },
+		"no urls":                     func(f *Finding) { f.URLs, f.URLCount = nil, 0 },
+		"no evidence":                 func(f *Finding) { f.Evidence = nil },
 		"no rationale":                func(f *Finding) { f.Rule.Rationale = nil },
 		"http rationale":              func(f *Finding) { f.Rule.Rationale = []Link{{Title: "x", URL: "http://example.org"}} },
 		"empty fix":                   func(f *Finding) { f.Fix = " " },
@@ -187,7 +192,7 @@ func TestDefaultCatalogue(t *testing.T) {
 	require.NotEmpty(t, c.Rules())
 	for _, r := range c.Rules() {
 		m := r.Meta()
-		f := Build(m, c.Params(m.ID, nil), []Hit{{URL: "http://h/", Observed: "o"}})
+		f := Build(m, c.Params(m.ID, nil), []Hit{{URL: "http://h/", Observed: "o", Evidence: []Evidence{{URL: "http://h/", Source: EvidenceRaw, Value: "v"}}}})
 		require.NoError(t, f.Check(), m.ID)
 	}
 }

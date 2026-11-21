@@ -3,6 +3,7 @@
 package render
 
 import (
+	"context"
 	"errors"
 	"os/exec"
 	"strings"
@@ -32,24 +33,24 @@ func fakeSystem(goos string, env map[string]string, onPath map[string]string, fi
 func TestFindBrowserOrder(t *testing.T) {
 	// Configured path wins over everything.
 	sys := fakeSystem("linux", map[string]string{EnvBrowser: "/opt/env-chrome"}, map[string]string{"google-chrome": "/usr/bin/google-chrome"}, "/opt/cfg-chrome", "/opt/env-chrome")
-	p, err := FindBrowser(sys, "/opt/cfg-chrome")
+	p, err := FindBrowser(context.Background(), sys, "/opt/cfg-chrome")
 	require.NoError(t, err)
 	require.Equal(t, "/opt/cfg-chrome", p)
 
 	// Then the environment override.
-	p, err = FindBrowser(sys, "")
+	p, err = FindBrowser(context.Background(), sys, "")
 	require.NoError(t, err)
 	require.Equal(t, "/opt/env-chrome", p)
 
 	// Then installed browsers, Chrome before Chromium.
 	sys = fakeSystem("linux", nil, map[string]string{"chromium": "/usr/bin/chromium", "google-chrome": "/usr/bin/google-chrome"})
-	p, err = FindBrowser(sys, "")
+	p, err = FindBrowser(context.Background(), sys, "")
 	require.NoError(t, err)
 	require.Equal(t, "/usr/bin/google-chrome", p)
 
 	// Absolute candidates are checked as files.
 	sys = fakeSystem("darwin", nil, nil, "/Applications/Chromium.app/Contents/MacOS/Chromium")
-	p, err = FindBrowser(sys, "")
+	p, err = FindBrowser(context.Background(), sys, "")
 	require.NoError(t, err)
 	require.Equal(t, "/Applications/Chromium.app/Contents/MacOS/Chromium", p)
 }
@@ -65,20 +66,20 @@ func TestFindBrowserWindowsEdgeFallback(t *testing.T) {
 		}
 	}
 	require.NotEmpty(t, edgePath)
-	p, err := FindBrowser(fakeSystem("windows", env, nil, edgePath), "")
+	p, err := FindBrowser(context.Background(), fakeSystem("windows", env, nil, edgePath), "")
 	require.NoError(t, err)
 	require.Equal(t, edgePath, p)
 }
 
 func TestFindBrowserMissing(t *testing.T) {
-	_, err := FindBrowser(fakeSystem("linux", nil, nil), "")
+	_, err := FindBrowser(context.Background(), fakeSystem("linux", nil, nil), "")
 	require.ErrorIs(t, err, ErrNoBrowser)
 
 	// A configured path that does not exist is an error, not a silent
 	// fallback to another browser.
 	sys := fakeSystem("linux", nil, map[string]string{"google-chrome": "/usr/bin/google-chrome"})
-	_, err = FindBrowser(sys, "/nope/chrome")
+	_, err = FindBrowser(context.Background(), sys, "/nope/chrome")
 	require.True(t, errors.Is(err, ErrNoBrowser))
-	_, err = FindBrowser(sys, "not-on-path")
+	_, err = FindBrowser(context.Background(), sys, "not-on-path")
 	require.ErrorIs(t, err, ErrNoBrowser)
 }
