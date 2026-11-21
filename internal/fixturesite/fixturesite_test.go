@@ -127,7 +127,8 @@ func TestDeterministicAcrossInstances(t *testing.T) {
 	norm := func(s *Site, body []byte) string {
 		out := strings.ReplaceAll(string(body), s.URL, "BASE")
 		out = strings.ReplaceAll(out, s.ExternalURL, "EXT")
-		return strings.ReplaceAll(out, strings.TrimPrefix(s.URL, "http://"), "HOST")
+		out = strings.ReplaceAll(out, strings.TrimPrefix(s.URL, "http://"), "HOST")
+		return strings.ReplaceAll(out, s.URL[strings.LastIndexByte(s.URL, ':'):]+"/", ":PORT/")
 	}
 	for _, r := range Routes() {
 		if r.Host != MainHost || strings.HasPrefix(r.Path, "/slow/") {

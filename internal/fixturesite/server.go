@@ -62,7 +62,12 @@ type Site struct {
 	ExternalURL string
 
 	main, external *httptest.Server
+	handler        *handler
 }
+
+// Hits returns how many requests the main host received for a path
+// (query strings ignored), so a test can prove a URL was never requested.
+func (s *Site) Hits(path string) int { return s.handler.hitsOf(path) }
 
 // Close shuts both hosts down.
 func (s *Site) Close() {
@@ -105,8 +110,9 @@ func Start(ctx context.Context, opts Options, mainAddr, externalAddr string) (*S
 	base := "http://" + ml.Addr().String()
 	ext := "http://" + el.Addr().String()
 
+	mh := newHandler(base, ext, opts)
 	main := &httptest.Server{Listener: ml, Config: &http.Server{
-		Handler:           NewHandler(base, ext, opts),
+		Handler:           mh,
 		ReadHeaderTimeout: 10 * time.Second,
 	}}
 	external := &httptest.Server{Listener: el, Config: &http.Server{
@@ -115,7 +121,7 @@ func Start(ctx context.Context, opts Options, mainAddr, externalAddr string) (*S
 	}}
 	main.Start()
 	external.Start()
-	return &Site{URL: base, ExternalURL: ext, main: main, external: external}, nil
+	return &Site{URL: base, ExternalURL: ext, main: main, external: external, handler: mh}, nil
 }
 
 func listen(ctx context.Context, addr string) (net.Listener, error) {

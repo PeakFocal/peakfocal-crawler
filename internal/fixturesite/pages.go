@@ -13,6 +13,7 @@ const (
 	tokBase = "{{BASE}}" // main host base URL, no trailing slash
 	tokExt  = "{{EXT}}"  // external host base URL
 	tokHost = "{{HOST}}" // main host:port
+	tokPort = "{{PORT}}" // main host port
 )
 
 // staticPages returns every fixed route of the main host. Bodies still
@@ -311,6 +312,18 @@ document.getElementById("h").textContent = "Rendered heading";
 		body: `<h1>Slow render</h1><div id="late"></div><script>setTimeout(function(){document.getElementById("late").innerHTML="<p>Late content arrived.</p>"},1500);</script>`}.render())
 	add("/static/app.js", resp{status: http.StatusOK, ctype: "text/javascript; charset=utf-8", body: []byte(appJS)})
 	add("/static/style.css", resp{status: http.StatusOK, ctype: "text/css; charset=utf-8", body: []byte("body{font-family:sans-serif}\n")})
+	// Not linked from anywhere: list-mode tests crawl it, under the strict
+	// policy through a public-looking name, and check that the browser
+	// never reaches the loopback address (Site.Hits of the probe stays 0).
+	page("/js/private-subresource", doc{title: "Private subresources", desc: "Loads scripts from loopback and internal addresses.",
+		body: "<h1>Private subresources</h1>\n" + para(189, 60) +
+			`<script src="{{BASE}}/static/private-probe.js?via=literal"></script>
+<script src="http://localhost:{{PORT}}/static/private-probe.js?via=localhost"></script>
+<script src="http://internal.test:{{PORT}}/static/private-probe.js?via=name"></script>
+<script src="/redirect/to-loopback-probe"></script>
+<script>fetch("{{BASE}}/static/private-probe.js?via=fetch").catch(function(){});</script>`}.render())
+	redirect("/redirect/to-loopback-probe", http.StatusFound, "{{BASE}}/static/private-probe.js?via=redirect")
+	add("/static/private-probe.js", resp{status: http.StatusOK, ctype: "text/javascript; charset=utf-8", body: []byte("window.probe = (window.probe || 0) + 1;\n")})
 	add("/private/tracker.js", resp{status: http.StatusOK, ctype: "text/javascript; charset=utf-8", body: []byte("window.tracked = true;\n")})
 	add("/api/content.json", resp{status: http.StatusOK, ctype: "application/json", body: []byte(`{"text":"Text fetched from the API after load."}` + "\n")})
 

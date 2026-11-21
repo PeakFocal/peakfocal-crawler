@@ -29,13 +29,18 @@ type handler struct {
 
 	mu   sync.Mutex
 	hits map[string]int
+	// seen counts every request by path, for tests that must prove a
+	// URL was never requested (Site.Hits).
+	seen map[string]int
 }
 
 // NewHandler returns the main host's handler. base and ext are the base
 // URLs of the main and external hosts, with no trailing slash.
-func NewHandler(base, ext string, opts Options) http.Handler {
+func NewHandler(base, ext string, opts Options) http.Handler { return newHandler(base, ext, opts) }
+
+func newHandler(base, ext string, opts Options) *handler {
 	opts = opts.withDefaults()
-	h := &handler{opts: opts, base: base, ext: ext, hits: map[string]int{}}
+	h := &handler{opts: opts, base: base, ext: ext, hits: map[string]int{}, seen: map[string]int{}}
 	h.static = staticPages()
 	for path, r := range h.static {
 		r.body = h.expand(r.body)
@@ -57,9 +62,25 @@ func NewHandler(base, ext string, opts Options) http.Handler {
 
 func (h *handler) expand(b []byte) []byte {
 	host := strings.TrimPrefix(h.base, "http://")
+	port := host[strings.LastIndexByte(host, ':')+1:]
 	b = bytes.ReplaceAll(b, []byte(tokBase), []byte(h.base))
 	b = bytes.ReplaceAll(b, []byte(tokExt), []byte(h.ext))
+	b = bytes.ReplaceAll(b, []byte(tokPort), []byte(port))
 	return bytes.ReplaceAll(b, []byte(tokHost), []byte(host))
+}
+
+// count records a request for Hits.
+func (h *handler) count(path string) {
+	h.mu.Lock()
+	h.seen[path]++
+	h.mu.Unlock()
+}
+
+// hitsOf returns how many requests a path received.
+func (h *handler) hitsOf(path string) int {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	return h.seen[path]
 }
 
 func (h *handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
@@ -69,6 +90,7 @@ func (h *handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	path := r.URL.Path
+	h.count(path)
 	switch {
 	case strings.HasPrefix(path, "/gen/"):
 		h.generated(w, r)
