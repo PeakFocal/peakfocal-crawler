@@ -34,6 +34,7 @@ func TestGooglePathMatching(t *testing.T) {
 	}{
 		{"/", []string{"/", "/fish", "/a/b?c"}, nil},
 		{"/*", []string{"/", "/fish"}, nil},
+		{"/$", []string{"/"}, []string{"/fish", "/a/b"}},
 		{"/fish", []string{"/fish", "/fish.html", "/fish/salmon.html", "/fishheads", "/fishheads/yummy.html", "/fish.php?id=anything"},
 			[]string{"/Fish.asp", "/catfish", "/?id=fish", "/desert/fish"}},
 		{"/fish*", []string{"/fish", "/fish.html", "/fish/salmon.html", "/fishheads", "/fish.php?id=anything"},
@@ -70,7 +71,7 @@ func TestGooglePrecedence(t *testing.T) {
 		{"Allow: /folder\nDisallow: /folder", "/folder/page", true},
 		{"Disallow: /folder\nAllow: /folder", "/folder/page", true},
 		{"Allow: /page\nDisallow: /*.htm", "/page.htm", false},
-		{"Allow: /page\nDisallow: /*.ph", "/page.php", true},
+		{"Allow: /page\nDisallow: /*.ph", "/page.php5", true},
 		{"Allow: /$\nDisallow: /", "/", true},
 		{"Allow: /$\nDisallow: /", "/page.htm", false},
 	}

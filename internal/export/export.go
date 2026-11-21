@@ -129,7 +129,7 @@ func writeCSV(ctx context.Context, st *store.Store, req query.Request, w io.Writ
 // shortest decimal form of a number, and text as it is, except that text
 // starting with =, +, -, @, a tab or a carriage return gets a leading
 // apostrophe so spreadsheet programs do not run it as a formula (OWASP,
-// https://owasp.org/www-community/attacks/CSV_Injection).
+// https://community.owasp.org/attacks/CSV_Injection).
 func CSVCell(v any) string {
 	switch x := v.(type) {
 	case nil:
