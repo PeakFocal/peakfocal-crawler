@@ -11,6 +11,7 @@ import (
 	"github.com/spf13/cobra"
 
 	"github.com/cnu/sitewise/internal/brand"
+	"github.com/cnu/sitewise/internal/service"
 )
 
 // Exit codes (handoff section 11).
@@ -34,9 +35,19 @@ func (e findingsError) Error() string {
 	return fmt.Sprintf("%d findings at or above the --fail-on severity", e.count)
 }
 
-// globalOptions are flags shared by every command.
+// globalOptions are flags shared by every command, and the service the
+// commands call.
 type globalOptions struct {
 	json bool
+	svc  *service.Local
+}
+
+// service returns the in-process service, created on first use.
+func (o *globalOptions) service() *service.Local {
+	if o.svc == nil {
+		o.svc = service.New(service.Options{})
+	}
+	return o.svc
 }
 
 // newRootCmd builds the command tree. It holds no package-level state, so
@@ -61,7 +72,7 @@ func newRootCmd(stdout, stderr io.Writer) *cobra.Command {
 	}
 	root.RunE = func(cmd *cobra.Command, _ []string) error { return cmd.Help() }
 
-	root.AddCommand(newVersionCmd(opts))
+	root.AddCommand(newVersionCmd(opts), newCrawlCmd(opts), newResumeCmd(opts), newQueryCmd(opts), newExportCmd(opts))
 	return root
 }
 
