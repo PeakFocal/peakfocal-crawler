@@ -18,6 +18,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/cnu/sitewise/internal/analyze"
 	"github.com/cnu/sitewise/internal/brand"
 	"github.com/cnu/sitewise/internal/config"
 	"github.com/cnu/sitewise/internal/crawl"
@@ -491,7 +492,14 @@ func (l *Local) Stop(ctx context.Context, id CrawlID) error {
 	if h.readOnly || (state != StatePaused && state != StateIdle) {
 		return fmt.Errorf("crawl %q is %s: %w", id, state, ErrState)
 	}
-	if err := h.w.Exec(ctx, store.Finalize{}); err != nil {
+	h.mu.Lock()
+	h.state = StateAnalysing
+	cfg := h.cfg
+	h.mu.Unlock()
+	if err := h.w.Exec(ctx, store.SetMeta{Key: store.MetaState, Value: string(StateAnalysing)}); err != nil {
+		return fmt.Errorf("stop: %w", err)
+	}
+	if err := analyze.Run(ctx, h.st, h.w, cfg, l.opts.Logger); err != nil {
 		return fmt.Errorf("stop: %w", err)
 	}
 	if err := h.w.Exec(ctx, store.SetMeta{Key: store.MetaState, Value: string(StateComplete)}); err != nil {

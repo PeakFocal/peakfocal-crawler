@@ -16,8 +16,6 @@ import (
 	"time"
 	"unicode/utf8"
 
-	"golang.org/x/text/language"
-
 	"github.com/cnu/sitewise/internal/config"
 	"github.com/cnu/sitewise/internal/fetch"
 	"github.com/cnu/sitewise/internal/netpolicy"
@@ -401,12 +399,7 @@ func (e *Engine) children(res *store.Result, src store.Source, p *parse.PageData
 // hreflang builds one hreflang row. The language value is valid when it is
 // x-default or a well-formed BCP 47 tag; Phase 2 rules judge it further.
 func (e *Engine) hreflang(h parse.Hreflang, src store.Source, disc *discovery, _ int) store.HreflangInput {
-	in := store.HreflangInput{HreflangRow: store.HreflangRow{Source: src, Lang: h.Lang, Href: h.Href}}
-	if strings.EqualFold(h.Lang, "x-default") {
-		in.LangValid = true
-	} else if _, err := language.Parse(h.Lang); err == nil {
-		in.LangValid = true
-	}
+	in := store.HreflangInput{HreflangRow: store.HreflangRow{Source: src, Lang: h.Lang, Href: h.Href, LangValid: parse.ValidHreflang(h.Lang)}}
 	if nu, err := urlx.Parse(h.Href, nil, e.norm); err == nil {
 		in.Href = nu.String()
 		in.TargetHash = ptr(urlx.Hash(in.Href))

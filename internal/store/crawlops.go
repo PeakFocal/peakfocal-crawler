@@ -117,9 +117,11 @@ type ClaimResult struct {
 // drained: every URL then gets its shortest click depth whatever order
 // workers finish in. URLs whose not_before is later than Now wait.
 type ClaimURLs struct {
-	Limit        int
-	MaxDepth     int
-	Now          int64
+	Limit    int
+	MaxDepth int
+	Now      int64
+	// ExternalOnly claims only status checks (external URLs and image
+	// checks), once max_urls is reached.
 	ExternalOnly bool
 	Count        bool
 	// Result receives the outcome; it must not be nil.
@@ -133,7 +135,9 @@ func (c ClaimURLs) apply(ctx context.Context, tx *sql.Tx) error {
 	res := ClaimResult{MinDepth: -1, Queued: -1}
 	pred := "state = 'queued'"
 	if c.ExternalOnly {
-		pred += " AND is_internal = 0"
+		// Status checks only: external URLs and image checks, which do
+		// not count toward max_urls.
+		pred += " AND (is_internal = 0 OR discovered_via = 'image')"
 	}
 	var minDepth sql.NullInt64
 	if err := tx.QueryRowContext(ctx, "SELECT MIN(depth) FROM urls WHERE "+pred).Scan(&minDepth); err != nil {

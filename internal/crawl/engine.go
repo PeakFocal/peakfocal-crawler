@@ -24,6 +24,7 @@ import (
 	"github.com/klauspost/compress/zstd"
 	"golang.org/x/time/rate"
 
+	"github.com/cnu/sitewise/internal/analyze"
 	"github.com/cnu/sitewise/internal/config"
 	"github.com/cnu/sitewise/internal/fetch"
 	"github.com/cnu/sitewise/internal/netpolicy"
@@ -556,8 +557,8 @@ loop:
 		if err := e.w.Submit(wctx, store.SetMeta{Key: store.MetaState, Value: "analysing"}); err != nil {
 			return outcome, fmt.Errorf("crawl: %w", err)
 		}
-		if err := e.w.Exec(wctx, store.Finalize{}); err != nil {
-			return outcome, fmt.Errorf("crawl: analysis: %w", err)
+		if err := analyze.Run(wctx, e.st, e.w, e.cfg, e.log); err != nil {
+			return outcome, fmt.Errorf("crawl: %w", err)
 		}
 	}
 	state := map[Outcome]string{Completed: "complete", Stopped: "complete", Paused: "paused", Cancelled: "interrupted"}[outcome]

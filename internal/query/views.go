@@ -25,12 +25,14 @@ const (
 	ViewFindings       View = "findings"
 	ViewFindingURLs    View = "finding_urls"
 	ViewRender         View = "render"
+	ViewRenderDiff     View = "render_diff"
+	ViewChains         View = "chains"
 )
 
 // Views lists every view in a stable order.
 func Views() []View {
 	return []View{ViewURLs, ViewLinks, ViewImages, ViewRedirects, ViewHeadings, ViewHreflang,
-		ViewStructuredData, ViewSitemap, ViewDuplicates, ViewFindings, ViewFindingURLs, ViewRender}
+		ViewStructuredData, ViewSitemap, ViewDuplicates, ViewFindings, ViewFindingURLs, ViewRender, ViewRenderDiff, ViewChains}
 }
 
 // Type is the value type of a field.
@@ -116,6 +118,9 @@ func Fields(v View) ([]Field, error) {
 			fld("rendered_meta_robots", TypeString, sf, "Meta robots after rendering"),
 			fld("rendered_h1", TypeString, sf, "First H1 after rendering"),
 			fld("rendered_word_count", TypeInt, sf, "Visible words after rendering"),
+			fld("rendered_inlinks", TypeInt, sf, "Distinct pages linking here in their rendered DOM"),
+			fld("linked_only_after_js", TypeBool, sf, "Linked only from rendered DOMs, never from raw HTML"),
+			fld("orphan", TypeBool, sf, "Internal page no crawled page links to (spider and sitemap modes)"),
 		}, nil
 	case ViewLinks:
 		return []Field{
@@ -193,11 +198,12 @@ func Fields(v View) ([]Field, error) {
 			fld("priority", TypeFloat, sf, "priority as written"),
 			fld("status_code", TypeInt, sf|def, "Status of the listed URL, if fetched"),
 			fld("indexable", TypeBool, sf|def, "Listed URL is indexable"),
+			fld("url_state", TypeString, sf|def, "Frontier state of the listed URL; empty when the crawl never found it"),
 		}, nil
 	case ViewDuplicates:
 		return []Field{
 			fld("group_id", TypeInt, sf|def, "Duplicate group"),
-			fld("kind", TypeString, sf|def, "title, description, h1 or content"),
+			fld("kind", TypeString, sf|def, "title, description, h1, content or near_content"),
 			fld("value", TypeString, sf|def, "The shared value (empty for content)"),
 			fld("size", TypeInt, sf|def, "URLs in the group"),
 			fld("url", TypeString, sf|def, "Member URL"),
@@ -231,6 +237,27 @@ func Fields(v View) ([]Field, error) {
 			fld("console_errors", TypeInt, sf|def, "Console errors"),
 			fld("failed_requests", TypeInt, sf|def, "Failed subresource requests"),
 			fld("blocked_requests", TypeInt, sf|def, "Subresource requests blocked by policy or robots.txt"),
+			fld("final_url", TypeString, sf, "URL of the rendered document after JavaScript navigation"),
+		}, nil
+	case ViewRenderDiff:
+		return []Field{
+			fld("url", TypeString, sf|def, "Page URL"),
+			fld("field", TypeString, sf|def, "title, description, canonical, meta_robots, h1, links or word_count"),
+			fld("raw", TypeString, sf|def, "Value in the raw HTML (links: count)"),
+			fld("rendered", TypeString, sf|def, "Value in the rendered DOM (links: count)"),
+			fld("changed", TypeBool, sf|def, "Raw and rendered differ"),
+			fld("only_rendered", TypeBool, sf|def, "Exists only after JavaScript (empty raw; links: links only in the rendered DOM)"),
+			fld("detail", TypeString, 0, "JSON detail: links added and removed by rendering"),
+		}, nil
+	case ViewChains:
+		return []Field{
+			fld("url", TypeString, sf|def, "Page where the chain starts"),
+			fld("kind", TypeString, sf|def, "redirect or canonical"),
+			fld("length", TypeInt, sf|def, "Hops in the chain"),
+			fld("final_url", TypeString, sf|def, "Where the chain ends"),
+			fld("final_status", TypeInt, sf|def, "Status of the chain's end, if fetched"),
+			fld("is_loop", TypeBool, sf|def, "The chain comes back to a URL already on it"),
+			fld("path", TypeString, 0, "JSON array of the URLs in order"),
 		}, nil
 	}
 	return nil, fmt.Errorf("%w: unknown view %q (views: %v)", ErrInvalid, v, Views())

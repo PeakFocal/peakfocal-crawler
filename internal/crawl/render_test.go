@@ -136,6 +136,14 @@ func TestRenderedPagesStoredBesideRaw(t *testing.T) {
 
 	js := h.url(t, site.URL+"/js/only-linked-by-js")
 	assert.Equal(t, ViaRenderedLink, js.DiscoveredVia, "a link only in the rendered DOM is discovered as such")
+	assert.True(t, js.LinkedOnlyAfterJS, "G3: linked only from a rendered DOM")
+	assert.Equal(t, 1, js.RenderedInlinks)
+	assert.False(t, h.url(t, site.URL+"/about").LinkedOnlyAfterJS, "about is linked from raw HTML too")
+	sum, err := h.st.ReadSummary(context.Background())
+	require.NoError(t, err)
+	assert.Equal(t, int64(1), sum.LinkedOnlyAfterJS)
+	assert.Equal(t, int64(1), sum.OnlyAfterJS[store.DiffMetaRobots])
+	assert.Equal(t, int64(1), sum.RenderFailed)
 	assert.Equal(t, ViaCanonical, h.url(t, site.URL+"/js/canonical-target").DiscoveredVia, "the rendered canonical is queued")
 
 	diag, err := h.st.RenderDiagOf(ctx, page.ID)

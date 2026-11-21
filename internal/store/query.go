@@ -44,7 +44,8 @@ func viewDefs(v query.View) (viewDef, bool) {
 				"x_robots_tag": "u.x_robots_tag", "word_count": "u.word_count", "content_hash": "u.content_hash",
 				"lang": "u.lang", "render_state": "u.render_state", "rendered_title": "r.title",
 				"rendered_canonical": "r.canonical", "rendered_meta_robots": "r.meta_robots", "rendered_h1": "r.h1",
-				"rendered_word_count": "r.word_count",
+				"rendered_word_count": "r.word_count", "rendered_inlinks": "u.rendered_inlinks",
+				"linked_only_after_js": "u.linked_only_after_js", "orphan": "u.orphan",
 			},
 		}, true
 	case query.ViewLinks:
@@ -106,7 +107,7 @@ func viewDefs(v query.View) (viewDef, bool) {
 			ids:  []string{"e.id"},
 			cols: map[string]string{
 				"sitemap_url": "m.url", "loc": "e.loc", "lastmod": "e.lastmod", "changefreq": "e.changefreq",
-				"priority": "e.priority", "status_code": "u.status_code", "indexable": "u.indexable",
+				"priority": "e.priority", "status_code": "u.status_code", "indexable": "u.indexable", "url_state": "u.state",
 			},
 		}, true
 	case query.ViewDuplicates:
@@ -141,6 +142,25 @@ func viewDefs(v query.View) (viewDef, bool) {
 			cols: map[string]string{
 				"url": "u.url", "status": "d.status", "error": "d.error", "load_ms": "d.load_ms", "total_ms": "d.total_ms",
 				"console_errors": "d.console_errors", "failed_requests": "d.failed_requests", "blocked_requests": "d.blocked_requests",
+				"final_url": "d.final_url",
+			},
+		}, true
+	case query.ViewRenderDiff:
+		return viewDef{
+			from: `render_diff d JOIN urls u ON u.id = d.url_id`,
+			ids:  []string{"d.url_id", "d.field"},
+			cols: map[string]string{
+				"url": "u.url", "field": "d.field", "raw": "d.raw", "rendered": "d.rendered", "changed": "d.changed",
+				"only_rendered": "d.only_rendered", "detail": "d.detail",
+			},
+		}, true
+	case query.ViewChains:
+		return viewDef{
+			from: `chains c JOIN urls u ON u.id = c.url_id`,
+			ids:  []string{"c.id"},
+			cols: map[string]string{
+				"url": "u.url", "kind": "c.kind", "length": "c.length", "final_url": "c.final_url",
+				"final_status": "c.final_status", "is_loop": "c.is_loop", "path": "c.path",
 			},
 		}, true
 	}
