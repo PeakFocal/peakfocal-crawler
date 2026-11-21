@@ -42,6 +42,11 @@ type PageData struct {
 	// <body> are kept apart because search engines ignore them there.
 	Canonicals     []string `json:"canonicals,omitempty"`
 	BodyCanonicals []string `json:"body_canonicals,omitempty"`
+	// HeaderCanonicals are rel=canonical targets from HTTP Link headers
+	// (set by ApplyHeaders), resolved.
+	HeaderCanonicals []string `json:"header_canonicals,omitempty"`
+	// XRobotsTags holds every X-Robots-Tag header value as sent.
+	XRobotsTags []string `json:"x_robots_tags,omitempty"`
 
 	// Robots holds every robots meta tag (name="robots" or a named
 	// crawler such as "googlebot"), in <head> or <body>.
@@ -52,8 +57,10 @@ type PageData struct {
 	Links    []Link    `json:"links,omitempty"`
 	Images   []Image   `json:"images,omitempty"`
 
-	Hreflang   []Hreflang `json:"hreflang,omitempty"`
-	Pagination Pagination `json:"pagination"`
+	Hreflang []Hreflang `json:"hreflang,omitempty"`
+	// HeaderHreflang holds hreflang annotations from HTTP Link headers.
+	HeaderHreflang []Hreflang `json:"header_hreflang,omitempty"`
+	Pagination     Pagination `json:"pagination"`
 
 	// MarkdownAlternates are <link rel="alternate" type="text/markdown">
 	// targets (handoff section 9, Markdown negotiation probe).
