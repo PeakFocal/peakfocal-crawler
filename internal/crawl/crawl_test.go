@@ -5,6 +5,8 @@ package crawl
 import (
 	"context"
 	"net"
+	"net/http"
+	"net/http/httptest"
 	"net/netip"
 	"path/filepath"
 	"strings"
@@ -376,8 +378,9 @@ func TestStrictPolicy(t *testing.T) {
 	h := newHarness(t, c)
 	require.Equal(t, Completed, h.run(t, t.Context()))
 	r := h.url(t, site.URL+"/")
-	assert.Equal(t, store.StateSkipped, r.State, "robots.txt is unreachable under strict, so everything is disallowed")
-	assert.Contains(t, s(r.RobotsLine), "blocked by network policy")
+	assert.Equal(t, store.StateFailed, r.State, "strict refuses the loopback fixture")
+	assert.Contains(t, s(r.Error), "blocked by network policy")
+	assert.Equal(t, ReasonFetchError, s(r.IndexabilityReason))
 
 	// With a resolver that makes the fixture look public, strict crawls
 	// it but refuses every link and redirect to the loopback address.
@@ -424,5 +427,80 @@ func TestIndexability(t *testing.T) {
 		ok, reason := indexability(c.in)
 		assert.Equal(t, c.ok, ok, c.name)
 		assert.Equal(t, c.reason, reason, c.name)
+	}
+}
+
+// TestPerURLErrors checks that failures are recorded on their URLs and
+// never stop the crawl: an unreachable host, a timeout and a robots.txt
+// that answers 503.
+func TestPerURLErrors(t *testing.T) {
+	site := fixturesite.NewServer(t, &fixturesite.Options{HangDelay: time.Minute, GeneratedPages: 3})
+	var lc net.ListenConfig
+	l, err := lc.Listen(t.Context(), "tcp", "127.0.0.1:0")
+	require.NoError(t, err)
+	closed := "http://" + l.Addr().String() + "/gone"
+	require.NoError(t, l.Close())
+	down := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/robots.txt" {
+			http.Error(w, "unavailable", http.StatusServiceUnavailable)
+			return
+		}
+		_, _ = w.Write([]byte("<title>never fetched</title>"))
+	}))
+	t.Cleanup(down.Close)
+
+	c := fixtureConfig(site)
+	c.Mode, c.StartURL = config.ModeList, ""
+	c.URLs = []string{closed, site.URL + "/slow/hang", site.URL + "/about", down.URL + "/page"}
+	c.Limits.RequestTimeout = config.Duration(300 * time.Millisecond)
+	h := newHarness(t, c)
+	require.Equal(t, Completed, h.run(t, t.Context()))
+
+	gone := h.url(t, closed)
+	assert.Equal(t, store.StateFailed, gone.State)
+	assert.Contains(t, s(gone.Error), "robots.txt could not be fetched")
+	hang := h.url(t, site.URL+"/slow/hang")
+	assert.Equal(t, store.StateFailed, hang.State)
+	assert.Regexp(t, `timeout|deadline exceeded`, s(hang.Error))
+	assert.Equal(t, ReasonFetchError, s(hang.IndexabilityReason))
+	assert.Equal(t, store.StateDone, h.url(t, site.URL+"/about").State, "other URLs are unaffected")
+	r5 := h.url(t, down.URL+"/page")
+	assert.Equal(t, store.StateSkipped, r5.State)
+	assert.Equal(t, SkipRobotsUnreachable, s(r5.SkipReason))
+	assert.Contains(t, s(r5.RobotsLine), "unreachable")
+}
+
+// TestMaxURLsCountsFetchesOnly runs a capped crawl of the full fixture,
+// where robots.txt blocks and 429 retries occur, then resumes it.
+func TestMaxURLsCountsFetchesOnly(t *testing.T) {
+	site := fastSite(t, 20)
+	c := fixtureConfig(site)
+	c.Limits.MaxURLs = 60
+	h := newHarness(t, c)
+	require.Equal(t, Completed, h.run(t, t.Context()))
+	fetched := func() int64 {
+		cnt, err := h.st.Counts(t.Context())
+		require.NoError(t, err)
+		return cnt.FetchedInternal
+	}
+	assert.Equal(t, int64(60), fetched(), "skipped URLs and retries do not use up the cap")
+	assert.Positive(t, h.count(t, query.Request{View: query.ViewURLs, Filter: where("skip_reason=blocked_by_robots")}))
+	out, err := h.eng.Run(t.Context())
+	require.NoError(t, err)
+	assert.Equal(t, Completed, out)
+	assert.Equal(t, int64(60), fetched(), "resuming a capped crawl fetches nothing more")
+}
+
+// TestSingleWorker guards the scheduler's hand-off: with one worker every
+// completion races the next dispatch.
+func TestSingleWorker(t *testing.T) {
+	site := fastSite(t, 60)
+	for range 3 {
+		h := newHarness(t, genConfig(site, 1))
+		ctx, cancel := context.WithTimeout(t.Context(), 30*time.Second)
+		out := h.run(t, ctx)
+		cancel()
+		require.Equal(t, Completed, out)
+		assert.Equal(t, int64(60), h.count(t, query.Request{View: query.ViewURLs, Filter: where("state=done", "is_internal=true")}))
 	}
 }

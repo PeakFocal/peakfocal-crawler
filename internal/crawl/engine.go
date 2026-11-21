@@ -275,9 +275,13 @@ func (e *Engine) LoadCounts(ctx context.Context) error {
 }
 
 type finished struct {
-	id      int64
-	depth   int
-	requeue bool
+	id       int64
+	depth    int
+	requeue  bool
+	internal bool
+	// fetched reports that the URL ended done or failed, which is what
+	// max_urls counts.
+	fetched bool
 }
 
 // Run crawls until the frontier is exhausted, Pause or Stop is called, or
@@ -336,6 +340,11 @@ func (e *Engine) Run(ctx context.Context) (Outcome, error) {
 		if f.requeue {
 			requeue = append(requeue, f.id)
 		}
+		if f.internal && !f.fetched {
+			// The claim reserved a place under max_urls; a skipped,
+			// retried or requeued URL gives it back.
+			fetchedInternal--
+		}
 	}
 
 loop:
@@ -355,16 +364,6 @@ loop:
 		}
 		if ctx.Err() != nil {
 			outcome = Cancelled
-			break
-		}
-		// Hand claimed URLs to idle workers.
-		for len(pending) > 0 {
-			select {
-			case work <- pending[0]:
-				pending = pending[1:]
-				continue
-			default:
-			}
 			break
 		}
 		// Claim more when the local buffer runs low.
@@ -422,7 +421,18 @@ loop:
 				}
 			}
 		}
+		// Hand the next claimed URL to an idle worker, or wait for a
+		// worker to finish, a pause or stop request, cancellation or the
+		// end of a back-off. The send is part of the select so a worker
+		// that becomes free is never missed.
+		var out chan store.Claimed
+		var next store.Claimed
+		if len(pending) > 0 {
+			out, next = work, pending[0]
+		}
 		select {
+		case out <- next:
+			pending = pending[1:]
 		case f := <-done:
 			finish(f)
 		case <-e.wake:
@@ -443,9 +453,7 @@ loop:
 	// Unclaimed buffer and everything in flight goes back to the queue or
 	// finishes.
 	for _, cl := range pending {
-		requeue = append(requeue, cl.ID)
-		delete(inflight, cl.ID)
-		e.c.inFlight.Add(-1)
+		finish(finished{id: cl.ID, depth: cl.Depth, requeue: true, internal: cl.IsInternal})
 	}
 	close(work)
 	go func() { wg.Wait(); close(done) }()
@@ -492,7 +500,7 @@ loop:
 
 // work processes one claimed URL and submits its result.
 func (e *Engine) work(ctx context.Context, cl store.Claimed) finished {
-	f := finished{id: cl.ID, depth: cl.Depth}
+	f := finished{id: cl.ID, depth: cl.Depth, internal: cl.IsInternal}
 	op, state := e.process(ctx, cl)
 	if op == nil {
 		f.requeue = true
@@ -508,8 +516,10 @@ func (e *Engine) work(ctx context.Context, cl store.Claimed) finished {
 	switch state {
 	case store.StateDone:
 		e.c.done.Add(1)
+		f.fetched = true
 	case store.StateFailed:
 		e.c.failed.Add(1)
+		f.fetched = true
 	case store.StateSkipped:
 		e.c.skipped.Add(1)
 	}

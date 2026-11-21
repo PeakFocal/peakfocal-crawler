@@ -5,6 +5,7 @@ package crawl
 import (
 	"bytes"
 	"context"
+	"errors"
 	"math"
 	"net/http"
 	"net/url"
@@ -18,13 +19,17 @@ import (
 	"github.com/cnu/sitewise/internal/config"
 	"github.com/cnu/sitewise/internal/fetch"
 	"github.com/cnu/sitewise/internal/parse"
+	"github.com/cnu/sitewise/internal/robots"
 	"github.com/cnu/sitewise/internal/store"
 	"github.com/cnu/sitewise/internal/urlx"
 )
 
 // Skip reasons stored in urls.skip_reason.
 const (
-	SkipBlockedByRobots    = "blocked_by_robots"
+	SkipBlockedByRobots = "blocked_by_robots"
+	// SkipRobotsUnreachable: robots.txt answered 5xx or 429, which RFC
+	// 9309 section 2.3.1.4 treats as a full disallow.
+	SkipRobotsUnreachable  = "robots_txt_unreachable"
 	SkipMaxDepth           = "max_depth"
 	SkipExcluded           = "excluded_by_filter"
 	SkipNotIncluded        = "not_included_by_filter"
@@ -73,7 +78,18 @@ func (e *Engine) process(ctx context.Context, cl store.Claimed) (store.Op, store
 		res.RobotsLine = ptr(verdict.String())
 	}
 	if !verdict.Allowed && e.cfg.Robots == config.RobotsRespect {
-		res.State, res.SkipReason = store.StateSkipped, ptr(SkipBlockedByRobots)
+		if rf.Availability == robots.Unreachable && rf.StatusCode == 0 {
+			// robots.txt could not be fetched at all (DNS, connection,
+			// timeout or network policy): the host is unreachable, which
+			// is a failure of this URL, not a robots.txt rule.
+			res.RobotsAllowed = nil
+			return e.failed(cl, res, errors.New("robots.txt could not be fetched: "+rf.Err)), store.StateFailed
+		}
+		reason := SkipBlockedByRobots
+		if rf.Availability == robots.Unreachable {
+			reason = SkipRobotsUnreachable
+		}
+		res.State, res.SkipReason = store.StateSkipped, ptr(reason)
 		if cl.IsInternal {
 			res.Indexable, res.IndexabilityReason = ptr(false), ptr(ReasonBlockedByRobots)
 		}
