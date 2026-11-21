@@ -16,6 +16,7 @@ import (
 	"log/slog"
 	"net/url"
 	"regexp"
+	"runtime"
 	"sync"
 	"sync/atomic"
 	"time"
@@ -26,6 +27,7 @@ import (
 	"github.com/cnu/sitewise/internal/config"
 	"github.com/cnu/sitewise/internal/fetch"
 	"github.com/cnu/sitewise/internal/netpolicy"
+	"github.com/cnu/sitewise/internal/render"
 	"github.com/cnu/sitewise/internal/robots"
 	"github.com/cnu/sitewise/internal/store"
 	"github.com/cnu/sitewise/internal/urlx"
@@ -70,6 +72,13 @@ type Options struct {
 	Logger *slog.Logger
 	// Net replaces the system resolver and dialer (tests).
 	Net netpolicy.Options
+	// NewRenderer starts the renderer when rendering is on; nil starts
+	// the chromedp pool. Tests pass a fake.
+	NewRenderer NewRendererFunc
+	// BrowserPath skips browser discovery (tests); BrowserCacheDir is
+	// where the managed browser lives (default render.DefaultCacheDir).
+	BrowserPath     string
+	BrowserCacheDir string
 }
 
 // Stats is a snapshot of the engine's counters.
@@ -84,10 +93,14 @@ type Stats struct {
 	BytesDownloaded int64
 	// Fetched counts responses received in this process, for rates.
 	Fetched int64
+	// Rendered and RenderFailed count pages rendered in this process.
+	Rendered     int64
+	RenderFailed int64
 }
 
 type counters struct {
 	discovered, queued, inFlight, done, failed, skipped, bytes, fetched atomic.Int64
+	rendered, renderFailed                                              atomic.Int64
 }
 
 // Engine runs one crawl. Run may be called again after it returns, to
@@ -110,6 +123,14 @@ type Engine struct {
 	limiter *rate.Limiter
 	hosts   *hosts
 	zenc    *zstd.Encoder
+
+	// Rendering (Phase 2): the renderer lives for one Run.
+	renderer     render.Renderer
+	newRenderer  NewRendererFunc
+	browserPath  string
+	browserCache string
+	goos, goarch string
+	zrender      *zstd.Encoder
 
 	c       counters
 	phase   atomic.Value // Phase
@@ -151,6 +172,12 @@ func New(opts Options) (*Engine, error) {
 		follow: cfg.Mode == config.ModeSpider,
 		seeds:  map[string]bool{},
 		wake:   make(chan struct{}, 1),
+
+		newRenderer: opts.NewRenderer, browserPath: opts.BrowserPath, browserCache: opts.BrowserCacheDir,
+		goos: runtime.GOOS, goarch: runtime.GOARCH,
+	}
+	if e.newRenderer == nil {
+		e.newRenderer = defaultNewRenderer
 	}
 	e.phase.Store(PhaseIdle)
 	for _, re := range cfg.Filters.Include {
@@ -200,6 +227,12 @@ func New(opts Options) (*Engine, error) {
 			return nil, fmt.Errorf("crawl: zstd: %w", err)
 		}
 	}
+	if cfg.Render.Mode != config.RenderOff {
+		e.zrender, err = zstd.NewWriter(nil, zstd.WithEncoderConcurrency(1))
+		if err != nil {
+			return nil, fmt.Errorf("crawl: zstd: %w", err)
+		}
+	}
 	return e, nil
 }
 
@@ -208,6 +241,9 @@ func (e *Engine) Close() {
 	e.client.Close()
 	if e.zenc != nil {
 		_ = e.zenc.Close()
+	}
+	if e.zrender != nil {
+		_ = e.zrender.Close()
 	}
 }
 
@@ -234,6 +270,7 @@ func (e *Engine) Stats() Stats {
 		Phase: p, Discovered: e.c.discovered.Load(), Queued: e.c.queued.Load(), InFlight: e.c.inFlight.Load(),
 		Done: e.c.done.Load(), Failed: e.c.failed.Load(), Skipped: e.c.skipped.Load(),
 		BytesDownloaded: e.c.bytes.Load(), Fetched: e.c.fetched.Load(),
+		Rendered: e.c.rendered.Load(), RenderFailed: e.c.renderFailed.Load(),
 	}
 }
 
@@ -321,6 +358,16 @@ func (e *Engine) Run(ctx context.Context) (Outcome, error) {
 	// run; the request is cleared when the run ends.
 	defer e.request.Store(reqNone)
 	e.c.fetched.Store(0)
+	e.c.rendered.Store(0)
+	e.c.renderFailed.Store(0)
+	runCtx, cancelRun := context.WithCancel(ctx)
+	defer cancelRun()
+	// The browser starts before anything is fetched and stops when the
+	// run ends, whatever the outcome; cancelling ctx kills it.
+	if err := e.startRenderer(runCtx); err != nil {
+		return "", fmt.Errorf("crawl: %w", err)
+	}
+	defer e.stopRenderer()
 	e.phase.Store(PhaseRunning)
 	defer e.phase.Store(PhaseIdle)
 	if err := e.w.Submit(ctx, store.SetMeta{Key: store.MetaState, Value: "running"}); err != nil {
@@ -332,8 +379,6 @@ func (e *Engine) Run(ctx context.Context) (Outcome, error) {
 	}
 	fetchedInternal := counts.FetchedInternal
 
-	runCtx, cancelRun := context.WithCancel(ctx)
-	defer cancelRun()
 	workers := e.cfg.Speed.Workers
 	work := make(chan store.Claimed)
 	done := make(chan finished, workers*4)
@@ -422,7 +467,7 @@ loop:
 			for _, cl := range res.URLs {
 				inflight[cl.ID] = cl.Depth
 				e.c.inFlight.Add(1)
-				if cl.IsInternal {
+				if countsTowardMax(cl) {
 					fetchedInternal++
 				}
 			}
@@ -481,13 +526,15 @@ loop:
 	// Unclaimed buffer and everything in flight goes back to the queue or
 	// finishes.
 	for _, cl := range pending {
-		finish(finished{id: cl.ID, depth: cl.Depth, requeue: true, internal: cl.IsInternal})
+		finish(finished{id: cl.ID, depth: cl.Depth, requeue: true, internal: countsTowardMax(cl)})
 	}
 	close(work)
 	go func() { wg.Wait(); close(done) }()
 	for f := range done {
 		finish(f)
 	}
+	// Every worker has returned: no page is rendering any more.
+	e.stopRenderer()
 	if outcome == Paused && e.request.Load() == reqStop {
 		// A stop asked for while the pause wound down wins.
 		outcome = Stopped
@@ -537,10 +584,24 @@ loop:
 	return outcome, nil
 }
 
-// work processes one claimed URL and submits its result.
+// countsTowardMax reports whether a claimed URL counts toward max_urls:
+// internal pages do, image checks do not.
+func countsTowardMax(cl store.Claimed) bool {
+	return cl.IsInternal && cl.DiscoveredVia != ViaImage
+}
+
+// work processes one claimed URL, renders it when rendering is on, and
+// submits its result. Waiting for a free tab is the render pool's
+// back-pressure on the fetch workers.
 func (e *Engine) work(ctx context.Context, cl store.Claimed) finished {
-	f := finished{id: cl.ID, depth: cl.Depth, internal: cl.IsInternal}
-	op, state := e.process(ctx, cl)
+	f := finished{id: cl.ID, depth: cl.Depth, internal: countsTowardMax(cl)}
+	op, state, job := e.process(ctx, cl)
+	if job != nil && e.renderer != nil {
+		if !e.renderPage(ctx, job) {
+			f.requeue = true
+			return f
+		}
+	}
 	if op == nil {
 		f.requeue = true
 		return f

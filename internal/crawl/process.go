@@ -49,6 +49,11 @@ const (
 	ViaCanonical  = "canonical"
 	ViaHreflang   = "hreflang"
 	ViaPagination = "pagination"
+	// ViaRenderedLink: found only in the rendered DOM's links, so the URL
+	// is reachable only after JavaScript runs (G3).
+	ViaRenderedLink = "rendered_link"
+	// ViaImage: an image checked for status and size (D6), not a page.
+	ViaImage = "image"
 )
 
 func ptr[T any](v T) *T { return &v }
@@ -61,19 +66,20 @@ func strPtr(s string) *string {
 }
 
 // process fetches one claimed URL and returns the operation recording
-// the outcome, with the URL's resulting state. A nil operation means the
-// crawl is being cancelled and the URL goes back to the queue.
-func (e *Engine) process(ctx context.Context, cl store.Claimed) (store.Op, store.URLState) {
+// the outcome, with the URL's resulting state, and the rendering job when
+// the page is to be rendered. A nil operation means the crawl is being
+// cancelled and the URL goes back to the queue.
+func (e *Engine) process(ctx context.Context, cl store.Claimed) (store.Op, store.URLState, *renderJob) {
 	u, err := url.Parse(cl.URL)
 	if err != nil {
-		return e.failed(cl, nil, err), store.StateFailed
+		return e.failed(cl, nil, err), store.StateFailed, nil
 	}
 	res := &store.Result{URLID: cl.ID, Attempts: cl.Attempts + 1}
 
 	// robots.txt (RFC 9309) for internal and external URLs alike.
 	rf, err := e.robots.Get(ctx, u)
 	if err != nil {
-		return nil, ""
+		return nil, "", nil
 	}
 	verdict := rf.Match(e.token, u)
 	res.RobotsAllowed = ptr(verdict.Allowed)
@@ -86,7 +92,7 @@ func (e *Engine) process(ctx context.Context, cl store.Claimed) (store.Op, store
 			// timeout or network policy): the host is unreachable, which
 			// is a failure of this URL, not a robots.txt rule.
 			res.RobotsAllowed = nil
-			return e.failed(cl, res, errors.New("robots.txt could not be fetched: "+rf.Err)), store.StateFailed
+			return e.failed(cl, res, errors.New("robots.txt could not be fetched: "+rf.Err)), store.StateFailed, nil
 		}
 		reason := SkipBlockedByRobots
 		if rf.Availability == robots.Unreachable {
@@ -96,37 +102,38 @@ func (e *Engine) process(ctx context.Context, cl store.Claimed) (store.Op, store
 		if cl.IsInternal {
 			res.Indexable, res.IndexabilityReason = ptr(false), ptr(ReasonBlockedByRobots)
 		}
-		return res, store.StateSkipped
+		return res, store.StateSkipped, nil
 	}
 
 	release, err := e.hosts.acquire(ctx, u.Host)
 	if err != nil {
-		return nil, ""
+		return nil, "", nil
 	}
 	defer release()
 	if e.limiter != nil {
 		if err := e.limiter.Wait(ctx); err != nil {
-			return nil, ""
+			return nil, "", nil
 		}
 	}
+	statusOnly := !cl.IsInternal || cl.DiscoveredVia == ViaImage
 	req := fetch.Request{URL: cl.URL, BeforeHop: e.beforeHop}
-	if !cl.IsInternal {
+	if statusOnly {
 		req.Method, req.NoBody = http.MethodHead, true
 	}
 	resp, err := e.client.Do(ctx, req)
-	if err == nil && !cl.IsInternal && (resp.StatusCode == http.StatusMethodNotAllowed || resp.StatusCode == http.StatusNotImplemented) {
+	if err == nil && statusOnly && (resp.StatusCode == http.StatusMethodNotAllowed || resp.StatusCode == http.StatusNotImplemented) {
 		if e.limiter != nil {
 			if err := e.limiter.Wait(ctx); err != nil {
-				return nil, ""
+				return nil, "", nil
 			}
 		}
 		resp, err = e.client.Do(ctx, fetch.Request{URL: cl.URL, NoBody: true, BeforeHop: e.beforeHop})
 	}
 	if err != nil {
 		if ctx.Err() != nil {
-			return nil, ""
+			return nil, "", nil
 		}
-		return e.failed(cl, res, err), store.StateFailed
+		return e.failed(cl, res, err), store.StateFailed, nil
 	}
 	e.c.fetched.Add(1)
 	e.c.bytes.Add(resp.TransferSize)
@@ -146,7 +153,7 @@ func (e *Engine) process(ctx context.Context, cl store.Claimed) (store.Op, store
 		until := time.Now().Add(delay)
 		e.hosts.backoff(u.Host, until)
 		return store.Retry{URLID: cl.ID, NotBefore: until.UnixMilli(), Attempts: cl.Attempts + 1, StatusCode: resp.StatusCode,
-			Error: http.StatusText(resp.StatusCode) + ": retry scheduled"}, store.StateQueued
+			Error: http.StatusText(resp.StatusCode) + ": retry scheduled"}, store.StateQueued, nil
 	}
 
 	res.State = store.StateDone
@@ -172,8 +179,14 @@ func (e *Engine) process(ctx context.Context, cl store.Claimed) (store.Op, store
 		errs = append(errs, "response exceeded the size limit; the first "+formatBytes(e.cfg.Limits.MaxResponseBytes)+" were parsed")
 	}
 	res.Error = strPtr(strings.Join(errs, "; "))
-	if !cl.IsInternal {
-		return res, store.StateDone
+	if statusOnly {
+		if cl.DiscoveredVia == ViaImage && resp.Body == nil {
+			// The file size of an image comes from its Content-Length.
+			if n, err := strconv.ParseInt(resp.Header.Get("Content-Length"), 10, 64); err == nil && n >= 0 {
+				res.ContentLength = ptr(n)
+			}
+		}
+		return res, store.StateDone, nil
 	}
 
 	disc := newDiscovery(e, cl)
@@ -185,7 +198,7 @@ func (e *Engine) process(ctx context.Context, cl store.Claimed) (store.Op, store
 		p, err := parse.Parse(ctx, bytes.NewReader(resp.Body), u, parse.SourceRaw)
 		if err != nil {
 			if ctx.Err() != nil {
-				return nil, ""
+				return nil, "", nil
 			}
 			res.Error = strPtr(strings.Join(append(errs, err.Error()), "; "))
 		} else {
@@ -210,10 +223,14 @@ func (e *Engine) process(ctx context.Context, cl store.Claimed) (store.Op, store
 		HeadCanonicals: heads, HTTPCanonicals: hdrs})
 	res.Indexable, res.IndexabilityReason = ptr(ok), strPtr(reason)
 
+	var job *renderJob
 	if resp.IsHTML() && resp.Body != nil {
-		res.Raw = e.fields(page, resp, dirs, heads, hdrs)
+		res.Raw = e.fields(store.SourceRaw, page, resp, dirs, heads, hdrs)
 		ok2xx := resp.StatusCode >= 200 && resp.StatusCode < 300
-		e.children(res, page, disc, ok2xx)
+		e.children(res, store.SourceRaw, page, disc, ok2xx)
+		if ok2xx && e.shouldRender(page, resp) {
+			job = &renderJob{res: res, page: page, resp: resp, u: u, disc: disc, heads: heads}
+		}
 		if ok2xx {
 			for _, c := range heads {
 				disc.add(c, ViaCanonical)
@@ -236,7 +253,7 @@ func (e *Engine) process(ctx context.Context, cl store.Claimed) (store.Op, store
 		res.Hreflang = append(res.Hreflang, e.hreflang(h, store.SourceHeader, disc, i))
 	}
 	res.Discovered = disc.urls
-	return res, store.StateDone
+	return res, store.StateDone, job
 }
 
 func formatBytes(n int64) string {
@@ -258,11 +275,11 @@ func (e *Engine) failed(cl store.Claimed, res *store.Result, err error) *store.R
 	return res
 }
 
-// fields builds the raw page_fields row.
-func (e *Engine) fields(p *parse.PageData, resp *fetch.Response, d parse.Directives, heads, hdrs []string) *store.PageFieldsRow {
-	f := &store.PageFieldsRow{Source: store.SourceRaw, TitleCount: len(p.Titles), DescriptionCount: len(p.Descriptions),
+// fields builds a page_fields row for the raw or rendered page.
+func (e *Engine) fields(src store.Source, p *parse.PageData, resp *fetch.Response, d parse.Directives, heads, hdrs []string) *store.PageFieldsRow {
+	f := &store.PageFieldsRow{Source: src, TitleCount: len(p.Titles), DescriptionCount: len(p.Descriptions),
 		CanonicalCount: len(p.Canonicals), Noindex: d.Noindex, Nofollow: d.Nofollow, ImageCount: len(p.Images),
-		StructuredBlocks: len(p.StructuredData)}
+		StructuredBlocks: len(p.StructuredData), SimHash: ptr(int64(p.SimHash))}
 	if len(p.Titles) > 0 {
 		f.Title, f.TitleLength = ptr(p.Title), ptr(utf8.RuneCountInString(p.Title))
 	}
@@ -315,14 +332,19 @@ func (e *Engine) fields(p *parse.PageData, resp *fetch.Response, d parse.Directi
 	return f
 }
 
-// children adds headings, links, images, hreflang and structured data to
-// res and records link targets for discovery.
-func (e *Engine) children(res *store.Result, p *parse.PageData, disc *discovery, follow bool) {
+// children adds headings, links, images, hreflang and structured data of
+// one source to res and records link targets for discovery: links of the
+// rendered DOM that the raw HTML lacks are discovered as rendered links.
+func (e *Engine) children(res *store.Result, src store.Source, p *parse.PageData, disc *discovery, follow bool) {
+	via := ViaLink
+	if src == store.SourceRendered {
+		via = ViaRenderedLink
+	}
 	for i, h := range p.Headings {
-		res.Headings = append(res.Headings, store.HeadingRow{Source: store.SourceRaw, Level: h.Level, Ordinal: i, Text: h.Text})
+		res.Headings = append(res.Headings, store.HeadingRow{Source: src, Level: h.Level, Ordinal: i, Text: h.Text})
 	}
 	for i, l := range p.Links {
-		row := store.LinkRow{Source: store.SourceRaw, Element: l.Element, Anchor: ptr(l.Anchor), Alt: strPtr(l.ImageAlt),
+		row := store.LinkRow{Source: src, Element: l.Element, Anchor: ptr(l.Anchor), Alt: strPtr(l.ImageAlt),
 			Rel: strPtr(l.Rel), Nofollow: l.Nofollow, Position: ptr(string(l.Position)), Ordinal: i}
 		in := store.LinkInput{LinkRow: row}
 		target := l.URL
@@ -335,7 +357,7 @@ func (e *Engine) children(res *store.Result, p *parse.PageData, disc *discovery,
 				in.IsInternal = e.internal(nu)
 				in.TargetHash = ptr(urlx.Hash(target))
 				if follow {
-					disc.addParsed(nu, ViaLink)
+					disc.addParsed(nu, via)
 				}
 			}
 		}
@@ -346,11 +368,16 @@ func (e *Engine) children(res *store.Result, p *parse.PageData, disc *discovery,
 		res.Links = append(res.Links, in)
 	}
 	for i, im := range p.Images {
-		src := im.Src
-		if n, err := urlx.Normalize(im.Src, nil, e.norm); err == nil {
-			src = n
+		imgSrc := im.Src
+		var srcHash *int64
+		if nu, err := urlx.Parse(im.Src, nil, e.norm); err == nil {
+			imgSrc = nu.String()
+			srcHash = ptr(urlx.Hash(imgSrc))
+			if follow && src == store.SourceRaw && e.cfg.Filters.CheckImages {
+				disc.addImage(nu)
+			}
 		}
-		row := store.ImageRow{Source: store.SourceRaw, Src: src, HasAlt: im.HasAlt, InLink: im.InLink, Loading: strPtr(im.Loading), Ordinal: i}
+		row := store.ImageRow{Source: src, Src: imgSrc, HasAlt: im.HasAlt, InLink: im.InLink, Loading: strPtr(im.Loading), Ordinal: i}
 		if im.HasAlt {
 			row.Alt, row.AltLength = ptr(im.Alt), ptr(utf8.RuneCountInString(im.Alt))
 		}
@@ -360,13 +387,13 @@ func (e *Engine) children(res *store.Result, p *parse.PageData, disc *discovery,
 		if im.Height > 0 {
 			row.Height = ptr(im.Height)
 		}
-		res.Images = append(res.Images, store.ImageInput{ImageRow: row})
+		res.Images = append(res.Images, store.ImageInput{ImageRow: row, SrcHash: srcHash})
 	}
 	for i, h := range p.Hreflang {
-		res.Hreflang = append(res.Hreflang, e.hreflang(h, store.SourceRaw, disc, i))
+		res.Hreflang = append(res.Hreflang, e.hreflang(h, src, disc, i))
 	}
 	for i, d := range p.StructuredData {
-		res.Structured = append(res.Structured, store.StructuredDataRow{Source: store.SourceRaw, Format: d.Format,
+		res.Structured = append(res.Structured, store.StructuredDataRow{Source: src, Format: d.Format,
 			Types: strPtr(strings.Join(d.Types, " ")), ParseOK: d.ParseOK, ParseError: strPtr(d.ParseError), Raw: strPtr(d.Raw), Ordinal: i})
 	}
 }
@@ -435,6 +462,27 @@ func (d *discovery) addParsed(nu *url.URL, via string) {
 		if reason := e.filter(s); reason != "" {
 			n.State, n.SkipReason = store.StateSkipped, ptr(reason)
 		}
+	}
+	d.urls = append(d.urls, n)
+}
+
+// addImage queues an image for a status and size check (D6). Images are
+// resources, not pages: depth and URL filters do not apply to them.
+func (d *discovery) addImage(nu *url.URL) {
+	e := d.e
+	if !e.follow {
+		return
+	}
+	s := nu.String()
+	h := urlx.Hash(s)
+	if d.seen[h] {
+		return
+	}
+	d.seen[h] = true
+	n := store.NewURL{URL: s, Hash: h, Host: strings.ToLower(nu.Host), Depth: d.depth, DiscoveredVia: ViaImage,
+		DiscoveredFrom: ptr(d.from.ID), State: store.StateQueued, IsInternal: e.internal(nu)}
+	if !n.IsInternal && !e.cfg.Filters.CheckExternal {
+		n.State, n.SkipReason = store.StateSkipped, ptr(SkipExternalNotChecked)
 	}
 	d.urls = append(d.urls, n)
 }

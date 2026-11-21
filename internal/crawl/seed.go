@@ -147,6 +147,13 @@ func (e *Engine) readSitemaps(ctx context.Context, roots []string, enqueue bool)
 						in.Hash = ptr(urlx.Hash(in.Loc))
 						seeds = append(seeds, u)
 					}
+					for _, a := range entry.Alternates {
+						href := a.Href
+						if n, err := urlx.Normalize(a.Href, nil, e.norm); err == nil {
+							href = n
+						}
+						in.Alternates = append(in.Alternates, store.SitemapAlternateInput{Lang: a.Lang, Href: href})
+					}
 					rec.Entries = append(rec.Entries, in)
 				}
 				if enqueue && len(seeds) > 0 {
