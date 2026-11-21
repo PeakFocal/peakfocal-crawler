@@ -24,8 +24,23 @@ const maxSitemapFiles = 1000
 // the list (list mode) or the sitemap's entries (sitemap mode). In spider
 // mode the sitemaps named in the start host's robots.txt are read and
 // recorded, so pages can be compared with them, but their entries are not
-// crawled. Call Seed once, before the first Run.
+// crawled. Seeding is idempotent; when it finishes it records
+// store.MetaSeeded, so a crawl interrupted while seeding is seeded again
+// on resume. A pause or stop request ends it early.
 func (e *Engine) Seed(ctx context.Context) error {
+	if err := e.seed(ctx); err != nil {
+		return err
+	}
+	if e.request.Load() != reqNone {
+		return nil
+	}
+	if err := e.w.Exec(ctx, store.SetMeta{Key: store.MetaSeeded, Value: "1"}); err != nil {
+		return fmt.Errorf("seed: %w", err)
+	}
+	return nil
+}
+
+func (e *Engine) seed(ctx context.Context) error {
 	switch e.cfg.Mode {
 	case config.ModeSpider:
 		start, err := urlx.Parse(e.cfg.StartURL, nil, e.norm)
@@ -89,6 +104,9 @@ func (e *Engine) readSitemaps(ctx context.Context, roots []string, enqueue bool)
 		}
 	}
 	for files := 0; len(queue) > 0 && files < maxSitemapFiles; files++ {
+		if e.request.Load() != reqNone {
+			return nil
+		}
 		it := queue[0]
 		queue = queue[1:]
 		rec := store.SaveSitemap{URL: it.url, Kind: "unknown", ParentURL: it.parent}

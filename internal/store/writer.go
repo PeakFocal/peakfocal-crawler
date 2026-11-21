@@ -279,6 +279,8 @@ const (
 	MetaEnvironment   = "environment"
 	MetaRobotsMode    = "robots_mode"
 	MetaNetworkPolicy = "network_policy"
+	// MetaSeeded is "1" once a crawl's starting URLs are all written.
+	MetaSeeded = "seeded"
 )
 
 // Meta returns every crawl_meta entry.

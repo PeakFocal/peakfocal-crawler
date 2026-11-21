@@ -8,8 +8,10 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"net/netip"
+	"net/url"
 	"path/filepath"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -352,6 +354,8 @@ func TestRobotsIgnoreReport(t *testing.T) {
 	assert.Equal(t, 200, *r.StatusCode)
 	assert.False(t, *r.RobotsAllowed, "the block is still reported")
 	assert.Contains(t, s(r.RobotsLine), "Disallow: /private/")
+	assert.False(t, *r.Indexable, "a page robots.txt disallows is not indexable, fetched or not")
+	assert.Equal(t, ReasonBlockedByRobots, s(r.IndexabilityReason))
 }
 
 type fakeNet struct {
@@ -503,4 +507,65 @@ func TestSingleWorker(t *testing.T) {
 		require.Equal(t, Completed, out)
 		assert.Equal(t, int64(60), h.count(t, query.Request{View: query.ViewURLs, Filter: where("state=done", "is_internal=true")}))
 	}
+}
+
+// TestRedirectHopsRespectRobots follows a redirect into a path robots.txt
+// disallows: the hop is recorded but never requested.
+func TestRedirectHopsRespectRobots(t *testing.T) {
+	var secretHits atomic.Int32
+	mux := http.NewServeMux()
+	mux.HandleFunc("/robots.txt", func(w http.ResponseWriter, _ *http.Request) {
+		_, _ = w.Write([]byte("User-agent: *\nDisallow: /secret\n"))
+	})
+	mux.HandleFunc("/r", func(w http.ResponseWriter, r *http.Request) { http.Redirect(w, r, "/secret", http.StatusFound) })
+	mux.HandleFunc("/secret", func(w http.ResponseWriter, _ *http.Request) {
+		secretHits.Add(1)
+		_, _ = w.Write([]byte("<title>secret</title>"))
+	})
+	srv := httptest.NewServer(mux)
+	t.Cleanup(srv.Close)
+	c := config.Default()
+	c.Mode, c.URLs = config.ModeList, []string{srv.URL + "/r"}
+	h := newHarness(t, c)
+	require.Equal(t, Completed, h.run(t, t.Context()))
+	r := h.url(t, srv.URL+"/r")
+	assert.Equal(t, 302, *r.StatusCode)
+	assert.Contains(t, s(r.Error), "blocked by robots.txt")
+	assert.Zero(t, secretHits.Load(), "the disallowed hop is never requested")
+}
+
+func TestPauseBeforeRunAndReseed(t *testing.T) {
+	site := fastSite(t, 30)
+	h := newHarness(t, genConfig(site, 2))
+	ctx := t.Context()
+	h.eng.Pause()
+	require.NoError(t, h.eng.Seed(ctx))
+	meta, err := h.st.Meta(ctx)
+	require.NoError(t, err)
+	assert.Empty(t, meta[store.MetaSeeded], "seeding ended by a pause is not marked complete")
+	out, err := h.eng.Run(ctx)
+	require.NoError(t, err)
+	assert.Equal(t, Paused, out, "a pause asked for during seeding applies to the run")
+	require.NoError(t, h.eng.Seed(ctx))
+	meta, _ = h.st.Meta(ctx)
+	assert.Equal(t, "1", meta[store.MetaSeeded])
+	out, err = h.eng.Run(ctx)
+	require.NoError(t, err)
+	assert.Equal(t, Completed, out)
+	assert.Equal(t, int64(30), h.count(t, query.Request{View: query.ViewURLs, Filter: where("state=done", "is_internal=true")}))
+}
+
+func TestCredentialsStayOffCleartext(t *testing.T) {
+	cfg := config.Default()
+	cfg.StartURL = "https://a.test/"
+	h := newHarness(t, cfg)
+	for u, want := range map[string]bool{"https://a.test/x": true, "http://a.test/x": false, "https://b.test/": false} {
+		pu, err := url.Parse(u)
+		require.NoError(t, err)
+		assert.Equal(t, want, h.eng.private(pu), u)
+	}
+	cfg.StartURL = "http://a.test/"
+	h = newHarness(t, cfg)
+	pu, _ := url.Parse("http://a.test/x")
+	assert.True(t, h.eng.private(pu), "an http crawl was chosen by the user")
 }

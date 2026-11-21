@@ -116,6 +116,10 @@ type Engine struct {
 	request atomic.Int32 // 0 none, 1 pause, 2 stop
 	wake    chan struct{}
 	running atomic.Bool
+	runs    atomic.Int32
+	// plainAuth allows credentials over http: the crawl itself started
+	// on http, so the user chose a cleartext site.
+	plainAuth bool
 
 	fatalMu sync.Mutex
 	fatal   error
@@ -165,14 +169,17 @@ func New(opts Options) (*Engine, error) {
 			return nil, fmt.Errorf("crawl: start URL: %w", err)
 		}
 		e.scope = urlx.NewScope(start, cfg.Scope)
+		e.plainAuth = start.Scheme == "http"
 	} else {
 		for _, s := range cfg.URLs {
 			if u, err := urlx.Parse(s, nil, e.norm); err == nil {
 				e.seeds[u.Host] = true
+				e.plainAuth = e.plainAuth || u.Scheme == "http"
 			}
 		}
 		if u, err := urlx.Parse(cfg.SitemapURL, nil, e.norm); err == nil && cfg.Mode == config.ModeSitemap {
 			e.seeds[u.Host] = true
+			e.plainAuth = e.plainAuth || u.Scheme == "http"
 		}
 	}
 	e.policy = netpolicy.New(cfg.Network, opts.Net)
@@ -181,7 +188,7 @@ func New(opts Options) (*Engine, error) {
 		MaxBytes: cfg.Limits.MaxResponseBytes, MaxRedirects: cfg.Limits.MaxRedirects, Policy: e.policy,
 		BasicAuthUser: cfg.Request.BasicAuth.Username, BasicAuthPassword: cfg.Request.BasicAuth.Password,
 		Proxy: cfg.Request.Proxy, ProxyUser: cfg.Request.ProxyUsername, ProxyPassword: cfg.Request.ProxyPassword,
-		Cookies: cfg.Request.Cookies, Private: e.internal, MaxConnsPerHost: cfg.Speed.PerHost, StripParams: cfg.Filters.StripParams,
+		Cookies: cfg.Request.Cookies, Private: e.private, MaxConnsPerHost: cfg.Speed.PerHost, StripParams: cfg.Filters.StripParams,
 	})
 	if err != nil {
 		return nil, fmt.Errorf("crawl: %w", err)
@@ -212,6 +219,13 @@ func (e *Engine) internal(u *url.URL) bool {
 		return e.scope.Contains(u)
 	}
 	return e.seeds[u.Host]
+}
+
+// private reports whether u may receive credentials and custom headers:
+// an internal URL, over https unless the crawl itself started on http, so
+// an https crawl never sends them in cleartext after an http link.
+func (e *Engine) private(u *url.URL) bool {
+	return e.internal(u) && (u.Scheme == "https" || e.plainAuth)
 }
 
 // Stats returns the current counters.
@@ -292,7 +306,15 @@ func (e *Engine) Run(ctx context.Context) (Outcome, error) {
 		return "", errors.New("crawl: already running")
 	}
 	defer e.running.Store(false)
-	e.request.Store(reqNone)
+	// A pause or stop asked for before Run (during Seed) applies to this
+	// run; the request is cleared when the run ends.
+	defer e.request.Store(reqNone)
+	if e.runs.Add(1) > 1 {
+		// A new run fetches robots.txt again, so a transient failure in
+		// an earlier run does not block a host for good.
+		e.robots = robots.NewCache(e.fetchRobots)
+	}
+	e.c.fetched.Store(0)
 	e.phase.Store(PhaseRunning)
 	defer e.phase.Store(PhaseIdle)
 	if err := e.w.Submit(ctx, store.SetMeta{Key: store.MetaState, Value: "running"}); err != nil {
@@ -460,8 +482,10 @@ loop:
 	for f := range done {
 		finish(f)
 	}
-	wctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 30*time.Second)
-	defer cancel()
+	// The end of a run must finish even when ctx is cancelled: requeue,
+	// analysis and the final state are what make the file resumable. The
+	// writer has no deadline of its own, so neither does this.
+	wctx := context.WithoutCancel(ctx)
 	if len(requeue) > 0 {
 		if err := e.w.Exec(wctx, store.Requeue{IDs: requeue}); err != nil {
 			e.setFatal(err)

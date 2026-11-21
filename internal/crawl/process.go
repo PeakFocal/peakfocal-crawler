@@ -6,6 +6,7 @@ import (
 	"bytes"
 	"context"
 	"errors"
+	"fmt"
 	"math"
 	"net/http"
 	"net/url"
@@ -106,13 +107,13 @@ func (e *Engine) process(ctx context.Context, cl store.Claimed) (store.Op, store
 			return nil, ""
 		}
 	}
-	req := fetch.Request{URL: cl.URL}
+	req := fetch.Request{URL: cl.URL, BeforeHop: e.beforeHop}
 	if !cl.IsInternal {
 		req.Method, req.NoBody = http.MethodHead, true
 	}
 	resp, err := e.client.Do(ctx, req)
 	if err == nil && !cl.IsInternal && (resp.StatusCode == http.StatusMethodNotAllowed || resp.StatusCode == http.StatusNotImplemented) {
-		resp, err = e.client.Do(ctx, fetch.Request{URL: cl.URL, NoBody: true})
+		resp, err = e.client.Do(ctx, fetch.Request{URL: cl.URL, NoBody: true, BeforeHop: e.beforeHop})
 	}
 	if err != nil {
 		if ctx.Err() != nil {
@@ -130,9 +131,11 @@ func (e *Engine) process(ctx context.Context, cl store.Claimed) (store.Op, store
 		if resp.HasRetryAfter {
 			delay = resp.RetryAfter
 		}
-		if maxB := e.cfg.Speed.MaxBackoff.D(); maxB > 0 && delay > maxB {
-			delay = maxB
+		maxB := e.cfg.Speed.MaxBackoff.D()
+		if maxB <= 0 {
+			maxB = defaultMaxBackoff
 		}
+		delay = min(delay, maxB)
 		until := time.Now().Add(delay)
 		e.hosts.backoff(u.Host, until)
 		return store.Retry{URLID: cl.ID, NotBefore: until.UnixMilli(), Attempts: cl.Attempts + 1, StatusCode: resp.StatusCode,
@@ -196,7 +199,8 @@ func (e *Engine) process(ctx context.Context, cl store.Claimed) (store.Op, store
 		return out
 	}
 	heads, hdrs := norm(page.Canonicals), norm(page.HeaderCanonicals)
-	ok, reason := indexability(indexInput{URL: cl.URL, Status: resp.StatusCode, Noindex: dirs.Noindex, HeadCanonicals: heads, HTTPCanonicals: hdrs})
+	ok, reason := indexability(indexInput{URL: cl.URL, RobotsBlocked: !verdict.Allowed, Status: resp.StatusCode, Noindex: dirs.Noindex,
+		HeadCanonicals: heads, HTTPCanonicals: hdrs})
 	res.Indexable, res.IndexabilityReason = ptr(ok), strPtr(reason)
 
 	if resp.IsHTML() && resp.Body != nil {
@@ -446,10 +450,61 @@ func (e *Engine) filter(s string) string {
 	return SkipNotIncluded
 }
 
+// defaultMaxBackoff caps a back-off when the configuration sets no cap.
+const defaultMaxBackoff = 60 * time.Second
+
+// beforeHop applies robots.txt (when respected) and the rate cap to each
+// redirect hop the fetcher is about to request, so following a redirect
+// never requests a URL robots.txt disallows.
+func (e *Engine) beforeHop(ctx context.Context, next *url.URL) error {
+	if e.cfg.Robots == config.RobotsRespect {
+		rf, err := e.robots.Get(ctx, next)
+		if err != nil {
+			return err
+		}
+		if v := rf.Match(e.token, next); !v.Allowed {
+			return errors.New("blocked by robots.txt (" + v.String() + ")")
+		}
+	}
+	if e.limiter != nil {
+		if err := e.limiter.Wait(ctx); err != nil {
+			return fmt.Errorf("rate limit: %w", err)
+		}
+	}
+	return nil
+}
+
 // fetchRobots fetches robots.txt. A redirect chain of more than five
 // hops, or one that fails, makes the file unavailable (RFC 9309 section
 // 2.3.1.2); otherwise the chain's end is fetched.
 func (e *Engine) fetchRobots(ctx context.Context, robotsURL string) (int, []byte, error) {
+	// A network error, 5xx or 429 is retried twice (after 0.5 s and 1 s)
+	// before the file counts as unreachable for this run.
+	var status int
+	var body []byte
+	var err error
+	for attempt := range 3 {
+		if attempt > 0 {
+			t := time.NewTimer(time.Duration(attempt) * 500 * time.Millisecond)
+			select {
+			case <-ctx.Done():
+				t.Stop()
+				return 0, nil, fmt.Errorf("robots.txt: %w", ctx.Err())
+			case <-t.C:
+			}
+		}
+		status, body, err = e.fetchRobotsOnce(ctx, robotsURL)
+		if ctx.Err() != nil {
+			return 0, nil, fmt.Errorf("robots.txt: %w", ctx.Err())
+		}
+		if err == nil && status != http.StatusTooManyRequests && status < 500 {
+			break
+		}
+	}
+	return status, body, err
+}
+
+func (e *Engine) fetchRobotsOnce(ctx context.Context, robotsURL string) (int, []byte, error) {
 	req := fetch.Request{URL: robotsURL, Accept: "text/plain,*/*;q=0.5"}
 	resp, err := e.client.Do(ctx, req)
 	if err != nil {
