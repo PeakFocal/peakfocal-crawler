@@ -4,6 +4,7 @@ package store
 
 import (
 	"context"
+	"database/sql"
 	"fmt"
 	"slices"
 	"strings"
@@ -146,21 +147,117 @@ func viewDefs(v query.View) (viewDef, bool) {
 	return viewDef{}, false
 }
 
+// built is a validated request turned into SQL.
+type built struct {
+	req     query.Request
+	columns []query.Column
+	from    string // SELECT ... FROM ... WHERE ... ORDER BY ...
+	count   string // SELECT COUNT(*) FROM ... WHERE ...
+	args    []any
+}
+
 // Query returns one window of a view (ADR 0007). The request is validated
 // against the view's field catalogue in internal/query before any SQL is
 // built, so unknown views, fields and operators never reach the database.
 func (s *Store) Query(ctx context.Context, req query.Request) (query.Result, error) {
-	req, err := req.Validate()
+	b, err := buildQuery(req)
 	if err != nil {
 		return query.Result{}, err
+	}
+	req = b.req
+	res := query.Result{View: req.View, Offset: req.Offset, Limit: req.Limit, Total: -1, Columns: b.columns}
+	rows, err := s.rdb.QueryContext(ctx, b.from+" LIMIT ? OFFSET ?", append(append([]any{}, b.args...), req.Limit+1, req.Offset)...)
+	if err != nil {
+		return query.Result{}, fmt.Errorf("query %s: %w", req.View, err)
+	}
+	defer rows.Close()
+	for rows.Next() {
+		vals, err := scanRow(rows, b.columns)
+		if err != nil {
+			return query.Result{}, fmt.Errorf("query %s: %w", req.View, err)
+		}
+		res.Rows = append(res.Rows, vals)
+	}
+	if err := rows.Err(); err != nil {
+		return query.Result{}, fmt.Errorf("query %s: %w", req.View, err)
+	}
+	if len(res.Rows) > req.Limit {
+		res.Rows = res.Rows[:req.Limit]
+		res.HasMore = true
+	}
+	if res.Rows == nil {
+		res.Rows = [][]any{}
+	}
+	if req.CountTotal {
+		if err := s.rdb.QueryRowContext(ctx, b.count, b.args...).Scan(&res.Total); err != nil {
+			return query.Result{}, fmt.Errorf("count %s: %w", req.View, err)
+		}
+	}
+	return res, nil
+}
+
+// QueryEach streams every row matching req (offset and limit ignored) to
+// fn in the request's order, in one read transaction, so an export never
+// holds the result in memory. It returns the columns first through
+// header, which may be nil.
+func (s *Store) QueryEach(ctx context.Context, req query.Request, header func([]query.Column) error, fn func(row []any) error) error {
+	req.Offset, req.Limit = 0, 0
+	b, err := buildQuery(req)
+	if err != nil {
+		return err
+	}
+	if header != nil {
+		if err := header(b.columns); err != nil {
+			return err
+		}
+	}
+	rows, err := s.rdb.QueryContext(ctx, b.from, b.args...)
+	if err != nil {
+		return fmt.Errorf("query %s: %w", b.req.View, err)
+	}
+	defer rows.Close()
+	for rows.Next() {
+		vals, err := scanRow(rows, b.columns)
+		if err != nil {
+			return fmt.Errorf("query %s: %w", b.req.View, err)
+		}
+		if err := fn(vals); err != nil {
+			return err
+		}
+	}
+	if err := rows.Err(); err != nil {
+		return fmt.Errorf("query %s: %w", b.req.View, err)
+	}
+	return nil
+}
+
+func scanRow(rows *sql.Rows, cols []query.Column) ([]any, error) {
+	vals := make([]any, len(cols))
+	ptrs := make([]any, len(cols))
+	for i := range vals {
+		ptrs[i] = &vals[i]
+	}
+	if err := rows.Scan(ptrs...); err != nil {
+		return nil, err
+	}
+	for i, v := range vals {
+		vals[i] = normalise(v, cols[i].Type)
+	}
+	return vals, nil
+}
+
+func buildQuery(req query.Request) (built, error) {
+	req, err := req.Validate()
+	if err != nil {
+		return built{}, err
 	}
 	def, ok := viewDefs(req.View)
 	if !ok {
-		return query.Result{}, fmt.Errorf("%w: view %q has no table mapping", query.ErrInvalid, req.View)
+		return built{}, fmt.Errorf("%w: view %q has no table mapping", query.ErrInvalid, req.View)
 	}
 	cat, err := query.Fields(req.View)
 	if err != nil {
-		return query.Result{}, err
+		return built{}, err
 	}
 	types := map[string]query.Type{}
 	for _, f := range cat {
@@ -179,7 +276,7 @@ func (s *Store) Query(ctx context.Context, req query.Request) (query.Result, err
 	for _, c := range req.Filter.Conds {
 		expr, err := col(c.Field)
 		if err != nil {
-			return query.Result{}, err
+			return built{}, err
 		}
 		clause, cargs := condSQL(expr, c, isBool(types[c.Field]))
 		where = append(where, clause)
@@ -190,15 +287,15 @@ func (s *Store) Query(ctx context.Context, req query.Request) (query.Result, err
 		whereSQL = " WHERE " + strings.Join(where, " AND ")
 	}
 
-	res := query.Result{View: req.View, Offset: req.Offset, Limit: req.Limit, Total: -1}
+	var columns []query.Column
 	selects := make([]string, 0, len(req.Fields))
 	for _, f := range req.Fields {
 		expr, err := col(f)
 		if err != nil {
-			return query.Result{}, err
+			return built{}, err
 		}
 		selects = append(selects, expr)
-		res.Columns = append(res.Columns, query.Column{Name: f, Type: types[f]})
+		columns = append(columns, query.Column{Name: f, Type: types[f]})
 	}
 	order := make([]string, 0, len(req.Sort)+len(def.ids))
 	dir := " ASC"
@@ -206,7 +303,7 @@ func (s *Store) Query(ctx context.Context, req query.Request) (query.Result, err
 	for _, srt := range req.Sort {
 		expr, err := col(srt.Field)
 		if err != nil {
-			return query.Result{}, err
+			return built{}, err
 		}
 		sorted = append(sorted, expr)
 		dir = " ASC"
@@ -224,43 +321,13 @@ func (s *Store) Query(ctx context.Context, req query.Request) (query.Result, err
 		}
 	}
 
-	q := "SELECT " + strings.Join(selects, ", ") + " FROM " + def.from + whereSQL +
-		" ORDER BY " + strings.Join(order, ", ") + " LIMIT ? OFFSET ?"
-	rows, err := s.rdb.QueryContext(ctx, q, append(append([]any{}, args...), req.Limit+1, req.Offset)...)
-	if err != nil {
-		return query.Result{}, fmt.Errorf("query %s: %w", req.View, err)
-	}
-	defer rows.Close()
-	for rows.Next() {
-		vals := make([]any, len(selects))
-		ptrs := make([]any, len(selects))
-		for i := range vals {
-			ptrs[i] = &vals[i]
-		}
-		if err := rows.Scan(ptrs...); err != nil {
-			return query.Result{}, fmt.Errorf("query %s: %w", req.View, err)
-		}
-		for i, v := range vals {
-			vals[i] = normalise(v, res.Columns[i].Type)
-		}
-		res.Rows = append(res.Rows, vals)
-	}
-	if err := rows.Err(); err != nil {
-		return query.Result{}, fmt.Errorf("query %s: %w", req.View, err)
-	}
-	if len(res.Rows) > req.Limit {
-		res.Rows = res.Rows[:req.Limit]
-		res.HasMore = true
-	}
-	if res.Rows == nil {
-		res.Rows = [][]any{}
-	}
-	if req.CountTotal {
-		if err := s.rdb.QueryRowContext(ctx, "SELECT COUNT(*) FROM "+def.from+whereSQL, args...).Scan(&res.Total); err != nil {
-			return query.Result{}, fmt.Errorf("count %s: %w", req.View, err)
-		}
-	}
-	return res, nil
+	return built{
+		req:     req,
+		columns: columns,
+		from:    "SELECT " + strings.Join(selects, ", ") + " FROM " + def.from + whereSQL + " ORDER BY " + strings.Join(order, ", "),
+		count:   "SELECT COUNT(*) FROM " + def.from + whereSQL,
+		args:    args,
+	}, nil
 }
 
 // likeEscape escapes LIKE wildcards so user text matches literally.
