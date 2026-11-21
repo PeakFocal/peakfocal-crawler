@@ -74,6 +74,20 @@ type PageData struct {
 	// whitespace collapsed; equal hashes mean exact duplicate content.
 	ContentHash string `json:"content_hash"`
 
+	// SimHash is the 64-bit SimHash of the visible text (word 3-grams,
+	// lower case), for near-duplicate detection (Manku, Jain and Das
+	// Sarma, "Detecting near-duplicates for web crawling", WWW 2007).
+	SimHash uint64 `json:"simhash,omitempty"`
+
+	// ScriptCount counts <script> elements other than JSON-LD, inline or
+	// external; ScriptBytes is the size of their inline text. AppRoot
+	// names an empty element that looks like a client-side framework's
+	// mount point ("#root", "#__next", "[data-reactroot]", ...). The
+	// auto render mode uses them to spot pages built by JavaScript.
+	ScriptCount int    `json:"script_count,omitempty"`
+	ScriptBytes int    `json:"script_bytes,omitempty"`
+	AppRoot     string `json:"app_root,omitempty"`
+
 	// Warnings notes recoverable problems, such as an unparsable srcset.
 	Warnings []string `json:"warnings,omitempty"`
 }

@@ -5,11 +5,13 @@ package parse
 import (
 	"context"
 	"io"
+	"math/bits"
 	"net/http"
 	"net/url"
 	"strings"
 	"testing"
 
+	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
 	"github.com/cnu/sitewise/internal/fixturesite"
@@ -187,4 +189,33 @@ func TestFixturePages(t *testing.T) {
 	require.Equal(t, "Unclosed tags", un.Title)
 	require.NotEmpty(t, un.H1s())
 	require.Equal(t, "Title in body", get("/malformed/head-in-body").Title)
+}
+
+func TestSimHash(t *testing.T) {
+	words := strings.Fields("the quick brown fox jumps over the lazy dog near the river bank today while birds sing loudly in the tall green trees")
+	a := SimHash(words)
+	assert.Equal(t, a, SimHash(words), "deterministic")
+	changed := append([]string{"Changed"}, words...)
+	assert.LessOrEqual(t, bits.OnesCount64(a^SimHash(changed)), 8, "one extra word moves few bits")
+	other := strings.Fields("completely different text about databases indexes queries and transactions with locks and pages written to disk every second")
+	assert.Greater(t, bits.OnesCount64(a^SimHash(other)), 12, "unrelated text is far away")
+	assert.Zero(t, SimHash(nil))
+	assert.NotZero(t, SimHash([]string{"one", "two"}))
+	assert.Equal(t, SimHash([]string{"Word"}), SimHash([]string{"word"}), "case does not matter")
+}
+
+func TestScriptsAndAppRoot(t *testing.T) {
+	p := mustParse(t, "http://h/", `<html><head><script src="/a.js"></script><script>var x = 1;</script>
+<script type="application/ld+json">{"@type":"Thing"}</script></head>
+<body><div id="__next"></div><p>Text</p></body></html>`)
+	assert.Equal(t, 2, p.ScriptCount, "JSON-LD is not a script")
+	assert.Equal(t, len("var x = 1;"), p.ScriptBytes)
+	assert.Equal(t, "#__next", p.AppRoot)
+
+	p = mustParse(t, "http://h/", `<html><body><div id="root"><h1>Server rendered</h1></div></body></html>`)
+	assert.Empty(t, p.AppRoot, "a mount point with content was rendered on the server")
+	p = mustParse(t, "http://h/", `<html><body><div data-reactroot=""></div></body></html>`)
+	assert.Equal(t, "[data-reactroot]", p.AppRoot)
+	p = mustParse(t, "http://h/", `<html><body><div id="content"></div></body></html>`)
+	assert.Empty(t, p.AppRoot)
 }

@@ -36,6 +36,7 @@ func Parse(ctx context.Context, r io.Reader, base *url.URL, src Source) (*PageDa
 	text := strings.Join(w.words, " ")
 	p.WordCount = len(w.words)
 	p.ContentHash = fmt.Sprintf("%016x", xxhash.Sum64String(text))
+	p.SimHash = SimHash(w.words)
 	if len(p.Titles) > 0 {
 		p.Title = p.Titles[0]
 	}
@@ -149,6 +150,13 @@ func (w *walker) element(n *html.Node, st ctxState) ctxState {
 				b := jsonLD(raw)
 				b.Raw = raw
 				p.StructuredData = append(p.StructuredData, b)
+			} else {
+				p.ScriptCount++
+				for c := n.FirstChild; c != nil; c = c.NextSibling {
+					if c.Type == html.TextNode {
+						p.ScriptBytes += len(c.Data)
+					}
+				}
 			}
 		}
 	case atom.Title:
@@ -182,6 +190,9 @@ func (w *walker) element(n *html.Node, st ctxState) ctxState {
 		}
 	case atom.Img:
 		w.image(n, st)
+	}
+	if p.AppRoot == "" && st.inBody {
+		p.AppRoot = appRoot(n)
 	}
 	if _, ok := attr(n, "itemscope"); ok {
 		if _, nested := attr(n, "itemprop"); !nested {
@@ -345,4 +356,67 @@ func jsonLD(text string) StructuredBlock {
 	}
 	slices.Sort(b.Types)
 	return b
+}
+
+// appRootIDs are element ids client-side frameworks mount into (React and
+// Create React App, Vue, Next.js, Nuxt, Gatsby, Svelte templates).
+var appRootIDs = []string{"root", "app", "__next", "__nuxt", "___gatsby", "svelte"}
+
+// appRoot returns a label when n is an empty element that looks like a
+// framework's mount point, or "".
+func appRoot(n *html.Node) string {
+	label := ""
+	if id, ok := attr(n, "id"); ok && slices.Contains(appRootIDs, id) {
+		label = "#" + id
+	}
+	for _, a := range []string{"data-reactroot", "ng-version", "data-v-app"} {
+		if _, ok := attr(n, a); ok && label == "" {
+			label = "[" + a + "]"
+		}
+	}
+	if label == "" || textOf(n) != "" {
+		return ""
+	}
+	return label
+}
+
+// SimHash returns the 64-bit SimHash of a word list: each lower-cased
+// word 3-gram (or the words themselves when there are fewer than three)
+// is hashed with xxhash64 and votes on every bit. Texts that differ in a
+// few words have hashes a few bits apart.
+func SimHash(words []string) uint64 {
+	if len(words) == 0 {
+		return 0
+	}
+	var v [64]int
+	add := func(s string) {
+		h := xxhash.Sum64String(s)
+		for i := range 64 {
+			if h&(1<<uint(i)) != 0 {
+				v[i]++
+			} else {
+				v[i]--
+			}
+		}
+	}
+	lower := make([]string, len(words))
+	for i, w := range words {
+		lower[i] = strings.ToLower(w)
+	}
+	if len(lower) < 3 {
+		for _, w := range lower {
+			add(w)
+		}
+	} else {
+		for i := 0; i+3 <= len(lower); i++ {
+			add(lower[i] + " " + lower[i+1] + " " + lower[i+2])
+		}
+	}
+	var out uint64
+	for i := range 64 {
+		if v[i] > 0 {
+			out |= 1 << uint(i)
+		}
+	}
+	return out
 }
