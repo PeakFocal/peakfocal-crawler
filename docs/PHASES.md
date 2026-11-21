@@ -5,7 +5,7 @@ Each phase ends with its checklist from `docs/ROADMAP.md`, marked pass, fail or 
 ## Phase 0: Foundation (22 Nov 2026)
 
 Verification run on the development machine (Linux x86_64, Go 1.27.3, golangci-lint 2.15.0, Chromium and Google Chrome installed):
-`gofmt -l .` empty; `go vet ./...` and `go vet -tags chrome ./...` clean; `golangci-lint run ./...` 0 issues; `CGO_ENABLED=0 go test ./...` all 14 packages pass; `go test -tags chrome ./internal/render` passes with Chrome and with Chromium (`SITEWISE_BROWSER=/usr/bin/chromium`); `make cross` builds `cmd/sitewise` and `go build ./...` with `CGO_ENABLED=0` for darwin, linux and windows on amd64 and arm64.
+`gofmt -l .` empty; `go vet ./...` and `go vet -tags chrome ./...` clean; `golangci-lint run ./...` 0 issues; `CGO_ENABLED=0 go test ./...` all 14 packages pass; `go test -tags chrome ./internal/render` passes with Chrome and with Chromium (`SITEWISE_BROWSER=/usr/bin/chromium`); `make cross` builds `cmd/sitewise` and `go build ./...` with `CGO_ENABLED=0` for darwin, linux and windows on amd64 and arm64; `GOOS=darwin` and `GOOS=windows` `go vet -tags chrome ./...` clean; `go test -race` clean for the store, fixture site, fixture command and MCP packages. A separate review (checker agent) was run before closing the phase; its findings were fixed or logged in `docs/DECISIONS.md`.
 
 | Item | Result | Evidence |
 | --- | --- | --- |

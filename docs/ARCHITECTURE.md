@@ -4,7 +4,7 @@ Written 22 Nov 2026 from `docs/HANDOFF.md` sections 5, 8 and 12 (copied below, s
 
 ## Dependency rules (enforced by `internal/archtest`)
 
-- `cmd/sitewise`, `internal/mcp`, `internal/desktop` and the root `main.go` import `internal/service` and, from this module, only the leaf packages `internal/brand`, `internal/config` and `internal/query`. Types they need from lower packages reach them as aliases in `internal/service` (`service.Finding`, `service.PageData`, ...). Test files of interface packages may also import `internal/fixturesite` (ADR 0020).
+- `cmd/sitewise`, `internal/mcp`, `internal/desktop` and the root `main.go` import `internal/service` and, from this module, only the leaf packages `internal/brand`, `internal/config` and `internal/query`, plus two wiring edges: `cmd/sitewise` may import `internal/mcp` (for `sitewise mcp`) and the root `main.go` may import `internal/desktop`. `internal/query` and `internal/brand` import only the standard library. Types they need from lower packages reach them as aliases in `internal/service` (`service.Finding`, `service.PageData`, ...). Test files of interface packages may also import `internal/fixturesite` (ADR 0020).
 - Core packages never import `internal/service` or an interface package.
 - Only `internal/store` imports `database/sql` or an SQLite driver, so only it contains SQL. Its writer operations implement an interface with an unexported method, so no other package can hand it SQL.
 - Only `internal/desktop` and the root `main.go` import Wails.
@@ -40,7 +40,7 @@ Packages listed in the layout below but not yet present (`urlx`, `netpolicy`, `r
 | --- | --- |
 | `Lifecycle` | `Start`, `Open` (read-write or read-only), `Resume`, `Pause`, `Stop`, `Close`, `Status`, `Watch` (at most 4 updates per second), `List` |
 | `Queries` | `Rows(id, query.Request)`, `Page(id, PageRequest)` in one of seven representations, `Links(id, LinksRequest)` |
-| `FindingQueries` | `Findings(id, FindingFilter)`, `Finding(id, findingID)`, `FindingURLs(id, findingID, offset, limit)` |
+| `FindingQueries` | `Findings(id, FindingFilter)` returning `StoredFinding` (the twelve fields plus the numeric `finding_id`), `Finding(id, findingID)`, `FindingURLs(id, findingID, offset, limit)` |
 | `Exports` | `Export(id, ExportRequest)`: CSV, NDJSON, XLSX, Markdown corpus, page-record NDJSON, Markdown and HTML reports |
 | `Browsers` | `DetectBrowser`, `InstallBrowser` (requires consent), `RemoveBrowser` |
 | `Profiles` | `DefaultConfig`, `ValidateConfig`, `ListProfiles`, `LoadProfile`, `SaveProfile`, `DeleteProfile` |
@@ -62,7 +62,7 @@ One SQLite file per crawl (extension `.sitewise`), WAL mode, `PRAGMA application
 | Table | Holds | Indexed for sort and filter |
 | --- | --- | --- |
 | `crawl_meta` | Key-value metadata: tool name and version, created, started and ended times, state, start URL, persisted config (JSON, secrets removed), environment, robots mode, network policy | key |
-| `urls` | Frontier and results in one table: URL, `url_hash` (xxhash64, unique: the dedupe key), host, internal flag, state (`queued`, `fetching`, `done`, `failed`, `skipped`), skip reason, how and from where it was discovered, depth, attempts, `not_before` (back-off), status, content type, size, transfer size, response time, fetch time, final URL, redirect count and target, robots verdict and matched line, indexability and reason, error, in-sitemap flag, inlinks, unique inlinks, outlinks, render state | frontier `(state, depth, id)` plus every exposed column |
+| `urls` | Frontier and results in one table: URL, `url_hash` (xxhash64, unique: the dedupe key), host, internal flag, state (`queued`, `fetching`, `done`, `failed`, `skipped`), skip reason, how and from where it was discovered, depth, attempts, `not_before` (back-off), status, content type, size, transfer size, response time, fetch time, final URL, redirect count and target, robots verdict and matched line, indexability and reason, error, in-sitemap flag, inlinks, unique inlinks, outlinks, render state, and copies of the raw page fields the grid sorts on (title and length, description and length, H1 and count, canonical, header canonical, meta robots, X-Robots-Tag, word count, content hash, lang), written in the same transaction as `page_fields` | frontier `(state, depth, id)` plus every exposed column |
 | `page_fields` | One row per URL and source: title (length, count), description (length, count), first H1 and H1/H2 counts, canonical (HTML and header, count), meta robots, X-Robots-Tag, noindex and nofollow flags, lang, charset, word count, content hash, rel next and prev, meta refresh, link, image and structured-data counts | `(source, column)` for every grid column |
 | `headings` | URL, source, level, ordinal, text | url, level, ordinal, text, source |
 | `links` | Source URL id, target URL id (when in the frontier), resolved target URL, source, element, anchor, image alt, rel, nofollow, position, internal flag, ordinal | source page, target, target URL, anchor, rel, nofollow, position, internal, element, source |
@@ -79,7 +79,9 @@ One SQLite file per crawl (extension `.sitewise`), WAL mode, `PRAGMA application
 | `findings` | Rule id, category, severity, kind, observed, evidence (JSON), threshold, rationale (JSON), why, fix, validate, confidence (inferred only, enforced by a CHECK), URL count, created time | rule, category, severity, kind, URL count, confidence |
 | `finding_urls` | Finding id, URL id, evidence source, per-URL evidence (JSON) | url, source |
 
-`store.TestSortableColumnsAreIndexed` fails if a sortable field of any view lacks an index. Phase 3 adds the AI-access tables (Markdown probe, bot matrix, usage preferences, llms.txt) as migration 2.
+`store.TestSortableColumnsAreIndexed` fails if a sortable field of any view lacks an index, and `store.TestSortUsesIndex` checks with `EXPLAIN QUERY PLAN` that sorting any view by a column of its base table (including every raw field of the URL grid) needs no temporary sort. Sorting by a joined column (rendered values in the URL grid, the page URL in the links, images or headings views) may still sort in a temporary B-tree; those views are normally filtered to one page, and the Phase 1 scale benchmark decides whether they need copies too.
+
+Opening a crawl file read-write takes an exclusive OS lock on `<file>.lock` (`flock` or `LockFileEx`), so two processes never write one crawl; the OS releases it if the process dies. Read-only opens take no lock. Phase 3 adds the AI-access tables (Markdown probe, bot matrix, usage preferences, llms.txt) as migration 2.
 
 On opening a file read-write, any URL in state `fetching` is reset to `queued`; that is how a killed crawl resumes.
 
