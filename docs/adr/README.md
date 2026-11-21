@@ -20,3 +20,6 @@ One record per settled decision in handoff section 3, plus records added in Phas
 - [0016 MCP SDK](0016-mcp-sdk.md)
 - [0017 HTML-to-Markdown converter](0017-html-to-markdown.md)
 - [0018 Main-content extractor](0018-main-content-extractor.md)
+- [0019 Module path, name constants and build tooling](0019-module-path-and-tooling.md)
+- [0020 Shared contracts and where they live](0020-shared-contracts.md)
+- [0021 Crawl-file schema and migrations](0021-crawl-file-schema-and-migrations.md)

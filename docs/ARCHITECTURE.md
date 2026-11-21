@@ -1,48 +1,87 @@
 # Architecture: Sitewise Crawler
 
-Draft written 22 Nov 2026 from `docs/HANDOFF.md` sections 5, 8 and 12 (copied below, so check them against the handoff if either changes). Sections marked **Proposed** are first drafts that Phase 0 must review and turn into ADRs or a final schema. Decisions in `docs/adr/` are settled and not reopened without a concrete blocker.
+Written 22 Nov 2026 from `docs/HANDOFF.md` sections 5, 8 and 12 (copied below, so check them against the handoff if either changes) and finalised in Phase 0: the dependency rules, the service surface and the crawl-file schema below are now implemented as contracts in code. Decisions in `docs/adr/` are settled and not reopened without a concrete blocker.
 
-## Dependency rules (Proposed, derived from handoff section 16)
+## Dependency rules (enforced by `internal/archtest`)
 
-- `cmd/sitewise`, `internal/mcp` and `internal/desktop` import `internal/service` and nothing below it.
-- Only `internal/store` contains SQL. Only `internal/desktop` and the root `main.go` import Wails.
-- Everything else builds with `CGO_ENABLED=0`. Enforce with a CI job that cross-compiles `cmd/sitewise` for all six targets.
-- The product name lives in one constants file; it stays out of package paths where practical.
+- `cmd/sitewise`, `internal/mcp`, `internal/desktop` and the root `main.go` import `internal/service` and, from this module, only the leaf packages `internal/brand`, `internal/config` and `internal/query`. Types they need from lower packages reach them as aliases in `internal/service` (`service.Finding`, `service.PageData`, ...). Test files of interface packages may also import `internal/fixturesite` (ADR 0020).
+- Core packages never import `internal/service` or an interface package.
+- Only `internal/store` imports `database/sql` or an SQLite driver, so only it contains SQL. Its writer operations implement an interface with an unexported method, so no other package can hand it SQL.
+- Only `internal/desktop` and the root `main.go` import Wails.
+- Everything else builds with `CGO_ENABLED=0`; CI cross-compiles `cmd/sitewise` and every package (`go build ./...`) for all six targets.
+- Every Go file starts with `// SPDX-License-Identifier: Apache-2.0`, and the product name appears in string literals only in `internal/brand`.
 
-## Service layer surface (Proposed)
+`go test ./internal/archtest` checks all of these on every run.
 
-`internal/service` is the only API. First sketch; refine in Phase 1:
+## Packages (Phase 0 state)
+
+| Package | Phase 0 contents |
+| --- | --- |
+| `internal/brand` | Product name, binary, file extension, bot URL, user agent, version set by ldflags |
+| `internal/query` | Leaf contract for windowed queries: views, per-view field catalogue, operators, compact filter and sort syntax, `Result`, `Window[T]` |
+| `internal/store` | Schema v1, migration runner, Create/Open/OpenReadOnly, single `Writer`, row types, `Query` over every view |
+| `internal/parse` | `PageData` and a first `Parse` (title, description, canonicals, robots, headings, links, images, hreflang, pagination, structured data, word count, content hash) |
+| `internal/rules` | Twelve-field `Finding`, severities, kinds, categories, `Meta`, `PageRule`/`SiteRule`, the catalogue (one rule so far) and `docs/RULES.md` generation |
+| `internal/config` | `CrawlConfig` (TOML), defaults, MCP defaults, validation, secret-free persistence, profiles |
+| `internal/service` | The `Service` interface, its types, the lifecycle state machine and an `Unimplemented` stand-in |
+| `internal/render` | Browser discovery and the chromedp spike (`chrome` build tag) |
+| `internal/markdown` | Readability extraction and HTML-to-Markdown conversion wiring |
+| `internal/mcp` | MCP SDK server with no tools yet |
+| `internal/fixturesite`, `cmd/fixture` | The fixture site (handoff section 14) as a library and a standalone command |
+| `internal/archtest` | The import guard |
+
+Packages listed in the layout below but not yet present (`urlx`, `netpolicy`, `robots`, `fetch`, `sitemap`, `crawl`, `analyze`, `aiaccess`, `llm`, `report`, `export`, `desktop`) arrive in the phase that builds them.
+
+## Service layer surface
+
+`internal/service.Service` is the only API. It embeds six groups; see `internal/service/service.go` for signatures and doc comments.
 
 | Group | Operations |
 | --- | --- |
-| Crawl lifecycle | Start, Pause, Resume, Stop, Status (atomic counters, sampled at most 4 per second), Open(file) |
-| Queries | Rows(view, filter, sort, fields, offset, limit), Page(url, representation), Links(url) |
-| Findings | List(severity, category, offset, limit), Detail(id), URLs(findingID, offset, limit) |
-| Exports | CSV, NDJSON, XLSX, Markdown corpus, report (Markdown or HTML) |
-| Browser | Detect, Install (consented), Remove |
-| Config | Load and validate TOML profiles, defaults |
+| `Lifecycle` | `Start`, `Open` (read-write or read-only), `Resume`, `Pause`, `Stop`, `Close`, `Status`, `Watch` (at most 4 updates per second), `List` |
+| `Queries` | `Rows(id, query.Request)`, `Page(id, PageRequest)` in one of seven representations, `Links(id, LinksRequest)` |
+| `FindingQueries` | `Findings(id, FindingFilter)`, `Finding(id, findingID)`, `FindingURLs(id, findingID, offset, limit)` |
+| `Exports` | `Export(id, ExportRequest)`: CSV, NDJSON, XLSX, Markdown corpus, page-record NDJSON, Markdown and HTML reports |
+| `Browsers` | `DetectBrowser`, `InstallBrowser` (requires consent), `RemoveBrowser` |
+| `Profiles` | `DefaultConfig`, `ValidateConfig`, `ListProfiles`, `LoadProfile`, `SaveProfile`, `DeleteProfile` |
 
-Every list operation paginates and caps its response size. MCP tools map onto these: `crawl_start` and `crawl_status` to Crawl lifecycle, `query` to Rows, `get_page` to Page, `get_findings` to Findings, `export_report` to Exports.
+Crawl ids are the crawl file's base name. Lifecycle states and allowed transitions are `service.CanTransition`: idle to running or analysing; running to pausing, stopping or analysing; pausing to paused or stopping; paused to running or stopping; stopping to analysing; analysing to complete; complete to running (resume with raised limits).
 
-## Crawl file schema (Proposed first draft)
+Every list paginates with an offset and a limit capped at `query.MaxLimit` (1000); page content is capped at `PageRequest.MaxBytes` (default 256 KB). Errors wrap `ErrNotFound`, `ErrInvalid`, `ErrState`, `ErrConsent` or `ErrNotImplemented`. MCP tools map onto these: `crawl_start` and `crawl_status` to Lifecycle, `query` to `Rows`, `get_page` to `Page`, `get_findings` to FindingQueries, `export_report` to `Export`.
 
-One SQLite file per crawl, WAL mode, one writer goroutine, a separate read-only pool. Index every column the grid can sort or filter on. Extension: `.sitewise` (the mockups show the earlier placeholder extension `.silanthi`; see `docs/mockups/README.md`).
+## Windowed queries
 
-| Table | Holds |
-| --- | --- |
-| `crawl_meta` | Settings, tool version, start and end time, environment, schema version |
-| `urls` | Frontier and results in one table: normalised URL, hash (unique), state (`queued`, `fetching`, `done`, `failed`), depth, status, content type, size, timings, final URL, indexability and reason |
-| `links` | Source, target, anchor text, rel, position, internal or external |
-| `redirect_hops` | URL, hop index, from, to, status |
-| `page_fields` | URL, source (`raw` or `rendered`), title, description, canonical (HTML and header), meta robots, X-Robots-Tag, word count, content hash |
-| `headings`, `images`, `hreflang` | Per-URL rows with a source flag where raw and rendered both exist |
-| `structured_data` | Blocks by type with parse status |
-| `sitemap_entries` | Sitemap URL, entry URL, lastmod |
-| `bodies` | Raw HTML, rendered HTML, Markdown; zstd-compressed, optional |
-| `render_diag` | Console errors, failed and blocked requests, timing, accessibility tree |
-| `findings`, `finding_urls` | The twelve-field finding schema; one finding can name many URLs |
+A `query.Request` names a view, conditions (`eq`, `ne`, `lt`, `le`, `gt`, `ge`, `contains`, `not_contains`, `prefix`, `in`, `is_null`, `not_null`), up to four sort keys, the fields to return, an offset and a limit. `Request.Validate` checks every name against the view's field catalogue (`query.Fields`) before `store.Query` builds SQL; field names map to fixed column expressions inside the store, every value is a bound parameter, `LIKE` wildcards in user text are escaped, and the row id is always the last sort key so windows are stable. `CountTotal` adds a `COUNT(*)` only when asked. The CLI and MCP accept the compact syntax `status_code>=400`, `title~widget`, `url^=https://a/`, `canonical:null`, `content_type:in:text/html,application/pdf` and `-status_code` for sorting.
 
-On opening a file, any URL in state `fetching` is reset to `queued`; that is how a killed crawl resumes.
+Views: `urls`, `links`, `images`, `redirects`, `headings`, `hreflang`, `structured_data`, `sitemap`, `duplicates`, `findings`, `finding_urls`, `render`.
+
+## Crawl file schema (v1)
+
+One SQLite file per crawl (extension `.sitewise`), WAL mode, `PRAGMA application_id = 0x53574346`, schema version in `PRAGMA user_version` (ADR 0021). One writer goroutine owns a single write connection and commits in batches (200 operations or 500 ms); queries use a separate pool opened with `mode=ro` and `query_only`. On close the WAL is checkpointed so the crawl is one file again. Times are Unix milliseconds; booleans are 0 or 1; `source` columns hold `raw` or `rendered` (hreflang also `header` and `sitemap`). The authoritative DDL is `internal/store/schema.go`.
+
+| Table | Holds | Indexed for sort and filter |
+| --- | --- | --- |
+| `crawl_meta` | Key-value metadata: tool name and version, created, started and ended times, state, start URL, persisted config (JSON, secrets removed), environment, robots mode, network policy | key |
+| `urls` | Frontier and results in one table: URL, `url_hash` (xxhash64, unique: the dedupe key), host, internal flag, state (`queued`, `fetching`, `done`, `failed`, `skipped`), skip reason, how and from where it was discovered, depth, attempts, `not_before` (back-off), status, content type, size, transfer size, response time, fetch time, final URL, redirect count and target, robots verdict and matched line, indexability and reason, error, in-sitemap flag, inlinks, unique inlinks, outlinks, render state | frontier `(state, depth, id)` plus every exposed column |
+| `page_fields` | One row per URL and source: title (length, count), description (length, count), first H1 and H1/H2 counts, canonical (HTML and header, count), meta robots, X-Robots-Tag, noindex and nofollow flags, lang, charset, word count, content hash, rel next and prev, meta refresh, link, image and structured-data counts | `(source, column)` for every grid column |
+| `headings` | URL, source, level, ordinal, text | url, level, ordinal, text, source |
+| `links` | Source URL id, target URL id (when in the frontier), resolved target URL, source, element, anchor, image alt, rel, nofollow, position, internal flag, ordinal | source page, target, target URL, anchor, rel, nofollow, position, internal, element, source |
+| `redirect_hops` | URL id, hop number, from, to, status | status, from, to, hop |
+| `images` | Page URL id, image URL id, src, source, alt, has-alt, alt length, width, height, in-link, loading, ordinal | page, image, src, alt, has-alt, alt length, width, height, in-link, source |
+| `hreflang` | URL id, source, language, href, target URL id, valid flag, has-return flag | url, target, lang, href, valid, has-return, source |
+| `structured_data` | URL id, source, format (`json-ld`, `microdata`, `rdfa`), types, parse status and error, raw JSON-LD | url, format, types, parse status and error, source |
+| `sitemaps` | Sitemap URL (unique), kind (`index`, `urlset`), parent, status, error, entry count | url |
+| `sitemap_entries` | Sitemap id, loc, URL id, lastmod, changefreq, priority | sitemap, url, loc, lastmod, changefreq, priority |
+| `bodies` | Raw HTML, rendered HTML, extracted Markdown, site-served Markdown; zstd or identity encoding; optional | `(url_id, kind)` unique |
+| `extractions` | Markdown extraction method, version, low-confidence flag, warnings | url |
+| `render_diag` | Render status (`ok`, `failed`, `timeout`), error, final URL, timings, console, failed and blocked request counts and details, accessibility tree (zstd) | status, error, timings, counts |
+| `duplicate_groups`, `duplicate_members` | Groups of URLs sharing a title, description, H1 or content hash (and near-duplicate content later) | `(kind, value_hash)` unique, size, value; member url |
+| `findings` | Rule id, category, severity, kind, observed, evidence (JSON), threshold, rationale (JSON), why, fix, validate, confidence (inferred only, enforced by a CHECK), URL count, created time | rule, category, severity, kind, URL count, confidence |
+| `finding_urls` | Finding id, URL id, evidence source, per-URL evidence (JSON) | url, source |
+
+`store.TestSortableColumnsAreIndexed` fails if a sortable field of any view lacks an index. Phase 3 adds the AI-access tables (Markdown probe, bot matrix, usage preferences, llms.txt) as migration 2.
+
+On opening a file read-write, any URL in state `fetching` is reset to `queued`; that is how a killed crawl resumes.
 
 ## Concurrency, pipeline and layout (from handoff section 5)
 
