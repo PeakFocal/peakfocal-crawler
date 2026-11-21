@@ -492,8 +492,13 @@ loop:
 		return outcome, fmt.Errorf("crawl: %w", err)
 	}
 	if c, err := e.st.Counts(wctx); err == nil {
+		// Skips decided at discovery (filters, depth, external) never
+		// pass a worker; the file has the exact numbers.
 		e.c.queued.Store(c.Queued)
 		e.c.discovered.Store(c.Total)
+		e.c.done.Store(c.Done)
+		e.c.failed.Store(c.Failed)
+		e.c.skipped.Store(c.Skipped)
 	}
 	return outcome, nil
 }
