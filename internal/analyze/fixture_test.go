@@ -173,6 +173,10 @@ func TestFixtureAnalysis(t *testing.T) {
 	require.Len(t, ret, 1)
 	assert.Equal(t, false, ret[0][0], "en does not link back to de")
 	assert.Positive(t, sum.HreflangNoReturn)
+	// D5: alternates declared only in the sitemap become hreflang rows.
+	sm2 := c.rows(t, query.ViewHreflang, []string{"href", "has_return"}, "source=sitemap", "url="+u("/intl/sitemap-a"), "lang=nl")
+	require.Len(t, sm2, 1)
+	assert.Equal(t, []any{u("/intl/sitemap-b"), true}, sm2[0], "sitemap-b declares sitemap-a back in the sitemap")
 
 	// Running the pass again changes nothing.
 	before := c.rows(t, query.ViewDuplicates, []string{"kind", "url"})
