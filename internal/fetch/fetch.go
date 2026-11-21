@@ -160,6 +160,10 @@ type Request struct {
 	Accept string
 	// NoBody skips reading the body (status checks).
 	NoBody bool
+	// BeforeHop, if set, is called before each redirect hop is requested;
+	// an error stops the chain there and is recorded in RedirectError.
+	// The crawler uses it to apply robots.txt and its rate cap to hops.
+	BeforeHop func(ctx context.Context, next *url.URL) error
 }
 
 // Hop is one redirect.
@@ -267,6 +271,15 @@ func (c *Client) Do(ctx context.Context, req Request) (*Response, error) {
 			return resp, nil
 		}
 		seen[next.String()] = true
+		if req.BeforeHop != nil {
+			if err := req.BeforeHop(ctx, next); err != nil {
+				if ctx.Err() != nil {
+					return nil, fmt.Errorf("fetch %s: %w", req.URL, ctx.Err())
+				}
+				resp.RedirectError = "redirect hop not followed: " + err.Error()
+				return resp, nil
+			}
+		}
 		// 303 turns any method into GET; other codes keep it.
 		hopMethod := method
 		if curStatus == http.StatusSeeOther {

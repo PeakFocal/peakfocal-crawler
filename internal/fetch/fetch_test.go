@@ -8,6 +8,7 @@ import (
 	"compress/gzip"
 	"compress/zlib"
 	"context"
+	"errors"
 	"net"
 	"net/http"
 	"net/http/httptest"
@@ -401,4 +402,22 @@ func TestStrictPolicyRevalidatesRedirects(t *testing.T) {
 	_, err = newClient(t, func(o *Options) { o.Policy = netpolicy.New(config.PolicyStrict, netpolicy.Options{}) }).
 		Do(t.Context(), Request{URL: site.URL + "/"})
 	assert.ErrorIs(t, err, netpolicy.ErrBlocked, "strict refuses the loopback fixture")
+}
+
+func TestBeforeHop(t *testing.T) {
+	site := fixturesite.NewServer(t, nil)
+	c := newClient(t, nil)
+	var seen []string
+	r, err := c.Do(t.Context(), Request{URL: site.URL + "/redirect/chain-1", BeforeHop: func(_ context.Context, next *url.URL) error {
+		seen = append(seen, next.Path)
+		if next.Path == "/redirect/final" {
+			return errors.New("not allowed")
+		}
+		return nil
+	}})
+	require.NoError(t, err)
+	assert.Equal(t, []string{"/redirect/chain-2", "/redirect/chain-3", "/redirect/final"}, seen)
+	assert.Equal(t, "redirect hop not followed: not allowed", r.RedirectError)
+	assert.Len(t, r.Hops, 3, "the refused hop is still recorded")
+	assert.Zero(t, r.FinalStatus, "the refused hop is not requested")
 }
