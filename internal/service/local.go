@@ -1,0 +1,741 @@
+// SPDX-License-Identifier: Apache-2.0
+
+package service
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"log/slog"
+	"net/url"
+	"os"
+	"path/filepath"
+	"regexp"
+	"runtime"
+	"strconv"
+	"strings"
+	"sync"
+	"time"
+
+	"github.com/cnu/sitewise/internal/brand"
+	"github.com/cnu/sitewise/internal/config"
+	"github.com/cnu/sitewise/internal/crawl"
+	"github.com/cnu/sitewise/internal/export"
+	"github.com/cnu/sitewise/internal/netpolicy"
+	"github.com/cnu/sitewise/internal/query"
+	"github.com/cnu/sitewise/internal/store"
+)
+
+// Options configure a Local service.
+type Options struct {
+	// DataDir is where Start creates crawl files when the request names
+	// no path. Empty means the current directory.
+	DataDir string
+	// ProfileDir holds saved profiles. Empty means
+	// config.DefaultProfileDir().
+	ProfileDir string
+	// Defaults returns the interface's default configuration: nil means
+	// config.Default (CLI and desktop); MCP passes config.MCPDefaults.
+	Defaults func() config.CrawlConfig
+	Logger   *slog.Logger
+	// Net replaces the resolver and dialer of the network policy (tests).
+	Net netpolicy.Options
+}
+
+// Secrets are the settings never stored in a crawl file or profile. A
+// resumed crawl gets them again through SetSecrets.
+type Secrets struct {
+	BasicAuthPassword string
+	ProxyUsername     string
+	ProxyPassword     string
+	// Headers adds request headers that were dropped from the stored
+	// configuration because their names look sensitive.
+	Headers map[string]string
+}
+
+// Local is the in-process Service: the engine, the crawl files and the
+// exports on this machine. Methods of later phases are inherited from
+// Unimplemented.
+type Local struct {
+	Unimplemented
+	opts Options
+
+	mu     sync.Mutex
+	crawls map[CrawlID]*handle
+}
+
+var _ Service = (*Local)(nil)
+
+// New returns a Local service.
+func New(opts Options) *Local {
+	if opts.Defaults == nil {
+		opts.Defaults = config.Default
+	}
+	if opts.Logger == nil {
+		opts.Logger = slog.New(slog.DiscardHandler)
+	}
+	return &Local{opts: opts, crawls: map[CrawlID]*handle{}}
+}
+
+// handle is one open crawl file.
+type handle struct {
+	id       CrawlID
+	path     string
+	readOnly bool
+	st       *store.Store
+	w        *store.Writer
+
+	mu        sync.Mutex
+	cfg       config.CrawlConfig
+	secrets   Secrets
+	eng       *crawl.Engine
+	state     State
+	running   bool
+	cancel    context.CancelFunc
+	done      chan struct{}
+	startedAt time.Time
+	startURL  string
+	err       string
+	// rateFrom and rateBase measure URLs per second for this run.
+	rateFrom time.Time
+	closed   chan struct{}
+}
+
+func (l *Local) get(id CrawlID) (*handle, error) {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	h, ok := l.crawls[id]
+	if !ok {
+		return nil, fmt.Errorf("crawl %q: %w", id, ErrNotFound)
+	}
+	return h, nil
+}
+
+var unsafeName = regexp.MustCompile(`[^A-Za-z0-9.-]+`)
+
+// DefaultFileName is the crawl file name for a crawl started at t:
+// <host>-<UTC timestamp><extension>, with the port joined by a dash.
+func DefaultFileName(c config.CrawlConfig, t time.Time) string {
+	target := c.StartURL
+	switch c.Mode {
+	case config.ModeSitemap:
+		target = c.SitemapURL
+	case config.ModeList:
+		if len(c.URLs) > 0 {
+			target = c.URLs[0]
+		}
+	}
+	host := "crawl"
+	if u, err := url.Parse(target); err == nil && u.Host != "" {
+		host = strings.Trim(unsafeName.ReplaceAllString(strings.ToLower(u.Host), "-"), "-.")
+	}
+	return host + "-" + t.UTC().Format("20060102-150405") + brand.FileExt
+}
+
+func idOf(path string) CrawlID {
+	return CrawlID(strings.TrimSuffix(filepath.Base(path), filepath.Ext(path)))
+}
+
+func (l *Local) register(h *handle) error {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	if _, ok := l.crawls[h.id]; ok {
+		return fmt.Errorf("crawl %q is already open: %w", h.id, ErrState)
+	}
+	l.crawls[h.id] = h
+	return nil
+}
+
+func targetOf(c config.CrawlConfig) string {
+	switch c.Mode {
+	case config.ModeSitemap:
+		return c.SitemapURL
+	case config.ModeList:
+		if len(c.URLs) > 0 {
+			return c.URLs[0]
+		}
+	}
+	return c.StartURL
+}
+
+// Start implements Lifecycle.
+func (l *Local) Start(ctx context.Context, req StartRequest) (CrawlID, error) {
+	cfg := req.Config
+	if err := cfg.Validate(); err != nil {
+		return "", fmt.Errorf("%w: %w", ErrInvalid, err)
+	}
+	path := req.Path
+	if path == "" {
+		path = filepath.Join(l.opts.DataDir, DefaultFileName(cfg, time.Now()))
+	}
+	id := idOf(path)
+	if _, err := l.get(id); err == nil {
+		return "", fmt.Errorf("crawl %q is already open: %w", id, ErrState)
+	}
+	st, err := store.Create(ctx, path, store.Options{})
+	if err != nil {
+		if errors.Is(err, store.ErrExists) {
+			return "", fmt.Errorf("%w: %w", ErrInvalid, err)
+		}
+		return "", fmt.Errorf("start: %w", err)
+	}
+	w, err := st.NewWriter(store.WriterOptions{Logger: l.opts.Logger})
+	if err != nil {
+		_ = st.Close()
+		return "", fmt.Errorf("start: %w", err)
+	}
+	h := &handle{id: id, path: path, st: st, w: w, cfg: cfg, state: StateIdle, startURL: targetOf(cfg), closed: make(chan struct{})}
+	if err := l.writeMeta(ctx, h); err != nil {
+		_ = w.Close()
+		_ = st.Close()
+		return "", err
+	}
+	if err := l.register(h); err != nil {
+		_ = w.Close()
+		_ = st.Close()
+		return "", err
+	}
+	if err := l.launch(h, true); err != nil {
+		return "", err
+	}
+	return id, nil
+}
+
+func (l *Local) writeMeta(ctx context.Context, h *handle) error {
+	cfgJSON, err := json.Marshal(h.cfg.Persisted())
+	if err != nil {
+		return fmt.Errorf("start: %w", err)
+	}
+	env, _ := json.Marshal(map[string]string{"os": runtime.GOOS, "arch": runtime.GOARCH, "go": runtime.Version()})
+	now := strconv.FormatInt(time.Now().UnixMilli(), 10)
+	for _, m := range []store.SetMeta{
+		{Key: store.MetaToolName, Value: brand.ProductName},
+		{Key: store.MetaToolVersion, Value: brand.Version},
+		{Key: store.MetaCreatedAt, Value: now},
+		{Key: store.MetaStartURL, Value: h.startURL},
+		{Key: store.MetaConfig, Value: string(cfgJSON)},
+		{Key: store.MetaEnvironment, Value: string(env)},
+		{Key: store.MetaRobotsMode, Value: string(h.cfg.Robots)},
+		{Key: store.MetaNetworkPolicy, Value: string(h.cfg.Network)},
+		{Key: store.MetaState, Value: string(StateIdle)},
+	} {
+		if err := h.w.Submit(ctx, m); err != nil {
+			return fmt.Errorf("start: %w", err)
+		}
+	}
+	if err := h.w.Flush(ctx); err != nil {
+		return fmt.Errorf("start: %w", err)
+	}
+	return nil
+}
+
+// engineFor builds the engine with the stored configuration plus secrets.
+func (l *Local) engineFor(h *handle) (*crawl.Engine, error) {
+	cfg := h.cfg
+	s := h.secrets
+	if s.BasicAuthPassword != "" {
+		cfg.Request.BasicAuth.Password = s.BasicAuthPassword
+	}
+	if s.ProxyUsername != "" || s.ProxyPassword != "" {
+		cfg.Request.ProxyUsername, cfg.Request.ProxyPassword = s.ProxyUsername, s.ProxyPassword
+	}
+	if len(s.Headers) > 0 {
+		hdr := map[string]string{}
+		for k, v := range cfg.Request.Headers {
+			hdr[k] = v
+		}
+		for k, v := range s.Headers {
+			hdr[k] = v
+		}
+		cfg.Request.Headers = hdr
+	}
+	eng, err := crawl.New(crawl.Options{Store: h.st, Writer: h.w, Config: cfg, Logger: l.opts.Logger, Net: l.opts.Net})
+	if err != nil {
+		return nil, fmt.Errorf("%w: %w", ErrInvalid, err)
+	}
+	return eng, nil
+}
+
+// launch starts the engine in the background. Callers hold no lock.
+func (l *Local) launch(h *handle, seed bool) error {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	if h.running {
+		return fmt.Errorf("crawl %q is running: %w", h.id, ErrState)
+	}
+	if h.eng == nil {
+		eng, err := l.engineFor(h)
+		if err != nil {
+			return err
+		}
+		h.eng = eng
+	}
+	if !seed {
+		c, err := h.st.Counts(context.Background())
+		if err != nil {
+			return fmt.Errorf("resume: %w", err)
+		}
+		seed = c.Total == 0
+		if err := h.eng.LoadCounts(context.Background()); err != nil {
+			return fmt.Errorf("resume: %w", err)
+		}
+	}
+	ctx, cancel := context.WithCancel(context.Background())
+	h.cancel, h.done, h.running, h.err = cancel, make(chan struct{}), true, ""
+	h.state = StateRunning
+	if h.startedAt.IsZero() {
+		h.startedAt = time.Now()
+	}
+	h.rateFrom = time.Now()
+	eng, done := h.eng, h.done
+	if seed {
+		_ = h.w.Submit(ctx, store.SetMeta{Key: store.MetaStartedAt, Value: strconv.FormatInt(time.Now().UnixMilli(), 10)})
+	}
+	go func() {
+		defer close(done)
+		defer cancel()
+		var outcome crawl.Outcome
+		var err error
+		if seed {
+			err = eng.Seed(ctx)
+		}
+		if err == nil {
+			outcome, err = eng.Run(ctx)
+		}
+		h.mu.Lock()
+		defer h.mu.Unlock()
+		h.running = false
+		switch {
+		case err != nil && ctx.Err() != nil:
+			h.state = StateIdle
+		case err != nil:
+			h.state, h.err = StateIdle, err.Error()
+			l.opts.Logger.Error("crawl failed", "crawl", h.id, "err", err)
+		case outcome == crawl.Completed || outcome == crawl.Stopped:
+			h.state = StateComplete
+		case outcome == crawl.Paused:
+			h.state = StatePaused
+		default:
+			h.state = StateIdle
+		}
+	}()
+	return nil
+}
+
+// Open implements Lifecycle.
+func (l *Local) Open(ctx context.Context, path string, mode OpenMode) (CrawlID, error) {
+	id := idOf(path)
+	if h, err := l.get(id); err == nil {
+		if h.path == path && (mode == OpenReadOnly || !h.readOnly) {
+			return id, nil
+		}
+		return "", fmt.Errorf("crawl %q is already open: %w", id, ErrState)
+	}
+	h := &handle{id: id, path: path, state: StateIdle, closed: make(chan struct{})}
+	var err error
+	switch mode {
+	case OpenReadOnly:
+		h.readOnly = true
+		h.st, err = store.OpenReadOnly(ctx, path, store.Options{})
+	case OpenReadWrite, "":
+		h.st, err = store.Open(ctx, path, store.Options{})
+	default:
+		return "", fmt.Errorf("%w: open mode %q", ErrInvalid, mode)
+	}
+	if err != nil {
+		if errors.Is(err, os.ErrNotExist) {
+			return "", fmt.Errorf("open %s: %w", path, ErrNotFound)
+		}
+		return "", fmt.Errorf("open: %w", err)
+	}
+	meta, err := h.st.Meta(ctx)
+	if err != nil {
+		_ = h.st.Close()
+		return "", fmt.Errorf("open: %w", err)
+	}
+	h.startURL = meta[store.MetaStartURL]
+	if raw := meta[store.MetaConfig]; raw != "" {
+		h.cfg = l.opts.Defaults()
+		if err := json.Unmarshal([]byte(raw), &h.cfg); err != nil {
+			_ = h.st.Close()
+			return "", fmt.Errorf("open: stored configuration: %w", err)
+		}
+	}
+	switch meta[store.MetaState] {
+	case "complete":
+		h.state = StateComplete
+	case "paused":
+		h.state = StatePaused
+	}
+	if ms, err := strconv.ParseInt(meta[store.MetaStartedAt], 10, 64); err == nil {
+		h.startedAt = time.UnixMilli(ms)
+	}
+	if !h.readOnly {
+		h.w, err = h.st.NewWriter(store.WriterOptions{Logger: l.opts.Logger})
+		if err != nil {
+			_ = h.st.Close()
+			return "", fmt.Errorf("open: %w", err)
+		}
+	}
+	if err := l.register(h); err != nil {
+		if h.w != nil {
+			_ = h.w.Close()
+		}
+		_ = h.st.Close()
+		return "", err
+	}
+	return id, nil
+}
+
+// SetSecrets gives an open crawl the credentials its stored configuration
+// lacks, before Resume.
+func (l *Local) SetSecrets(id CrawlID, s Secrets) error {
+	h, err := l.get(id)
+	if err != nil {
+		return err
+	}
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	if h.running {
+		return fmt.Errorf("crawl %q is running: %w", id, ErrState)
+	}
+	h.secrets = s
+	if h.eng != nil {
+		h.eng.Close()
+		h.eng = nil
+	}
+	return nil
+}
+
+// Resume implements Lifecycle.
+func (l *Local) Resume(_ context.Context, id CrawlID) error {
+	h, err := l.get(id)
+	if err != nil {
+		return err
+	}
+	if h.readOnly {
+		return fmt.Errorf("crawl %q is open read-only: %w", id, ErrState)
+	}
+	h.mu.Lock()
+	state, ok := h.state, h.cfg.Mode != ""
+	h.mu.Unlock()
+	if !ok {
+		return fmt.Errorf("crawl %q has no stored configuration: %w", id, ErrInvalid)
+	}
+	if !CanTransition(state, StateRunning) {
+		return fmt.Errorf("crawl %q is %s: %w", id, state, ErrState)
+	}
+	return l.launch(h, false)
+}
+
+// Pause implements Lifecycle.
+func (l *Local) Pause(_ context.Context, id CrawlID) error {
+	h, err := l.get(id)
+	if err != nil {
+		return err
+	}
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	if !h.running {
+		return fmt.Errorf("crawl %q is not running: %w", id, ErrState)
+	}
+	h.eng.Pause()
+	return nil
+}
+
+// Stop implements Lifecycle. A paused or interrupted crawl is finished
+// without crawling more.
+func (l *Local) Stop(ctx context.Context, id CrawlID) error {
+	h, err := l.get(id)
+	if err != nil {
+		return err
+	}
+	h.mu.Lock()
+	if h.running {
+		h.eng.Stop()
+		h.mu.Unlock()
+		return nil
+	}
+	state := h.state
+	h.mu.Unlock()
+	if h.readOnly || (state != StatePaused && state != StateIdle) {
+		return fmt.Errorf("crawl %q is %s: %w", id, state, ErrState)
+	}
+	if err := h.w.Exec(ctx, store.Finalize{}); err != nil {
+		return fmt.Errorf("stop: %w", err)
+	}
+	if err := h.w.Exec(ctx, store.SetMeta{Key: store.MetaState, Value: string(StateComplete)}); err != nil {
+		return fmt.Errorf("stop: %w", err)
+	}
+	h.mu.Lock()
+	h.state = StateComplete
+	h.mu.Unlock()
+	return nil
+}
+
+// Wait blocks until the crawl's current run ends or ctx is done.
+func (l *Local) Wait(ctx context.Context, id CrawlID) error {
+	h, err := l.get(id)
+	if err != nil {
+		return err
+	}
+	h.mu.Lock()
+	done := h.done
+	h.mu.Unlock()
+	if done == nil {
+		return nil
+	}
+	select {
+	case <-done:
+		return nil
+	case <-ctx.Done():
+		return fmt.Errorf("wait: %w", ctx.Err())
+	}
+}
+
+// Close implements Lifecycle. A running crawl is cancelled: URLs in flight
+// go back to the queue, so the file can be resumed.
+func (l *Local) Close(_ context.Context, id CrawlID) error {
+	h, err := l.get(id)
+	if err != nil {
+		return err
+	}
+	h.mu.Lock()
+	cancel, done := h.cancel, h.done
+	running := h.running
+	h.mu.Unlock()
+	if running && cancel != nil {
+		cancel()
+		<-done
+	}
+	l.mu.Lock()
+	delete(l.crawls, id)
+	l.mu.Unlock()
+	close(h.closed)
+	var errs []error
+	h.mu.Lock()
+	if h.eng != nil {
+		h.eng.Close()
+	}
+	h.mu.Unlock()
+	if h.w != nil {
+		errs = append(errs, h.w.Close())
+	}
+	errs = append(errs, h.st.Close())
+	if err := errors.Join(errs...); err != nil {
+		return fmt.Errorf("close %s: %w", id, err)
+	}
+	return nil
+}
+
+// Status implements Lifecycle.
+func (l *Local) Status(ctx context.Context, id CrawlID) (Status, error) {
+	h, err := l.get(id)
+	if err != nil {
+		return Status{}, err
+	}
+	return l.status(ctx, h), nil
+}
+
+func (l *Local) status(ctx context.Context, h *handle) Status {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	s := Status{ID: h.id, Path: h.path, State: h.state, ReadOnly: h.readOnly, StartURL: h.startURL,
+		StartedAt: h.startedAt, UpdatedAt: time.Now(), Error: h.err}
+	if h.eng != nil {
+		st := h.eng.Stats()
+		if h.running {
+			switch st.Phase {
+			case crawl.PhasePausing:
+				s.State = StatePausing
+			case crawl.PhaseStopping:
+				s.State = StateStopping
+			case crawl.PhaseAnalysing:
+				s.State = StateAnalysing
+			default:
+				s.State = StateRunning
+			}
+		}
+		s.Counters = Counters{Discovered: st.Discovered, Queued: st.Queued, InFlight: st.InFlight, Done: st.Done,
+			Failed: st.Failed, Skipped: st.Skipped, BytesDownloaded: st.BytesDownloaded}
+		if el := time.Since(h.rateFrom).Seconds(); h.running && el > 0 {
+			s.URLsPerSecond = float64(st.Fetched) / el
+		}
+		return s
+	}
+	if c, err := h.st.Counts(ctx); err == nil {
+		s.Counters = Counters{Discovered: c.Total, Queued: c.Queued + c.Fetching, Done: c.Done, Failed: c.Failed, Skipped: c.Skipped}
+	}
+	return s
+}
+
+// Watch implements Lifecycle: a status every 250 ms (at most four per
+// second) until ctx ends or the crawl is closed.
+func (l *Local) Watch(ctx context.Context, id CrawlID) (<-chan Status, error) {
+	h, err := l.get(id)
+	if err != nil {
+		return nil, err
+	}
+	ch := make(chan Status, 1)
+	go func() {
+		defer close(ch)
+		t := time.NewTicker(250 * time.Millisecond)
+		defer t.Stop()
+		for {
+			select {
+			case ch <- l.status(ctx, h):
+			case <-ctx.Done():
+				return
+			case <-h.closed:
+				return
+			}
+			select {
+			case <-t.C:
+			case <-ctx.Done():
+				return
+			case <-h.closed:
+				return
+			}
+		}
+	}()
+	return ch, nil
+}
+
+// List implements Lifecycle.
+func (l *Local) List(ctx context.Context) ([]Status, error) {
+	l.mu.Lock()
+	hs := make([]*handle, 0, len(l.crawls))
+	for _, h := range l.crawls {
+		hs = append(hs, h)
+	}
+	l.mu.Unlock()
+	out := make([]Status, 0, len(hs))
+	for _, h := range hs {
+		out = append(out, l.status(ctx, h))
+	}
+	return out, nil
+}
+
+func wrapQuery(err error) error {
+	if errors.Is(err, query.ErrInvalid) {
+		return fmt.Errorf("%w: %w", ErrInvalid, err)
+	}
+	return err
+}
+
+// Rows implements Queries.
+func (l *Local) Rows(ctx context.Context, id CrawlID, req query.Request) (query.Result, error) {
+	h, err := l.get(id)
+	if err != nil {
+		return query.Result{}, err
+	}
+	res, err := h.st.Query(ctx, req)
+	if err != nil {
+		return query.Result{}, wrapQuery(err)
+	}
+	return res, nil
+}
+
+// Export implements Exports for CSV and NDJSON; later phases add the
+// other formats.
+func (l *Local) Export(ctx context.Context, id CrawlID, req ExportRequest) (ExportResult, error) {
+	h, err := l.get(id)
+	if err != nil {
+		return ExportResult{}, err
+	}
+	var f export.Format
+	switch req.Format {
+	case ExportCSV:
+		f = export.CSV
+	case ExportNDJSON:
+		f = export.NDJSON
+	default:
+		return ExportResult{}, fmt.Errorf("export %s: %w", req.Format, ErrNotImplemented)
+	}
+	if req.Path == "" {
+		return ExportResult{}, fmt.Errorf("%w: export needs an output path", ErrInvalid)
+	}
+	q := req.Query
+	if q.View == "" {
+		q.View = query.ViewURLs
+	}
+	res, err := export.ToFile(ctx, h.st, q, f, req.Path, req.Overwrite)
+	if err != nil {
+		if errors.Is(err, export.ErrExists) {
+			return ExportResult{}, fmt.Errorf("%w: %w", ErrInvalid, err)
+		}
+		return ExportResult{}, wrapQuery(err)
+	}
+	return ExportResult{Path: res.Path, Format: req.Format, Items: res.Rows, Bytes: res.Bytes}, nil
+}
+
+// DefaultConfig implements Profiles.
+func (l *Local) DefaultConfig(context.Context) config.CrawlConfig { return l.opts.Defaults() }
+
+func (l *Local) profiles() (config.Profiles, error) {
+	dir := l.opts.ProfileDir
+	if dir == "" {
+		d, err := config.DefaultProfileDir()
+		if err != nil {
+			return config.Profiles{}, err
+		}
+		dir = d
+	}
+	return config.Profiles{Dir: dir}, nil
+}
+
+// ListProfiles implements Profiles.
+func (l *Local) ListProfiles(ctx context.Context) ([]string, error) {
+	p, err := l.profiles()
+	if err != nil {
+		return nil, err
+	}
+	return p.List(ctx)
+}
+
+// LoadProfile implements Profiles.
+func (l *Local) LoadProfile(ctx context.Context, name string) (config.CrawlConfig, error) {
+	p, err := l.profiles()
+	if err != nil {
+		return config.CrawlConfig{}, err
+	}
+	c, err := p.Load(ctx, name)
+	if errors.Is(err, os.ErrNotExist) {
+		return config.CrawlConfig{}, fmt.Errorf("profile %q: %w", name, ErrNotFound)
+	}
+	if errors.Is(err, config.ErrInvalid) || errors.Is(err, config.ErrProfileName) {
+		return config.CrawlConfig{}, fmt.Errorf("%w: %w", ErrInvalid, err)
+	}
+	return c, err
+}
+
+// SaveProfile implements Profiles.
+func (l *Local) SaveProfile(ctx context.Context, name string, c config.CrawlConfig) error {
+	p, err := l.profiles()
+	if err != nil {
+		return err
+	}
+	if err := p.Save(ctx, name, c); err != nil {
+		if errors.Is(err, config.ErrInvalid) || errors.Is(err, config.ErrProfileName) {
+			return fmt.Errorf("%w: %w", ErrInvalid, err)
+		}
+		return err
+	}
+	return nil
+}
+
+// DeleteProfile implements Profiles.
+func (l *Local) DeleteProfile(ctx context.Context, name string) error {
+	p, err := l.profiles()
+	if err != nil {
+		return err
+	}
+	if err := p.Delete(ctx, name); err != nil {
+		if errors.Is(err, os.ErrNotExist) {
+			return fmt.Errorf("profile %q: %w", name, ErrNotFound)
+		}
+		return err
+	}
+	return nil
+}
