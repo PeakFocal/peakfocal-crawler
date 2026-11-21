@@ -1,1 +1,21 @@
 .claude/settings.local.json
+
+# Build output
+/bin/
+/dist/
+/sitewise
+/sitewise.exe
+*.test
+*.out
+coverage.*
+
+# Crawl files and local data
+*.sitewise
+*.sitewise-wal
+*.sitewise-shm
+*.sitewise-journal
+
+# Editors and OS
+.idea/
+.vscode/
+.DS_Store

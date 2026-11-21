@@ -1,6 +1,6 @@
 # Sitewise Crawler: build pack for Claude Code
 
-Everything needed to build the open-source Sitewise Crawler: a Go engine with a CLI, an MCP server and a Wails v3 desktop app. Assembled 22 Nov 2026. This pack is documents only; no code exists yet.
+Everything needed to build the open-source Sitewise Crawler: a Go engine with a CLI, an MCP server and a Wails v3 desktop app. Assembled 22 Nov 2026 as a documents pack; code is added phase by phase (see `docs/PHASES.md` for each phase's checklist and `docs/DECISIONS.md` for decisions taken along the way).
 
 ## Contents
 
@@ -15,6 +15,23 @@ Everything needed to build the open-source Sitewise Crawler: a Go engine with a 
 | `docs/mockups/` | Five desktop-app mockups and a README describing them and what is missing. |
 | `docs/SITEWISE_MODELS.md` | Context: Sitewise brand, how the crawler relates to the Chrome extension and a later hosted service. Not build scope. |
 | `docs/COMPETITORS.md` | Comparison with Scrawly, CrawlObserver and SiteOne; use it to keep positioning sharp. Not build scope. |
+
+## Building and testing
+
+Requires Go 1.27 (pinned 1.27.4, handoff section 6) and, for linting, golangci-lint v2.15.0. Everything except the desktop app builds with `CGO_ENABLED=0`.
+
+| Task | Command |
+| --- | --- |
+| Build the CLI | `make build` (writes `bin/sitewise`) |
+| Unit and integration tests | `make test` (`CGO_ENABLED=0 go test ./...`) |
+| Rendering tests | `make test-chrome` (needs Chrome, Chromium or Edge; set `SITEWISE_BROWSER` to a binary path to override discovery) |
+| Lint | `make lint` |
+| Vet | `make vet` |
+| Import and licence-header guard | `make archtest` |
+| Cross-compile all six targets | `make cross` |
+| Run the fixture site | `make fixture` (main host on 127.0.0.1:8080, "external" host on 127.0.0.1:8081) |
+
+On a small machine keep `GOFLAGS=-p=4` (the Makefile sets it). Tests never contact third-party sites; integration tests use the fixture server in `internal/fixturesite`.
 
 ## Read order
 
