@@ -42,10 +42,11 @@ type indexInput struct {
 // first reason that applies wins, in this order: blocked by robots.txt,
 // fetch error, redirect, client error, server error, other non-200 status,
 // noindex, canonicalised. A page is canonicalised when its rel=canonical
-// links (HTML head and HTTP header together) name exactly one URL and it
-// is a different URL; conflicting canonicals are treated as no canonical,
-// since Google may ignore them
-// (https://developers.google.com/search/docs/crawling-indexing/consolidate-duplicate-urls).
+// links (HTML head and HTTP header together; see
+// https://developers.google.com/search/docs/crawling-indexing/consolidate-duplicate-urls)
+// name exactly one URL and it is a different URL. When they name several
+// URLs the page names no single preferred URL, and this tool's rule is to
+// treat that as no canonical; Phase 2 rules report the conflict.
 func indexability(in indexInput) (bool, string) {
 	switch {
 	case in.RobotsBlocked:

@@ -20,3 +20,40 @@ Verification run on the development machine (Linux x86_64, Go 1.27.3, golangci-l
 Shared contracts delivered for later phases (beyond the roadmap checklist): `internal/query` (windowed-query contract), `internal/store` (schema v1, migrations, writer, `Query` over 12 views with injection tests and an index check), `internal/parse` (`PageData`, first `Parse`), `internal/rules` (finding model, catalogue, `docs/RULES.md` generation), `internal/config` (`CrawlConfig`, profiles), `internal/service` (interface, types, state machine, `Unimplemented`), `internal/archtest` (import guard). `docs/ARCHITECTURE.md` now holds the final schema and service surface.
 
 Gaps and follow-ups: mixed-content fixture needs a TLS host (later phase); user-agent presets other than the crawler's own arrive in Phase 1; AI-access tables arrive as migration 2 in Phase 3; the CI workflow needs one real run once a remote exists.
+
+## Phase 1: Crawler and CLI (22 Nov 2026)
+
+Verification run on the development machine (Linux x86_64, go1.27.3-X:nodwarf5 linux/amd64, golangci-lint 2.15.0): `gofmt -l .` empty; `go vet ./...` and `go vet -tags chrome ./...` clean, also with `GOOS=windows` and `GOOS=darwin`; `golangci-lint run ./...` 0 issues; `CGO_ENABLED=0 go test ./...` all 21 packages pass; `go test -race` clean for crawl, fetch, robots, netpolicy, service, store, export and (with `-short`) the CLI; `cmd/sitewise` cross-builds with `CGO_ENABLED=0` for windows/amd64, windows/arm64, darwin/amd64, darwin/arm64 and linux/arm64.
+
+| Item | Result | Evidence |
+| --- | --- | --- |
+| C1 breadth-first crawl from a start URL | Pass | `crawl.TestFixtureCrawl`; claims are ordered by depth then id, one level at a time (`store.TestClaimBreadthFirstWithLevelBarrier`). |
+| C2 scope: subdomains, host, folder | Pass | `urlx.TestScope` (public-suffix domains, ports, IP and single-label fallbacks, folder prefixes). |
+| C3 list mode and sitemap mode (sitemap index, gzip) | Pass | `crawl.TestModes`, `sitemap.TestFixtureSitemaps`. |
+| C4 robots.txt respected; ignore-but-report setting | Pass | `crawl.TestFixtureCrawl` (wildcard, `$`, longest match, own group) and `crawl.TestRobotsIgnoreReport`; `robots.TestGooglePathMatching` and `TestGooglePrecedence` check Google's documented examples; the crawl file records `robots_mode`. |
+| C5 max URLs, max depth, include and exclude | Pass | `crawl.TestLimitsAndFilters`, `crawl.TestMaxURLsCountsFetchesOnly` (exact cap on the full fixture, nothing more on resume). |
+| C6 5 workers default, URLs/s cap, back-off on 429/503 with Retry-After | Pass | Defaults in `config.Default`; `/ratelimit/once` succeeds on attempt 2 and `/ratelimit/always` stops after 3 retries (`TestFixtureCrawl`); `fetch.TestRetryAfter`; the rate cap paces `TestPauseResumeAndStop` and the kill test. |
+| C7 user-agent presets, custom string, custom headers | Pass | `config.TestUserAgentPresets`; `fetch.TestCredentialsStayOnPrivateHosts`; the CLI test crawls with `googlebot-smartphone` and obeys the Googlebot group. |
+| C8 manual redirects, hops recorded, loops detected, at most 10 hops | Pass | `fetch.TestRedirects`, `crawl.TestFixtureCrawl` (3-hop chain, loop, self loop, 11-hop chain, missing Location). |
+| C9 pause, resume, stop, resume after restart or crash | Pass | `crawl.TestPauseResumeAndStop`, `service.TestLifecycle` (pause, close, reopen, resume), `cmd/sitewise.TestKillAndResume` (below). |
+| C10 external links checked for status only | Pass | `TestFixtureCrawl`: external URLs have a status, no parsed fields, and the external host's `/deeper` is never requested. |
+| C11 URL normalisation, every rule documented and tested; tracking-parameter stripping | Pass | Thirteen rules in the `urlx` package comment, each in `TestNormalizeRules` with negative cases; `FuzzNormalize` (idempotence) ran 20 s without a failure. |
+| C12 network policy `local` and `strict` for the fetcher | Pass | `netpolicy` tests (IPv4 and IPv6 ranges, mapped, NAT64 and 6to4 embeddings, reserved names, pinned dial, DNS rebinding, socket re-check); `fetch.TestStrictPolicyRevalidatesRedirects`; `crawl.TestStrictPolicy`. The renderer part is Phase 2. |
+| C13 20 MB response limit, 30 s timeout | Pass | Defaults in `config.Default`; `fetch.TestSizeLimit` (also a 50 MB gzip bomb), `fetch.TestTimeoutAndCancel`, `crawl.TestPerURLErrors`. |
+| C14 basic auth, proxy, cookies (P1) | Pass except proxy untested | Basic auth and headers only to internal URLs and cookies on/off are tested in `fetch`; the proxy is wired (`--proxy`, credentials from the environment) but no proxy was available to test it. |
+| D1 status, content type, size, response time, depth, final URL | Pass | `urls` columns; golden file. |
+| D2 indexability and reason | Pass | `crawl.TestIndexability` (positive and negative cases) and the fixture cases in `TestFixtureCrawl`. |
+| D3 title, description, H1 to H6, canonical (HTML and header), meta robots, X-Robots-Tag | Pass | `parse` tests, `parse.TestApplyHeadersOnFixture`, golden file. |
+| D4 links with anchor, rel and position | Pass | `TestFixtureCrawl`, golden file (links section). |
+| D8 word count and content hash | Pass | Golden file. |
+| E1 CSV and NDJSON export | Pass | `export` tests (streaming, formula guard, atomic write), `cmd/sitewise.TestCrawlQueryExport`. |
+| `--json`, exit codes 0/1/2/3, `--fail-on` on crawl (and resume) | Pass (exit 3 not reachable yet) | `TestCrawlQueryExport` parses stdout as JSON while progress is on stderr; `TestCrawlUsageErrors` (13 usage errors exit 2). `--fail-on` is validated and counts the findings view, which stays empty until Phase 2, so exit code 3 cannot occur yet. |
+| Bounded crawl of the fixture gives deterministic JSON | Pass | `service.TestGoldenCrawl`: a crawl bounded at depth 3 is run twice on fresh fixture servers; the NDJSON exports of URLs (30 fields), headings, links and redirects (1,419 lines) are identical to each other and to `internal/service/testdata/golden_crawl.ndjson`; passed 4 of 4 repeated runs. |
+| Kill mid-crawl, resume, no duplicate URLs | Pass | `cmd/sitewise.TestKillAndResume` builds both binaries, runs `cmd/fixture` with 3,000 pages and `sitewise crawl` with 10 workers at 300 URLs/s, kills the CLI (`Process.Kill`, SIGKILL) after 666 reported pages, finds 655 committed (at most 0.04 s of results lost, bar 2 s), resumes with `sitewise resume`, and checks 3,000 pages done, 3,000 rows (no duplicates) and nothing queued or failed. |
+| At least 100 URLs/s on the fixture with 10 workers | Pass | `crawl.TestThroughput`: 3,000 `/gen` pages in 1.8 s, about 1,650 URLs/s (two runs: 1,652 and 1,669). Through the CLI binary: 75,000 pages in about 55 s, about 1,400 URLs/s. Before a query-plan fix the same test measured 106 URLs/s (see the decisions log). |
+| `strict` network policy exists and is tested | Pass | See C12. |
+| Cancellation stops everything within 2 s (handoff section 5) | Pass | `crawl.TestCancelStopsWithinTwoSeconds`: with a request hanging, cancel returned in under 1 ms and the URL went back to the queue. |
+| Memory stays bounded | Pass at this scale | Peak RSS of the CLI (VmHWM): 57 MB for a 15,000-page crawl and 55 MB for 60,000 pages; Go heap in use after 3,000 pages 7 to 8 MB. The 1 GB at 1,000,000 URLs bar was not run end to end. |
+| Scale benchmark (deferred from Phase 0) | Pass with one slow case | `store.TestScale` with `SITEWISE_SCALE=1000000` (on disk, 829 MB file, generated in 6 min 43 s): open to first results 4 ms; sort by url 21 ms, title 51 ms, word_count 1 ms; filter status_code=404 7 ms, indexable=false 1.5 ms, URL prefix 7 ms; window at offset 500,000 137 ms; count 3 ms; Go heap 2.4 MB. A filter on one column sorted by another took 769 ms and a non-indexed contains filter 785 ms: logged for Phase 5. |
+
+Gaps and follow-ups: findings (and so `--fail-on` exit 3), duplicates, chains and the other analysis passes arrive in Phase 2; sitemap hreflang, image file sizes and rendered fields too. The proxy path and a 1,000,000-URL engine crawl are untested. CI has still never run (no remote).

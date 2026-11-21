@@ -13,24 +13,48 @@ Written 22 Nov 2026 from `docs/HANDOFF.md` sections 5, 8 and 12 (copied below, s
 
 `go test ./internal/archtest` checks all of these on every run.
 
-## Packages (Phase 0 state)
+## Packages
 
 | Package | Phase 0 contents |
 | --- | --- |
 | `internal/brand` | Product name, binary, file extension, bot URL, user agent, version set by ldflags |
+| `internal/urlx` | URL normalisation (thirteen documented rules), scope (host, subdomains, folder; a non-default port is part of a site), hashing (Phase 1) |
+| `internal/netpolicy` | `local` and `strict` presets; strict resolves names itself, checks every address against the IANA special-purpose ranges (IPv4-mapped, NAT64 and 6to4 embeddings included), dials the checked literal and re-checks the socket address (Phase 1) |
+| `internal/robots` | RFC 9309 matcher with the deciding line for every verdict, availability from the status code, per-origin cache (Phase 1) |
+| `internal/fetch` | HTTP client: manual redirects with every hop recorded and re-checked by the policy, loop and hop-limit detection, gzip, deflate, Brotli and zstd, charset decoding, size and time limits, Retry-After, credentials and custom headers only for private hosts (Phase 1) |
+| `internal/sitemap` | Sitemap and sitemap-index reader, gzip by magic bytes, hreflang alternates, protocol limits, partial results on error (Phase 1) |
+| `internal/crawl` | The engine: seeding, level-synchronous breadth-first scheduler, workers, per-host slots, rate cap, back-off, indexability, inline page stage, pause, stop, cancel, analysis stage (Phase 1) |
+| `internal/export` | Streaming CSV and NDJSON exports of any view (Phase 1) |
 | `internal/query` | Leaf contract for windowed queries: views, per-view field catalogue, operators, compact filter and sort syntax, `Result`, `Window[T]` |
-| `internal/store` | Schema v1, migration runner, Create/Open/OpenReadOnly, single `Writer`, row types, `Query` over every view |
-| `internal/parse` | `PageData` and a first `Parse` (title, description, canonicals, robots, headings, links, images, hreflang, pagination, structured data, word count, content hash) |
+| `internal/store` | Schema v1, migration runner, Create/Open/OpenReadOnly, single `Writer`, row types, `Query` and streaming `QueryEach` over every view, crawl operations and typed reads (Phase 1) |
+| `internal/parse` | `PageData` and `Parse` (title, description, canonicals, robots, headings, links, images, hreflang, pagination, structured data, word count, content hash), `ApplyHeaders` (Link-header canonical and hreflang, X-Robots-Tag) and `Directives` |
 | `internal/rules` | Twelve-field `Finding`, severities, kinds, categories, `Meta`, `PageRule`/`SiteRule`, the catalogue (one rule so far) and `docs/RULES.md` generation |
 | `internal/config` | `CrawlConfig` (TOML), defaults, MCP defaults, validation, secret-free persistence, profiles |
-| `internal/service` | The `Service` interface, its types, the lifecycle state machine and an `Unimplemented` stand-in |
+| `internal/service` | The `Service` interface, its types, the lifecycle state machine, `Unimplemented`, and `Local`, the in-process implementation (Phase 1: lifecycle, Rows, Links, Page metadata/links/raw, CSV and NDJSON exports, profiles) |
 | `internal/render` | Browser discovery and the chromedp spike (`chrome` build tag) |
 | `internal/markdown` | Readability extraction and HTML-to-Markdown conversion wiring |
 | `internal/mcp` | MCP SDK server with no tools yet |
 | `internal/fixturesite`, `cmd/fixture` | The fixture site (handoff section 14) as a library and a standalone command |
 | `internal/archtest` | The import guard |
 
-Packages listed in the layout below but not yet present (`urlx`, `netpolicy`, `robots`, `fetch`, `sitemap`, `crawl`, `analyze`, `aiaccess`, `llm`, `report`, `export`, `desktop`) arrive in the phase that builds them.
+Packages listed in the layout below but not yet present (`analyze`, `aiaccess`, `llm`, `report`, `desktop`) arrive in the phase that builds them.
+
+## Crawl engine (Phase 1)
+
+How the pipeline of handoff section 5 is built:
+
+- **Seeding.** Spider mode queues the start URL and reads the sitemaps named in the start host's robots.txt into `sitemaps` and `sitemap_entries` (recorded for comparison, not crawled). List mode queues the list; sitemap mode reads the sitemap (through indexes) and queues its entries. List and sitemap modes follow no links; their seed hosts are internal.
+- **Frontier and claims.** The scheduler claims queued URLs through the writer (`ClaimURLs`, one `UPDATE ... RETURNING`), up to twice the worker count at a time, ordered by depth then id. It claims only the lowest queued depth and nothing deeper than the shallowest depth still in flight, so depth d+1 starts after depth d drains: every URL gets its shortest click depth whatever order workers finish in, which makes depth, `max_depth` and the golden output deterministic. URLs waiting out a back-off (`not_before`) hold their level.
+- **Discovery.** A page's links, its first redirect hop, head and header canonicals, hreflang targets and pagination links are inserted with `ON CONFLICT DO NOTHING` in the same operation as the page. A URL outside the scope is external: it is queued for a status check (HEAD, GET on 405 or 501) unless external checks are off, and its own links are never read. Internal URLs beyond `max_depth` or failing the include and exclude expressions are inserted as `skipped` with a reason, so each is listed once.
+- **Workers.** Each claimed URL goes through robots.txt (per-origin cache; RFC 9309 semantics; a robots.txt that cannot be fetched at all fails the URL, one answering 5xx or 429 skips it), a per-host slot (`per_host`, default 5), the optional URLs-per-second cap, the host's back-off, then the fetch. A 429 or 503 is retried up to `max_retries` times after `Retry-After` (or 1, 2, 4 s), capped at `max_backoff`, and holds the whole host meanwhile.
+- **Inline stage.** HTML bodies (of any status) are parsed; headers add Link canonicals, hreflang and X-Robots-Tag; indexability is decided (blocked by robots, fetch error, redirect, 4xx, 5xx, other non-200, noindex for all crawlers or Googlebot, canonicalised); links are only followed from 2xx pages. Raw HTML is stored zstd-compressed when `store.raw_html` is on.
+- **Single writer.** Every page is one `Result` operation (URL row with the grid copies, page fields, headings, links, images, hreflang, structured data, hops, body, discovered URLs), submitted asynchronously and committed in batches of 200 or every 500 ms. Claims use `Exec`, which commits what was submitted before them.
+- **Lifecycle.** Pause stops claiming and lets in-flight URLs finish. Stop and cancellation cancel in-flight requests and return those URLs to the queue (`Requeue`). Completion and stop run the analysis stage (`Finalize`: sitemap entries linked to URLs, `in_sitemap`, redirect targets, inlink and outlink counts); Phase 2 adds duplicates, chains and the rest. `crawl_meta.state` records running, paused, interrupted or complete. A killed process leaves `fetching` rows, which `Open` resets to `queued`.
+- **Counters.** Atomic counters in the engine; `Service.Watch` samples them every 250 ms.
+
+## CLI (Phase 1)
+
+`crawl`, `resume`, `query`, `export` and `version`. Every crawl setting has a flag; `--config` reads a TOML profile file and `--profile` a saved profile, and flags the user sets override them. Secrets come from `SITEWISE_BASIC_AUTH_PASSWORD`, `SITEWISE_PROXY_USER` and `SITEWISE_PROXY_PASSWORD` (the prefix is `brand.EnvPrefix`) and are given again on resume. Progress goes to stderr once a second; `--json` prints only the final status, rows or export result on stdout. Exit codes: 0, 1 runtime error or interrupted, 2 usage error (including invalid configuration and unknown files), 3 findings at or above `--fail-on`. Ctrl-C or SIGTERM closes the crawl resumable. The default crawl file is `<host>-<UTC timestamp>.sitewise` in the current directory.
 
 ## Service layer surface
 
