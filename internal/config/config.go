@@ -120,6 +120,19 @@ type CrawlConfig struct {
 	Render  Render        `toml:"render" json:"render"`
 	Store   StoreOptions  `toml:"store" json:"store"`
 	Rules   RulesConfig   `toml:"rules" json:"rules"`
+	// Analysis tunes the cross-URL pass run when a crawl ends.
+	Analysis Analysis `toml:"analysis" json:"analysis"`
+}
+
+// Analysis tunes the analysis pass.
+type Analysis struct {
+	// NearDuplicateDistance is the largest Hamming distance between two
+	// pages' 64-bit SimHashes that makes them near duplicates (A6);
+	// 0 turns near-duplicate detection off. The default, 3, is the value
+	// Manku, Jain and Das Sarma found suitable for 64-bit SimHashes of web
+	// pages ("Detecting near-duplicates for web crawling", WWW 2007). It
+	// is a default, not a fact.
+	NearDuplicateDistance int `toml:"near_duplicate_distance" json:"near_duplicate_distance"`
 }
 
 // Limits bound the crawl.
@@ -143,6 +156,10 @@ type Filters struct {
 	// CheckExternal checks external links for status; they are never
 	// crawled further.
 	CheckExternal bool `toml:"check_external" json:"check_external"`
+	// CheckImages requests each image found in raw HTML with HEAD, for
+	// its status and file size (D6). Off by default: it adds a request
+	// per image. Image checks never count toward max_urls.
+	CheckImages bool `toml:"check_images" json:"check_images"`
 }
 
 // Speed controls politeness.
@@ -192,6 +209,8 @@ type Render struct {
 	IdleWait Duration `toml:"idle_wait" json:"idle_wait"`
 	WaitCap  Duration `toml:"wait_cap" json:"wait_cap"`
 	Timeout  Duration `toml:"timeout" json:"timeout"`
+	// Screenshot keeps a PNG of the viewport for each rendered page.
+	Screenshot bool `toml:"screenshot" json:"screenshot"`
 	// NoSandbox passes --no-sandbox. Only for CI running as root, so it is
 	// a runtime flag that profiles and crawl files never carry.
 	NoSandbox bool `toml:"-" json:"-"`
@@ -232,6 +251,7 @@ func Default() CrawlConfig {
 			Mode: RenderOff, Tabs: 4, Viewport: ViewportMobile, BlockMedia: true,
 			IdleWait: Duration(500 * time.Millisecond), WaitCap: Duration(5 * time.Second), Timeout: Duration(30 * time.Second),
 		},
+		Analysis: Analysis{NearDuplicateDistance: 3},
 	}
 }
 
@@ -527,6 +547,9 @@ func (c CrawlConfig) validateSettings() []error {
 	}
 	if r.IdleWait <= 0 || r.WaitCap <= 0 || r.Timeout <= 0 || r.WaitCap > r.Timeout {
 		bad("render waits must be positive and wait_cap must not exceed timeout")
+	}
+	if c.Analysis.NearDuplicateDistance < 0 || c.Analysis.NearDuplicateDistance > 16 {
+		bad("near_duplicate_distance must be between 0 (off) and 16")
 	}
 	for k := range c.Rules.Thresholds {
 		if id, name, ok := strings.Cut(k, "."); !ok || id == "" || name == "" {
