@@ -1,0 +1,475 @@
+// SPDX-License-Identifier: Apache-2.0
+
+// Package config holds crawl settings (handoff sections 7, 8 and 12):
+// the CrawlConfig struct with TOML tags, defaults, validation, and
+// loading and saving profiles. The CLI, MCP server and desktop app read
+// the same profiles.
+//
+// Secrets never leave memory: basic-auth and proxy passwords carry
+// toml:"-" and json:"-", sensitive request headers are dropped by
+// Persisted, and Persisted is what the crawl file and profiles store
+// (handoff section 12, "Data handling").
+package config
+
+import (
+	"errors"
+	"fmt"
+	"net/http"
+	"net/url"
+	"regexp"
+	"slices"
+	"strings"
+	"time"
+
+	"github.com/cnu/sitewise/internal/brand"
+)
+
+// ErrInvalid wraps every validation error.
+var ErrInvalid = errors.New("invalid crawl configuration")
+
+// Mode chooses where URLs come from.
+type Mode string
+
+// Modes (handoff section 7).
+const (
+	ModeSpider  Mode = "spider"  // follow links from a start URL
+	ModeList    Mode = "list"    // crawl a supplied list of URLs
+	ModeSitemap Mode = "sitemap" // crawl the URLs of a sitemap or sitemap index
+)
+
+// Scope bounds which discovered URLs are crawled.
+type Scope string
+
+// Scopes.
+const (
+	ScopeSubdomains Scope = "subdomains" // the registrable domain and its subdomains
+	ScopeHost       Scope = "host"       // the start host only
+	ScopeFolder     Scope = "folder"     // the start URL's folder and below
+)
+
+// RobotsMode says how robots.txt is applied.
+type RobotsMode string
+
+// Robots modes. Ignoring is explicit and the report records it.
+const (
+	RobotsRespect      RobotsMode = "respect"
+	RobotsIgnoreReport RobotsMode = "ignore_report"
+)
+
+// RenderMode selects JavaScript rendering (handoff section 8).
+type RenderMode string
+
+// Render modes.
+const (
+	RenderOff  RenderMode = "off"
+	RenderAll  RenderMode = "all"
+	RenderAuto RenderMode = "auto"
+)
+
+// Viewport is the rendering viewport.
+type Viewport string
+
+// Viewports: mobile is 412x732, desktop 1366x768.
+const (
+	ViewportMobile  Viewport = "mobile"
+	ViewportDesktop Viewport = "desktop"
+)
+
+// NetworkPolicy is the netpolicy preset (handoff section 12).
+type NetworkPolicy string
+
+// Network policy presets.
+const (
+	PolicyLocal  NetworkPolicy = "local"
+	PolicyStrict NetworkPolicy = "strict"
+)
+
+// Duration is a time.Duration written as text ("30s") in TOML and JSON.
+type Duration time.Duration
+
+// MarshalText implements encoding.TextMarshaler.
+func (d Duration) MarshalText() ([]byte, error) { return []byte(time.Duration(d).String()), nil }
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (d *Duration) UnmarshalText(b []byte) error {
+	v, err := time.ParseDuration(string(b))
+	if err != nil {
+		return fmt.Errorf("duration %q: %w", b, err)
+	}
+	*d = Duration(v)
+	return nil
+}
+
+// D returns the time.Duration.
+func (d Duration) D() time.Duration { return time.Duration(d) }
+
+// CrawlConfig is every setting of one crawl.
+type CrawlConfig struct {
+	Mode       Mode     `toml:"mode" json:"mode"`
+	StartURL   string   `toml:"start_url,omitempty" json:"start_url,omitempty"`
+	URLs       []string `toml:"urls,omitempty" json:"urls,omitempty"`
+	SitemapURL string   `toml:"sitemap_url,omitempty" json:"sitemap_url,omitempty"`
+	Scope      Scope    `toml:"scope" json:"scope"`
+
+	Limits  Limits        `toml:"limits" json:"limits"`
+	Filters Filters       `toml:"filters" json:"filters"`
+	Speed   Speed         `toml:"speed" json:"speed"`
+	Robots  RobotsMode    `toml:"robots" json:"robots"`
+	Request Request       `toml:"request" json:"request"`
+	Network NetworkPolicy `toml:"network_policy" json:"network_policy"`
+	Render  Render        `toml:"render" json:"render"`
+	Store   StoreOptions  `toml:"store" json:"store"`
+	Rules   RulesConfig   `toml:"rules" json:"rules"`
+}
+
+// Limits bound the crawl.
+type Limits struct {
+	// MaxURLs caps the URLs fetched; 0 means no cap.
+	MaxURLs int `toml:"max_urls" json:"max_urls"`
+	// MaxDepth caps clicks from the start URL; 0 means no cap.
+	MaxDepth         int      `toml:"max_depth" json:"max_depth"`
+	MaxResponseBytes int64    `toml:"max_response_bytes" json:"max_response_bytes"`
+	RequestTimeout   Duration `toml:"request_timeout" json:"request_timeout"`
+	MaxRedirects     int      `toml:"max_redirects" json:"max_redirects"`
+}
+
+// Filters narrow which in-scope URLs are crawled.
+type Filters struct {
+	Include []string `toml:"include,omitempty" json:"include,omitempty"` // regular expressions; a URL must match one
+	Exclude []string `toml:"exclude,omitempty" json:"exclude,omitempty"` // regular expressions; a match skips the URL
+	// StripParams names query parameters removed during normalisation.
+	// Query strings are kept as-is by default (handoff section 7).
+	StripParams []string `toml:"strip_params,omitempty" json:"strip_params,omitempty"`
+	// CheckExternal checks external links for status; they are never
+	// crawled further.
+	CheckExternal bool `toml:"check_external" json:"check_external"`
+}
+
+// Speed controls politeness.
+type Speed struct {
+	Workers int `toml:"workers" json:"workers"`
+	PerHost int `toml:"per_host" json:"per_host"`
+	// MaxURLsPerSecond caps the request rate; 0 means no cap.
+	MaxURLsPerSecond float64 `toml:"max_urls_per_second" json:"max_urls_per_second"`
+	// MaxRetries bounds retries after 429 and 503 (Retry-After honoured).
+	MaxRetries int      `toml:"max_retries" json:"max_retries"`
+	MaxBackoff Duration `toml:"max_backoff" json:"max_backoff"`
+}
+
+// Request shapes outgoing requests.
+type Request struct {
+	// UserAgent is a preset name ("default") or "custom".
+	UserAgent       string            `toml:"user_agent" json:"user_agent"`
+	CustomUserAgent string            `toml:"custom_user_agent,omitempty" json:"custom_user_agent,omitempty"`
+	Headers         map[string]string `toml:"headers,omitempty" json:"headers,omitempty"`
+	Cookies         bool              `toml:"cookies" json:"cookies"`
+	BasicAuth       BasicAuth         `toml:"basic_auth" json:"basic_auth"`
+	// Proxy is an http, https or socks5 URL without credentials; put
+	// credentials in ProxyUsername and ProxyPassword.
+	Proxy         string `toml:"proxy,omitempty" json:"proxy,omitempty"`
+	ProxyUsername string `toml:"-" json:"-"`
+	ProxyPassword string `toml:"-" json:"-"`
+}
+
+// BasicAuth credentials stay in memory only: the username is saved so a
+// profile can prompt for the password, the password never is.
+type BasicAuth struct {
+	Username string `toml:"username,omitempty" json:"username,omitempty"`
+	Password string `toml:"-" json:"-"`
+}
+
+// Render configures JavaScript rendering.
+type Render struct {
+	Mode        RenderMode `toml:"mode" json:"mode"`
+	Tabs        int        `toml:"tabs" json:"tabs"`
+	Viewport    Viewport   `toml:"viewport" json:"viewport"`
+	BrowserPath string     `toml:"browser_path,omitempty" json:"browser_path,omitempty"`
+	// BlockMedia blocks images, fonts and media while rendering.
+	BlockMedia bool `toml:"block_media" json:"block_media"`
+	// IdleWait is how long the network must stay quiet (at most two
+	// requests in flight) after load; WaitCap caps waiting after load;
+	// Timeout is the hard limit per page.
+	IdleWait Duration `toml:"idle_wait" json:"idle_wait"`
+	WaitCap  Duration `toml:"wait_cap" json:"wait_cap"`
+	Timeout  Duration `toml:"timeout" json:"timeout"`
+	// NoSandbox passes --no-sandbox. Only for CI running as root.
+	NoSandbox bool `toml:"no_sandbox" json:"no_sandbox"`
+}
+
+// StoreOptions chooses what the crawl file keeps besides parsed fields.
+type StoreOptions struct {
+	RawHTML      bool `toml:"raw_html" json:"raw_html"`
+	RenderedHTML bool `toml:"rendered_html" json:"rendered_html"`
+	Markdown     bool `toml:"markdown" json:"markdown"`
+}
+
+// RulesConfig overrides rule thresholds ("RULE_ID.threshold" = value) and
+// disables rules by id.
+type RulesConfig struct {
+	Thresholds map[string]float64 `toml:"thresholds,omitempty" json:"thresholds,omitempty"`
+	Disabled   []string           `toml:"disabled,omitempty" json:"disabled,omitempty"`
+}
+
+// Default returns the defaults for the CLI and desktop app.
+func Default() CrawlConfig {
+	return CrawlConfig{
+		Mode:  ModeSpider,
+		Scope: ScopeHost,
+		Limits: Limits{
+			MaxResponseBytes: 20 << 20,
+			RequestTimeout:   Duration(30 * time.Second),
+			MaxRedirects:     10,
+		},
+		Filters: Filters{CheckExternal: true},
+		Speed: Speed{
+			Workers: 5, PerHost: 5, MaxRetries: 3, MaxBackoff: Duration(60 * time.Second),
+		},
+		Robots:  RobotsRespect,
+		Request: Request{UserAgent: "default"},
+		Network: PolicyLocal,
+		Render: Render{
+			Mode: RenderOff, Tabs: 4, Viewport: ViewportMobile, BlockMedia: true,
+			IdleWait: Duration(500 * time.Millisecond), WaitCap: Duration(5 * time.Second), Timeout: Duration(30 * time.Second),
+		},
+	}
+}
+
+// MCPDefaults returns the defaults for crawls an agent starts over MCP:
+// bounded, and on the strict network policy unless the operator changes
+// it (handoff section 11; decision log, PRD question 5).
+func MCPDefaults() CrawlConfig {
+	c := Default()
+	c.Limits.MaxURLs = 500
+	c.Limits.MaxDepth = 10
+	c.Network = PolicyStrict
+	return c
+}
+
+// UserAgentPresets maps preset names to user agents. Only the crawler's
+// own identity ships in Phase 0; the presets that imitate other agents are
+// added in Phase 1 with their documented strings.
+func UserAgentPresets() map[string]string {
+	return map[string]string{"default": brand.DefaultUserAgent()}
+}
+
+// UserAgent returns the user agent string the crawl sends.
+func (c CrawlConfig) UserAgent() string {
+	if c.Request.UserAgent == "custom" {
+		return c.Request.CustomUserAgent
+	}
+	if ua, ok := UserAgentPresets()[c.Request.UserAgent]; ok {
+		return ua
+	}
+	return brand.DefaultUserAgent()
+}
+
+// sensitiveHeaders are never persisted.
+func sensitiveHeaders() []string {
+	return []string{"Authorization", "Proxy-Authorization", "Cookie", "X-Api-Key", "X-Auth-Token"}
+}
+
+func isSensitiveHeader(name string) bool {
+	return slices.Contains(sensitiveHeaders(), http.CanonicalHeaderKey(name))
+}
+
+// Persisted returns a copy safe to write to a crawl file or profile:
+// passwords cleared, sensitive headers dropped, proxy credentials removed.
+func (c CrawlConfig) Persisted() CrawlConfig {
+	out := c
+	out.Request.BasicAuth.Password = ""
+	out.Request.ProxyUsername = ""
+	out.Request.ProxyPassword = ""
+	if u, err := url.Parse(c.Request.Proxy); err == nil && u.User != nil {
+		u.User = nil
+		out.Request.Proxy = u.String()
+	}
+	if c.Request.Headers != nil {
+		out.Request.Headers = map[string]string{}
+		for k, v := range c.Request.Headers {
+			if !isSensitiveHeader(k) {
+				out.Request.Headers[k] = v
+			}
+		}
+	}
+	out.URLs = slices.Clone(c.URLs)
+	out.Filters.Include = slices.Clone(c.Filters.Include)
+	out.Filters.Exclude = slices.Clone(c.Filters.Exclude)
+	out.Filters.StripParams = slices.Clone(c.Filters.StripParams)
+	out.Rules.Disabled = slices.Clone(c.Rules.Disabled)
+	if c.Rules.Thresholds != nil {
+		out.Rules.Thresholds = map[string]float64{}
+		for k, v := range c.Rules.Thresholds {
+			out.Rules.Thresholds[k] = v
+		}
+	}
+	return out
+}
+
+var headerNameRE = regexp.MustCompile(`^[!#$%&'*+.^_|~0-9A-Za-z-]+$`)
+
+func hopByHop(name string) bool {
+	switch http.CanonicalHeaderKey(name) {
+	case "Connection", "Keep-Alive", "Te", "Trailer", "Transfer-Encoding", "Upgrade", "Host", "Content-Length":
+		return true
+	}
+	return false
+}
+
+func checkHTTPURL(field, s string) error {
+	u, err := url.Parse(s)
+	if err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" {
+		return fmt.Errorf("%s %q must be an absolute http or https URL", field, s)
+	}
+	return nil
+}
+
+// Validate checks the configuration for a crawl. A profile without a
+// target validates with ValidateProfile instead.
+func (c CrawlConfig) Validate() error {
+	errs := c.validateSettings()
+	switch c.Mode {
+	case ModeSpider:
+		if err := checkHTTPURL("start_url", c.StartURL); err != nil {
+			errs = append(errs, err)
+		}
+	case ModeList:
+		if len(c.URLs) == 0 {
+			errs = append(errs, errors.New("list mode needs urls"))
+		}
+		for _, u := range c.URLs {
+			if err := checkHTTPURL("urls entry", u); err != nil {
+				errs = append(errs, err)
+			}
+		}
+	case ModeSitemap:
+		if err := checkHTTPURL("sitemap_url", c.SitemapURL); err != nil {
+			errs = append(errs, err)
+		}
+	}
+	return wrap(errs)
+}
+
+// ValidateProfile checks every setting except the crawl target.
+func (c CrawlConfig) ValidateProfile() error { return wrap(c.validateSettings()) }
+
+func wrap(errs []error) error {
+	if err := errors.Join(errs...); err != nil {
+		return fmt.Errorf("%w: %w", ErrInvalid, err)
+	}
+	return nil
+}
+
+func (c CrawlConfig) validateSettings() []error {
+	var errs []error
+	bad := func(format string, args ...any) { errs = append(errs, fmt.Errorf(format, args...)) }
+	switch c.Mode {
+	case ModeSpider, ModeList, ModeSitemap:
+	default:
+		bad("mode %q must be spider, list or sitemap", c.Mode)
+	}
+	switch c.Scope {
+	case ScopeSubdomains, ScopeHost, ScopeFolder:
+	default:
+		bad("scope %q must be subdomains, host or folder", c.Scope)
+	}
+	l := c.Limits
+	if l.MaxURLs < 0 || l.MaxDepth < 0 {
+		bad("max_urls and max_depth must be 0 (no cap) or positive")
+	}
+	if l.MaxResponseBytes <= 0 {
+		bad("max_response_bytes must be positive")
+	}
+	if l.RequestTimeout <= 0 {
+		bad("request_timeout must be positive")
+	}
+	if l.MaxRedirects < 0 || l.MaxRedirects > 10 {
+		bad("max_redirects must be between 0 and 10")
+	}
+	for _, list := range [][]string{c.Filters.Include, c.Filters.Exclude} {
+		for _, re := range list {
+			if _, err := regexp.Compile(re); err != nil {
+				bad("regex %q: %v", re, err)
+			}
+		}
+	}
+	for _, p := range c.Filters.StripParams {
+		if strings.TrimSpace(p) == "" || strings.ContainsAny(p, "&=?# ") {
+			bad("strip_params entry %q is not a parameter name", p)
+		}
+	}
+	s := c.Speed
+	if s.Workers < 1 || s.Workers > 100 {
+		bad("workers must be between 1 and 100")
+	}
+	if s.PerHost < 1 || s.PerHost > 100 {
+		bad("per_host must be between 1 and 100")
+	}
+	if s.MaxURLsPerSecond < 0 {
+		bad("max_urls_per_second must be 0 (no cap) or positive")
+	}
+	if s.MaxRetries < 0 || s.MaxRetries > 10 {
+		bad("max_retries must be between 0 and 10")
+	}
+	if s.MaxBackoff < 0 {
+		bad("max_backoff must not be negative")
+	}
+	switch c.Robots {
+	case RobotsRespect, RobotsIgnoreReport:
+	default:
+		bad("robots %q must be respect or ignore_report", c.Robots)
+	}
+	switch c.Request.UserAgent {
+	case "custom":
+		if strings.TrimSpace(c.Request.CustomUserAgent) == "" || strings.ContainsAny(c.Request.CustomUserAgent, "\r\n") {
+			bad("custom_user_agent must be a non-empty single line")
+		}
+	default:
+		if _, ok := UserAgentPresets()[c.Request.UserAgent]; !ok {
+			bad("user_agent %q is not a preset or \"custom\"", c.Request.UserAgent)
+		}
+	}
+	for k, v := range c.Request.Headers {
+		if !headerNameRE.MatchString(k) || hopByHop(k) || strings.EqualFold(k, "User-Agent") {
+			bad("header %q cannot be set (invalid, hop-by-hop, or use user_agent)", k)
+		}
+		if strings.ContainsAny(v, "\r\n") {
+			bad("header %q value contains a line break", k)
+		}
+	}
+	if c.Request.Proxy != "" {
+		u, err := url.Parse(c.Request.Proxy)
+		if err != nil || u.Host == "" || (u.Scheme != "http" && u.Scheme != "https" && u.Scheme != "socks5") {
+			bad("proxy %q must be an http, https or socks5 URL", c.Request.Proxy)
+		} else if u.User != nil {
+			bad("proxy URL must not contain credentials; use the proxy username and password settings")
+		}
+	}
+	switch c.Network {
+	case PolicyLocal, PolicyStrict:
+	default:
+		bad("network_policy %q must be local or strict", c.Network)
+	}
+	r := c.Render
+	switch r.Mode {
+	case RenderOff, RenderAll, RenderAuto:
+	default:
+		bad("render mode %q must be off, all or auto", r.Mode)
+	}
+	if r.Tabs < 1 || r.Tabs > 32 {
+		bad("render tabs must be between 1 and 32")
+	}
+	switch r.Viewport {
+	case ViewportMobile, ViewportDesktop:
+	default:
+		bad("viewport %q must be mobile or desktop", r.Viewport)
+	}
+	if r.IdleWait <= 0 || r.WaitCap <= 0 || r.Timeout <= 0 || r.WaitCap > r.Timeout {
+		bad("render waits must be positive and wait_cap must not exceed timeout")
+	}
+	for k := range c.Rules.Thresholds {
+		if id, name, ok := strings.Cut(k, "."); !ok || id == "" || name == "" {
+			bad("rule threshold key %q must be RULE_ID.threshold_name", k)
+		}
+	}
+	return errs
+}
