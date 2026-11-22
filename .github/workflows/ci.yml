@@ -1,6 +1,8 @@
 # Continuous integration (handoff sections 6, 13 and 14).
 # Versions pinned per handoff section 6: checkout v7, setup-go v7,
-# upload-artifact v7, golangci-lint-action v9 running golangci-lint v2.15.0.
+# setup-node v7, pnpm/action-setup v6, upload-artifact v7,
+# golangci-lint-action v9 running golangci-lint v2.15.0. Node 26.13.1 and
+# pnpm 12.21.0 (frontend/package.json packageManager) for the front end.
 name: ci
 
 on:
@@ -142,3 +144,62 @@ jobs:
           name: sitewise-${{ matrix.goos }}-${{ matrix.goarch }}
           path: dist/
           retention-days: 7
+
+  frontend:
+    name: front end
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+        with:
+          package_json_file: frontend/package.json
+      - uses: actions/setup-node@v7
+        with:
+          node-version: "26.13.1"
+          cache: pnpm
+          cache-dependency-path: frontend/pnpm-lock.yaml
+      - run: pnpm install --frozen-lockfile
+      - name: Type-check (TypeScript strict)
+        run: pnpm exec tsc
+      - name: Lint and format (Biome)
+        run: pnpm exec biome ci .
+      - name: Tests (Vitest)
+        run: pnpm test
+      - name: Build
+        run: pnpm build
+
+  desktop:
+    name: desktop build (linux)
+    runs-on: ubuntu-latest
+    env:
+      CGO_ENABLED: "1" # the Wails webview needs cgo on Linux; nothing else does
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version: ${{ env.GO_VERSION }}
+      - uses: pnpm/action-setup@v6
+        with:
+          package_json_file: frontend/package.json
+      - uses: actions/setup-node@v7
+        with:
+          node-version: "26.13.1"
+          cache: pnpm
+          cache-dependency-path: frontend/pnpm-lock.yaml
+      - name: GTK 4 and WebKitGTK 6.0 development files
+        run: sudo apt-get update && sudo apt-get install -y build-essential pkg-config libgtk-4-dev libwebkitgtk-6.0-dev
+      - name: Wails CLI
+        run: go install github.com/wailsapp/wails/v3/cmd/wails3@v3.1.0
+      - run: wails3 doctor
+      - name: Build the desktop app
+        run: wails3 build
+      - name: Committed bindings are current
+        run: git diff --exit-code -- frontend/bindings
+      - name: Lint the desktop-tagged files
+        uses: golangci/golangci-lint-action@v9
+        with:
+          version: v2.15.0
+          args: --build-tags desktop ./internal/desktop/... .
