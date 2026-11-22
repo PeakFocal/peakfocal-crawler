@@ -88,7 +88,13 @@ func Menu(app *application.App, em Emitter) *application.Menu {
 		file.AddSeparator()
 		file.Add("Quit").SetAccelerator("CmdOrCtrl+Q").OnClick(func(*application.Context) { app.Quit() })
 	}
-	m.AddRole(application.EditMenu)
+	// The EditMenu role binds Backspace and Ctrl+A as menu accelerators on
+	// Linux and Windows, which swallow them before the web view sees them (a
+	// text field could not delete or select all). Only macOS needs the role:
+	// elsewhere the web view handles editing keys natively.
+	if runtime.GOOS == "darwin" {
+		m.AddRole(application.EditMenu)
+	}
 	view := m.AddSubmenu("View")
 	view.Add("All URLs").SetAccelerator("CmdOrCtrl+1").OnClick(act(MenuViewURLs))
 	view.Add("Issues").SetAccelerator("CmdOrCtrl+2").OnClick(act(MenuViewIssues))

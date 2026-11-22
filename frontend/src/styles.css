@@ -37,6 +37,7 @@
     font-size: 14px;
     -webkit-font-smoothing: antialiased;
     overflow: hidden;
+    -webkit-user-select: none;
     user-select: none;
   }
   input,
@@ -44,6 +45,7 @@
   select,
   pre,
   [data-selectable] {
+    -webkit-user-select: text;
     user-select: text;
   }
   :focus-visible {
