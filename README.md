@@ -1,8 +1,50 @@
-# Sitewise Crawler: build pack for Claude Code
+# Sitewise Crawler
 
-Everything needed to build the open-source Sitewise Crawler: a Go engine with a CLI, an MCP server and a Wails v3 desktop app. Assembled 22 Nov 2026 as a documents pack; code is added phase by phase (see `docs/PHASES.md` for each phase's checklist and `docs/DECISIONS.md` for decisions taken along the way).
+Sitewise Crawler is an open-source (Apache-2.0) SEO and AI-readiness crawler. It crawls a website, keeps everything in one crawl file on your computer, reports deterministic findings with evidence and a link to the documentation behind each rule, and writes an AI Readiness Audit: a reproducible 0 to 100 score and a report on how well AI agents and AI search can reach, read and understand the site. One Go engine runs behind three interfaces: a command-line tool (`sitewise`), an MCP server for AI agents (`sitewise mcp`) and a desktop app for macOS, Windows and Linux.
 
-## Contents
+- **Crawling:** spider, list and sitemap modes; scope by host, subdomains or folder; robots.txt respected by default; polite defaults (5 requests at a time, back-off on 429 and 503); pause, resume and crash recovery; optional JavaScript rendering with an installed Chrome, Chromium or Edge.
+- **Analysis:** status codes, redirects, indexability, titles, descriptions, headings, canonicals, hreflang, images, structured data, duplicates and near duplicates, orphans, sitemap comparison, raw versus rendered differences.
+- **Agent readiness:** main-content Markdown, what exists only after JavaScript, Markdown negotiation, token estimates, accessibility-tree checks, the AI bot access matrix, usage-preference signals and llms.txt.
+- **Findings and score:** a rule catalogue tied to published documentation ([docs/RULES.md](docs/RULES.md)), configurable thresholds, and the AI Readiness score from deterministic findings only ([docs/RUBRIC.md](docs/RUBRIC.md); weights proposed, pending the owner's approval). The score is this tool's own diagnostic framework and predicts neither rankings nor AI citations.
+- **Local and private:** no telemetry, no calls home, no account. The only connections besides your crawls are an optional browser download, optional LLM assessments with your own key, and the desktop app's update check, which you can turn off ([docs/user/faq.md](docs/user/faq.md)).
+
+What is built and how each feature is tested: [docs/FEATURE_MATRIX.md](docs/FEATURE_MATRIX.md). It makes no claim of parity with any commercial crawler.
+
+## Install
+
+Download the CLI archive or the desktop installer for your system from the project's GitHub Releases page and check it against the release's checksums file. Full instructions, including unsigned-build warnings on macOS and Windows and the Linux WebKitGTK dependency: [docs/user/install.md](docs/user/install.md).
+
+| System | CLI | Desktop app |
+| --- | --- | --- |
+| macOS 12+ (Apple silicon, Intel) | `sitewise_<version>_darwin_<arch>.tar.gz` | `Sitewise_<version>_macos_universal.dmg` |
+| Windows (x64, Arm) | `sitewise_<version>_windows_<arch>.zip` | `Sitewise_<version>_windows_<arch>_setup.exe` (installs WebView2 if missing) |
+| Linux (x86-64, Arm64) | `sitewise_<version>_linux_<arch>.tar.gz` | `.deb` or `.rpm` (need GTK 4 and WebKitGTK 6.0 from your distribution), or the self-contained `.AppImage` |
+
+Or build from source with Go 1.27: `make build` writes `bin/sitewise`.
+
+## Quick start
+
+```sh
+sitewise crawl https://example.com -o example.sitewise   # crawl (Ctrl-C stops; sitewise resume continues)
+sitewise findings example.sitewise                       # findings, most severe first
+sitewise report example.sitewise                         # the AI Readiness Audit as Markdown and HTML
+sitewise export example.sitewise --view urls -o urls.csv # CSV, NDJSON, XLSX or the Markdown corpus
+claude mcp add sitewise -- sitewise mcp --data-dir ~/Crawls   # let an AI agent use it
+```
+
+## Documentation
+
+| Document | For |
+| --- | --- |
+| [User guide](docs/user/README.md) | Install, CLI quick start, desktop walkthrough, MCP setup, configuration reference, rules and score, FAQ and privacy |
+| [docs/MCP.md](docs/MCP.md) | The MCP server's flags, client configuration, tools and limits |
+| [docs/RULES.md](docs/RULES.md), [docs/RUBRIC.md](docs/RUBRIC.md) | The rule catalogue and the AI Readiness rubric (generated from the code) |
+| [docs/FEATURE_MATRIX.md](docs/FEATURE_MATRIX.md) | Every PRD feature with its status and the tests that prove it |
+| [CHANGELOG.md](CHANGELOG.md), [CONTRIBUTING.md](CONTRIBUTING.md), [SECURITY.md](SECURITY.md) | Changes, how to build and release, how to report a vulnerability |
+
+## Project documents
+
+The repository started as a documents pack for Claude Code; code was added phase by phase (`docs/PHASES.md` has each phase's checklist and `docs/DECISIONS.md` the decisions taken along the way).
 
 | Path | What it is |
 | --- | --- |
@@ -39,22 +81,10 @@ Requires Go 1.27 (pinned 1.27.4, handoff section 6) and, for linting, golangci-l
 | Desktop app | `make desktop` (writes `bin/sitewise-desktop`; on Linux without WebKitGTK 6.0: `make desktop DESKTOP_TAGS=desktop,gtk3`) |
 | Regenerate the front end's bindings or brand module | `make bindings`, `make brand-ts` |
 | Run the fixture site | `make fixture` (main host on 127.0.0.1:8080, "external" host on 127.0.0.1:8081) |
+| CLI release archives and checksums | `make release-cli` (writes `dist/release`) |
+| Desktop installers for this system | `make package-desktop` (Linux: AppImage, `.deb`, `.rpm` in `bin/`) |
 
-## The AI Readiness Audit
-
-`sitewise report site.sitewise` writes `site-report.md` and a self-contained `site-report.html` from a crawl file: a 0 to 100 AI Readiness score in four categories (from deterministic findings only; checks that could not run are listed as not assessed), quick wins, blockers, findings with evidence, a prioritised action list and the methodology. `--json` prints the score summary; `--generated-at` or `SOURCE_DATE_EPOCH` makes the report byte-for-byte reproducible. The rubric's weights are proposed and wait for the owner's approval (`docs/RUBRIC.md`). The score is this tool's own diagnostic framework; it predicts neither rankings nor AI citations. No API key is needed.
-
-Optional inferred assessments (bring your own key, off by default): `sitewise assess site.sitewise --dry-run` prints exactly which page content would be sent (no key needed, nothing sent); `sitewise assess site.sitewise --llm` sends the main-content Markdown of up to 10 sampled pages (`--max-pages`, `--max-chars`, `--token-budget`) to the Anthropic Messages API (model `claude-sonnet-5-5` unless `--model`), with the key from `ANTHROPIC_API_KEY` or the OS keychain (`secret-tool store --label=sitewise service sitewise account anthropic` on Linux, `security add-generic-password -s sitewise -a anthropic -w` on macOS; Windows reads the environment variable only). The key is never stored. Results are stored in the crawl file as inferred findings: they never change the score, are listed only with `findings --kind inferred`, never trip `--fail-on`, and appear in `sitewise report --include-assessments` with the record of what was sent to which provider. Each assessment quotes the page; quotes that are not part of the text sent are discarded.
-
-`sitewise diff before.sitewise after.sitewise` (**Proposed**, PRD F11) lists findings that are new, resolved, unchanged and not rechecked between two crawls of a site, by rule and URL, as Markdown or `--json`; `--fail-on-new error` exits 3 when new findings at or above that severity exist, for CI.
-
-## Using it with an AI agent (MCP)
-
-`sitewise mcp` serves six tools (crawl_start, crawl_status, query, get_page, get_findings, export_report) over stdio. Add it to Claude Code with `claude mcp add sitewise -- sitewise mcp --data-dir ~/Crawls`, or see `docs/MCP.md` for Claude Desktop and the other settings. The network policy defaults to strict; pass `--network-policy local` to let the agent crawl localhost or staging hosts.
-
-## The desktop app (Phase 5)
-
-`bin/sitewise-desktop` (see the table above) opens a start screen (website field, Start crawl, Configure, recent crawls, Open crawl file), a New crawl screen with every crawl setting, saved profiles, include patterns, the network policy, basic auth, a proxy and custom headers, and a workspace: views of the crawl with counts, a virtualised grid that holds only the rows on screen while Go sorts, filters and pages, a URL inspector and a status bar. The analysis screens are Issues (findings with their explanation, examples and URLs), Site structure, Duplicates, the AI access audit (with a draft llms.txt), the Report preview, and for the selected URL a raw-versus-rendered comparison and the agent view. Passwords, proxy credentials and secret-looking headers stay in memory only. Crawl files (`.sitewise`) open from the file manager; the menu has keyboard shortcuts (Ctrl+1 to 8 for the views). Recent crawls, the active profile and the update-check switch are kept in `~/.config/sitewise/desktop.json` (the user configuration folder on each system); new crawl files go to `~/Documents/Sitewise`. The update check is on by default but this build has no update address, so it contacts nothing. Measured performance (windowed queries at 1,000,000 rows, grid frame rate, start-up time, crawl memory) is in `docs/BENCHMARKS.md`.
+Releases: pushing a `v*` tag runs `.github/workflows/release.yml`, which builds every archive and installer and publishes them with one checksums file; signing steps switch on when their secrets exist (CONTRIBUTING.md).
 
 On a small machine keep `GOFLAGS=-p=4` (the Makefile sets it). Tests never contact third-party sites; integration tests use the fixture server in `internal/fixturesite`.
 
