@@ -21,7 +21,8 @@ func TestAgentViews(t *testing.T) {
 	require.NoError(t, err)
 	var urls []string
 	for _, r := range res.Rows {
-		urls = append(urls, r[0].(string))
+		u, _ := r[0].(string)
+		urls = append(urls, u)
 		assert.Equal(t, "negotiated", r[1])
 	}
 	assert.Contains(t, urls, b+"/markdown/negotiated")
