@@ -150,9 +150,15 @@ func (l *Local) CheckUpdate(ctx context.Context, req UpdateRequest) (UpdateInfo,
 		out.CheckedAt = time.Now().UTC().Truncate(time.Second)
 		return out, nil
 	case http.StatusForbidden, http.StatusTooManyRequests:
-		// GitHub's rate limit for unauthenticated calls; try next start.
-		out.Note = "the release server asked to try again later"
-		return out, nil
+		// GitHub's rate limit for unauthenticated calls answers 403 or 429
+		// with X-RateLimit-Remaining: 0 or Retry-After; try next start.
+		// Another 403 is an error.
+		if resp.StatusCode == http.StatusTooManyRequests || resp.Header.Get("X-RateLimit-Remaining") == "0" || resp.Header.Get("Retry-After") != "" {
+			out.Note = "the release server asked to try again later"
+			out.CheckedAt = time.Now().UTC().Truncate(time.Second)
+			return out, nil
+		}
+		return out, fmt.Errorf("update check: %s answered %d", u.Host, resp.StatusCode)
 	default:
 		return out, fmt.Errorf("update check: %s answered %d", u.Host, resp.StatusCode)
 	}

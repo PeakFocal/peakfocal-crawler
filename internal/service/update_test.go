@@ -86,9 +86,12 @@ func TestCheckUpdateGitHub(t *testing.T) {
 	}
 	release := `{"url": "https://api.github.com/repos/o/r/releases/1", "html_url": "https://github.com/o/r/releases/tag/v1.4.0", "id": 1, "tag_name": "v1.4.0", "name": "v1.4.0", "draft": false, "prerelease": false, "body": "## Added\n- Faster.", "assets": [` + strings.Join(assets, ",") + `]}`
 	status, body := http.StatusOK, release
-	var gotUA, gotAccept string
+	var gotUA, gotAccept, remaining string
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		gotUA, gotAccept = r.Header.Get("User-Agent"), r.Header.Get("Accept")
+		if remaining != "" {
+			w.Header().Set("X-RateLimit-Remaining", remaining)
+		}
 		w.WriteHeader(status)
 		_, _ = w.Write([]byte(body))
 	}))
@@ -118,17 +121,22 @@ func TestCheckUpdateGitHub(t *testing.T) {
 	require.Error(t, err)
 
 	// No release yet, and the rate limit: notes, not errors, nothing newer.
+	remaining = "0"
 	for code, note := range map[int]string{http.StatusNotFound: "no release", http.StatusForbidden: "try again later", http.StatusTooManyRequests: "try again later"} {
 		status, body = code, `{"message": "x"}`
 		info, err = l.CheckUpdate(ctx, UpdateRequest{Endpoint: srv.URL, Current: "v1.2.0"})
 		require.NoError(t, err, code)
 		assert.False(t, info.Newer, code)
 		assert.Contains(t, info.Note, note, code)
+		assert.False(t, info.CheckedAt.IsZero(), code)
 	}
-	// Other failures are errors.
-	status = http.StatusInternalServerError
-	_, err = l.CheckUpdate(ctx, UpdateRequest{Endpoint: srv.URL, Current: "v1.2.0"})
-	require.Error(t, err)
+	// Other failures are errors: a 403 that is not the rate limit, a 500.
+	remaining = ""
+	for _, code := range []int{http.StatusForbidden, http.StatusInternalServerError} {
+		status = code
+		_, err = l.CheckUpdate(ctx, UpdateRequest{Endpoint: srv.URL, Current: "v1.2.0"})
+		require.Error(t, err, code)
+	}
 }
 
 func TestAssessmentStatus(t *testing.T) {
