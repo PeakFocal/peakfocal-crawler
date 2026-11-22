@@ -129,8 +129,8 @@ func flags(f *robots.File, agents []AgentAccess) []Flag {
 			fl.Tokens = append(fl.Tokens, a.Token)
 			fl.Lines = append(fl.Lines, a.Token+": "+a.RootRule)
 		}
-		fl.Message = fmt.Sprintf("robots.txt disallows %s's AI search crawler %s from the whole site but allows its model-training "+
-			"crawler %s; this may be unintended, so check that it is what you want",
+		fl.Message = fmt.Sprintf("robots.txt disallows %s's AI search crawler %s at the site root (/) but allows its model-training "+
+			"crawler %s there; this may be unintended, so check that it is what you want",
 			v, tokens(blockedSearch), tokens(allowedTraining))
 		out = append(out, fl)
 	}
@@ -138,7 +138,7 @@ func flags(f *robots.File, agents []AgentAccess) []Flag {
 	if len(named) > 0 {
 		var hit []AgentAccess
 		for _, a := range agents {
-			if (a.Purpose == PurposeAISearch || a.Purpose == PurposeUserTriggered) && a.Group == "*" && !a.RootAllowed {
+			if (a.Purpose == PurposeAISearch || a.Purpose == PurposeUserTriggered) && a.Group == "*" && !a.RootAllowed && !a.SearchFallback {
 				hit = append(hit, a)
 			}
 		}
@@ -147,7 +147,7 @@ func flags(f *robots.File, agents []AgentAccess) []Flag {
 			for _, a := range hit {
 				fl.Tokens = append(fl.Tokens, a.Token)
 			}
-			fl.Message = fmt.Sprintf("%s have no group of their own, so the \"*\" group applies and disallows the whole site, while "+
+			fl.Message = fmt.Sprintf("%s have no group of their own, so the \"*\" group applies and disallows the site root (/), while "+
 				"robots.txt gives %s groups that allow it; blocking these AI search and user-triggered agents may be unintended",
 				tokens(hit), strings.Join(named, ", "))
 			out = append(out, fl)

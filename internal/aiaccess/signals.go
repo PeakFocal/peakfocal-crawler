@@ -25,7 +25,8 @@ import (
 // Content-Usage is the IETF AI Preferences working group's form, as of
 // draft-ietf-aipref-vocab-08 (14 Sep 2026) and draft-ietf-aipref-attach-05
 // (19 Aug 2026), the latest revisions on 22 Nov 2026: a Structured Fields
-// Dictionary (RFC 8941) of the labels train-ai, ai-use and search with the
+// Dictionary (RFC 9651, which the drafts cite) of the labels train-ai,
+// ai-use and search with the
 // token values y and n, sent as the Content-Usage HTTP header field or as
 // a robots.txt rule "Content-Usage: [path] train-ai=n" inside a group.
 // The vocabulary says unknown labels are ignored and values other than y
@@ -68,6 +69,9 @@ type Signal struct {
 	Prefs []Preference `json:"preferences,omitempty"`
 	// Problems lists what was not recognised.
 	Problems []string `json:"problems,omitempty"`
+	// Ignored lists Content-Usage labels outside the vocabulary, which
+	// draft-ietf-aipref-vocab-08 section 6.4 says to ignore (not an error).
+	Ignored []string `json:"ignored,omitempty"`
 }
 
 // Content-Signal keys and Content-Usage labels.
@@ -122,21 +126,20 @@ func ParseContentSignal(v string) ([]Preference, []string) {
 	return prefs, problems
 }
 
-// ParseContentUsage parses a Content-Usage header value (an RFC 8941
+// ParseContentUsage parses a Content-Usage header value (an RFC 9651
 // dictionary). A dictionary that fails to parse leaves every preference
-// unknown.
-func ParseContentUsage(v string) ([]Preference, []string) {
+// unknown. Labels outside the vocabulary are returned as ignored, not as
+// problems: draft-ietf-aipref-vocab-08 section 6.4 says they MUST be
+// ignored and section 6.5 that such cases are not errors.
+func ParseContentUsage(v string) (prefs []Preference, problems, ignored []string) {
 	members, err := parseDictionary(v)
 	if err != nil {
-		return nil, []string{"not a valid Structured Fields dictionary (" + err.Error() + "), so every preference is unknown"}
+		return nil, []string{"not a valid Structured Fields dictionary (" + err.Error() + "), so every preference is unknown"}, nil
 	}
-	var prefs []Preference
-	var problems []string
 	for _, m := range members {
 		p := Preference{Key: m.key, Value: m.value}
 		if !known(contentUsageKeys, m.key) {
-			problems = append(problems, fmt.Sprintf("%q is not a vocabulary label (train-ai, ai-use, search) and is ignored", m.key))
-			prefs = append(prefs, p)
+			ignored = append(ignored, m.key)
 			continue
 		}
 		switch {
@@ -149,23 +152,23 @@ func ParseContentUsage(v string) ([]Preference, []string) {
 		}
 		prefs = append(prefs, p)
 	}
-	return prefs, problems
+	return prefs, problems, ignored
 }
 
 // ParseContentUsageRule parses the value of a robots.txt Content-Usage
 // rule: an optional path pattern starting with "/" and then the
 // preferences.
-func ParseContentUsageRule(v string) (path string, prefs []Preference, problems []string) {
+func ParseContentUsageRule(v string) (path string, prefs []Preference, problems, ignored []string) {
 	v = strings.TrimSpace(v)
 	if strings.HasPrefix(v, "/") {
 		i := strings.IndexAny(v, " \t")
 		if i < 0 {
-			return v, nil, []string{"a path with no preference after it"}
+			return v, nil, []string{"a path with no preference after it"}, nil
 		}
 		path, v = v[:i], strings.TrimSpace(v[i:])
 	}
-	prefs, problems = ParseContentUsage(v)
-	return path, prefs, problems
+	prefs, problems, ignored = ParseContentUsage(v)
+	return path, prefs, problems, ignored
 }
 
 // RobotsSignals returns the usage-preference lines of a robots.txt file,
@@ -180,7 +183,7 @@ func RobotsSignals(f *robots.File) []Signal {
 			s.Prefs, s.Problems = ParseContentSignal(l.Value)
 		case VocabContentUsage:
 			s = Signal{Vocabulary: VocabContentUsage, Raw: l.Value}
-			s.Path, s.Prefs, s.Problems = ParseContentUsageRule(l.Value)
+			s.Path, s.Prefs, s.Problems, s.Ignored = ParseContentUsageRule(l.Value)
 		default:
 			continue
 		}
@@ -200,7 +203,7 @@ func HeaderSignals(contentUsage, contentSignal string) []Signal {
 	var out []Signal
 	if contentUsage != "" {
 		s := Signal{Vocabulary: VocabContentUsage, Source: SourceHeader, Raw: contentUsage}
-		s.Prefs, s.Problems = ParseContentUsage(contentUsage)
+		s.Prefs, s.Problems, s.Ignored = ParseContentUsage(contentUsage)
 		out = append(out, s)
 	}
 	if contentSignal != "" {
@@ -296,16 +299,30 @@ func noEffect(f *robots.File, g int, s Signal) (Conflict, bool) {
 	path := s.Path
 	what := "the whole site"
 	if path == "" {
-		path = "/"
 		// A line with no path covers every path; it has no effect only
-		// when the group allows nothing.
+		// when the group disallows everything ("/" or "/*") and allows
+		// nothing.
+		all := false
 		for _, r := range grp.Rules {
 			if r.Allow {
 				return Conflict{}, false
 			}
+			if r.Pattern == "/" || r.Pattern == "/*" {
+				all = true
+			}
 		}
+		if !all {
+			return Conflict{}, false
+		}
+		path = "/"
 	} else {
 		what = path
+		// An Allow rule inside the path can make part of it crawlable.
+		for _, r := range grp.Rules {
+			if r.Allow && strings.HasPrefix(strings.TrimSuffix(r.Pattern, "$"), strings.TrimSuffix(path, "*")) {
+				return Conflict{}, false
+			}
+		}
 	}
 	probe := strings.TrimSuffix(strings.ReplaceAll(path, "*", "x"), "$")
 	u, err := url.Parse(probe)

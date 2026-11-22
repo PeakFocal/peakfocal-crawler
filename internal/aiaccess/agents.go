@@ -90,6 +90,10 @@ type Agent struct {
 	// ControlOnly marks a token that controls how another crawler's data
 	// is used and has no crawler of its own.
 	ControlOnly bool `json:"control_only,omitempty"`
+	// SearchFallback marks an agent whose vendor says that, when no group
+	// names it, it follows the rules robots.txt gives other search
+	// crawlers; the "*" group then does not tell what it does.
+	SearchFallback bool `json:"search_fallback,omitempty"`
 }
 
 // List is the user-agent data file.

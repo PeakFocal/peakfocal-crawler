@@ -165,7 +165,8 @@
       "description": "Used to improve search experiences in Amazon products and services, such as Alexa.",
       "source_url": "https://developer.amazon.com/docs/amazonbot/amazonbot",
       "checked": "2026-11-22",
-      "robots": "If robots.txt files don't mention Amzn-SearchBot but allow other search bots, Amzn-SearchBot will crawl in accordance with the robots.txt directives given to other search bots."
+      "robots": "If robots.txt files don't mention Amzn-SearchBot but allow other search bots, Amzn-SearchBot will crawl in accordance with the robots.txt directives given to other search bots.",
+      "search_fallback": true
     },
     {
       "token": "Amzn-User",

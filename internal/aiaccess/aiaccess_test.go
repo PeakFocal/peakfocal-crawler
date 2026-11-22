@@ -155,6 +155,14 @@ func TestWildcardFlag(t *testing.T) {
 	assert.Equal(t, []string{"OAI-SearchBot", "ChatGPT-User", "Claude-SearchBot"}, m.Flags[0].Tokens)
 	assert.Contains(t, m.Flags[0].Message, "Googlebot")
 
+	fallback := testList
+	fallback.Agents = append(append([]Agent(nil), testList.Agents...), Agent{Token: "Amzn-SearchBot", Vendor: "Amazon",
+		Purpose: PurposeAISearch, SearchFallback: true})
+	m = Evaluate(allowList, "https://example.com", fallback, nil)
+	require.Len(t, m.Flags, 1)
+	assert.NotContains(t, m.Flags[0].Tokens, "Amzn-SearchBot", "its vendor says it follows the rules for other search bots")
+	assert.Contains(t, m.Flags[0].Message, "site root (/)")
+
 	all := robots.Parse([]byte("User-agent: *\nDisallow: /\n"))
 	assert.Empty(t, Evaluate(all, "https://example.com", testList, nil).Flags, "blocking everyone names no exception")
 	open := robots.Parse([]byte("User-agent: Googlebot\nAllow: /\n\nUser-agent: *\nDisallow: /tmp/\n"))
@@ -194,35 +202,41 @@ func TestParseContentSignal(t *testing.T) {
 }
 
 func TestParseContentUsage(t *testing.T) {
-	prefs, problems := ParseContentUsage("train-ai=n, search=y, ai-use=n")
+	prefs, problems, ignored := ParseContentUsage("train-ai=n, search=y, ai-use=n")
 	assert.Empty(t, problems)
+	assert.Empty(t, ignored)
 	require.Len(t, prefs, 3)
 	assert.False(t, *prefs[0].Allow)
 	assert.True(t, *prefs[1].Allow)
 
-	prefs, problems = ParseContentUsage("train-ai=maybe, tdm=n, search, ai-use=\"n\"")
-	require.Len(t, problems, 4)
+	prefs, problems, ignored = ParseContentUsage("train-ai=maybe, tdm=n, search, ai-use=\"n\"")
+	require.Len(t, problems, 3)
 	for _, p := range prefs {
 		assert.Nil(t, p.Allow, p.Key)
 	}
-	assert.Contains(t, problems[1], "ignored")
+	assert.Equal(t, []string{"tdm"}, ignored, "unknown labels are ignored, not errors (vocab-08 section 6.4)")
 
-	prefs, problems = ParseContentUsage("train-ai=n;reason=1, train-ai=y")
+	_, problems, ignored = ParseContentUsage("train-ai=n, foo=y, exp=@1735689600, label=%\"caf%c3%a9\"")
+	assert.Empty(t, problems, "RFC 9651 dates and display strings parse")
+	assert.Equal(t, []string{"foo", "exp", "label"}, ignored)
+
+	prefs, problems, _ = ParseContentUsage("train-ai=n;reason=1, train-ai=y")
 	assert.Empty(t, problems)
 	require.Len(t, prefs, 1, "a later duplicate key overrides the earlier one")
 	assert.True(t, *prefs[0].Allow)
 
-	for _, bad := range []string{"train-ai=n,", "Train-AI=n", "train-ai=n search=y", "train-ai=(", "train-ai=\"x"} {
-		prefs, problems = ParseContentUsage(bad)
+	for _, bad := range []string{"train-ai=n,", "Train-AI=n", "train-ai=n search=y", "train-ai=(", "train-ai=\"x",
+		"train-ai=n, x=-.5", "train-ai=n, x=1234567890123456", "train-ai=n, x=:a*b:", "train-ai=n;\tq=1", "\ttrain-ai=n"} {
+		prefs, problems, _ = ParseContentUsage(bad)
 		assert.Nil(t, prefs, bad)
 		require.Len(t, problems, 1, bad)
 		assert.Contains(t, problems[0], "every preference is unknown", bad)
 	}
-	path, prefs, problems := ParseContentUsageRule("/ai-ok/ train-ai=y")
+	path, prefs, problems, _ := ParseContentUsageRule("/ai-ok/ train-ai=y")
 	assert.Equal(t, "/ai-ok/", path)
 	assert.Empty(t, problems)
 	assert.True(t, *prefs[0].Allow)
-	_, _, problems = ParseContentUsageRule("/only-a-path")
+	_, _, problems, _ = ParseContentUsageRule("/only-a-path")
 	assert.NotEmpty(t, problems)
 }
 
@@ -236,7 +250,12 @@ func TestParseDictionaryItems(t *testing.T) {
 	empty, err := parseDictionary("")
 	require.NoError(t, err)
 	assert.Empty(t, empty)
-	for _, bad := range []string{"1a=1", "a=1.", "a=?2", "a=:abc", "a=(1", "a=1,,b=2", "a==1"} {
+	m, err = parseDictionary("d=@-62135596800, s=%\"a%22b\", n=123456789012345, x=123456789012.123")
+	require.NoError(t, err)
+	assert.Equal(t, "@-62135596800", m[0].value)
+	assert.Equal(t, "a\"b", m[1].value)
+	for _, bad := range []string{"1a=1", "a=1.", "a=?2", "a=:abc", "a=(1", "a=1,,b=2", "a==1", "a=@1.5", "a=%\"%ZZ\"", "a=%\"%ff\"",
+		"a=1234567890123.1", "a=1.1234"} {
 		_, err := parseDictionary(bad)
 		assert.Error(t, err, bad)
 	}
@@ -291,6 +310,14 @@ func TestRobotsSignalsAndConflicts(t *testing.T) {
 func TestConflictsNegative(t *testing.T) {
 	f := robots.Parse([]byte("User-agent: *\nDisallow: /tmp/\nContent-Signal: search=yes, ai-train=no\nContent-Usage: train-ai=n\n"))
 	assert.Empty(t, Conflicts(f, RobotsSignals(f)))
+	for _, body := range []string{
+		"User-agent: *\nDisallow: /$\nContent-Usage: train-ai=n\n",                                // only the home page
+		"User-agent: *\nDisallow: /\nAllow: /blog/\nContent-Usage: train-ai=n\n",                  // part of the site stays open
+		"User-agent: *\nDisallow: /docs/\nAllow: /docs/open/\nContent-Usage: /docs/ train-ai=y\n", // an Allow inside the path
+	} {
+		f := robots.Parse([]byte(body))
+		assert.Empty(t, Conflicts(f, RobotsSignals(f)), body)
+	}
 	usage := robots.Parse([]byte("User-agent: *\nContent-Usage: /a/ train-ai=n\nContent-Usage: /a/ train-ai=y\n"))
 	c := Conflicts(usage, RobotsSignals(usage))
 	require.Len(t, c, 1)
@@ -345,6 +372,19 @@ func TestParseLLMsTxt(t *testing.T) {
 	}
 	none := ParseLLMsTxt("", nil, "")
 	assert.Contains(t, none.Problems[0].Message, "no H1 title")
+
+	common := ParseLLMsTxt("# C#\n\n## Links\n\n- [Go](https://en.wikipedia.org/wiki/Go_(language)): the language\n"+
+		"- [Spaced](<https://a.example/x y>)\n- [Esc \\] ok](https://a.example/e)\n", nil, "text/plain")
+	assert.True(t, common.WellFormed(), "%v", common.Problems)
+	assert.Equal(t, "C#", common.Title, "a # without a space before it is part of the title")
+	require.Len(t, common.Links, 3)
+	assert.Equal(t, "https://en.wikipedia.org/wiki/Go_(language)", common.Links[0].URL)
+	assert.Equal(t, "the language", common.Links[0].Notes)
+	assert.Equal(t, "Esc ] ok", common.Links[2].Title)
+	closing := ParseLLMsTxt("# Site ##\n", nil, "")
+	assert.Equal(t, "Site", closing.Title)
+	broken := ParseLLMsTxt("# S\n## L\n- [x](https://a/) trailing\n- [y](https://a/\n", nil, "")
+	assert.Len(t, broken.Problems, 2)
 }
 
 func TestGenerateLLMsTxt(t *testing.T) {
@@ -369,6 +409,13 @@ func TestGenerateLLMsTxt(t *testing.T) {
 	parsed := ParseLLMsTxt(d.Text, nil, "text/plain")
 	assert.True(t, parsed.WellFormed(), "%v", parsed.Problems)
 	assert.Len(t, parsed.Links, 5)
+
+	odd := GenerateLLMsTxt(DraftSite{Origin: "https://acme.example"}, []DraftPage{{URL: "https://acme.example/c", Title: "C:\\ [x]"}}, 0)
+	assert.NotContains(t, odd.Text, " on .", "no date when the crawl date is unknown")
+	p := ParseLLMsTxt(odd.Text, nil, "")
+	assert.True(t, p.WellFormed(), "%v", p.Problems)
+	require.Len(t, p.Links, 1)
+	assert.Equal(t, "C:\\ [x]", p.Links[0].Title, "backslashes and brackets survive the round trip")
 
 	capped := GenerateLLMsTxt(site, pages, 2)
 	assert.Equal(t, 2, capped.Links)
