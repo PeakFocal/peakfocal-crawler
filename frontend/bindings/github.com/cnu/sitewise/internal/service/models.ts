@@ -102,6 +102,12 @@ export interface AssessmentStatus {
     "key_env": string;
 
     /**
+     * KeyProblem says why the key could not be read when looking it up
+     * failed for another reason than its absence (a keychain error).
+     */
+    "key_problem"?: string;
+
+    /**
      * Stored is set when the crawl file holds assessments, from the run
      * of Provider and Model that ended at RunAt.
      */

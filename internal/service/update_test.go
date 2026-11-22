@@ -4,6 +4,7 @@ package service
 
 import (
 	"context"
+	"errors"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -47,7 +48,7 @@ func TestCheckUpdate(t *testing.T) {
 	assert.Equal(t, int32(1), hits.Load())
 	assert.True(t, UpdateEndpointConfigured(srv.URL))
 
-	for current, newer := range map[string]bool{"v1.4.0": false, "1.5.0": false, "v1.3.9": true, "v0.9.0-rc1": true} {
+	for current, newer := range map[string]bool{"v1.4.0": false, "1.5.0": false, "v1.3.9": true, "v0.9.0-rc1": true, "v1.4.0-rc1": true, "v1.4.0+build5": false} {
 		info, err = l.CheckUpdate(ctx, UpdateRequest{Endpoint: srv.URL, Current: current})
 		require.NoError(t, err)
 		assert.Equal(t, newer, info.Newer, current)
@@ -92,6 +93,11 @@ func TestAssessmentStatus(t *testing.T) {
 	require.NoError(t, err)
 	assert.True(t, st.KeyPresent)
 	assert.Equal(t, "environment", st.KeySource)
+	l.opts.LLM.LookupKey = func(context.Context) (string, string, error) { return "", "", errors.New("keychain locked") }
+	st, err = l.AssessmentStatus(ctx, id)
+	require.NoError(t, err)
+	assert.False(t, st.KeyPresent)
+	assert.Contains(t, st.KeyProblem, "keychain locked")
 	_, err = l.AssessmentStatus(ctx, "nope")
 	assert.ErrorIs(t, err, ErrNotFound)
 	require.NoError(t, l.Close(ctx, id))

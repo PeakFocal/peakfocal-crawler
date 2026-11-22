@@ -143,6 +143,9 @@ type AssessmentStatus struct {
 	KeyPresent bool   `json:"key_present"`
 	KeySource  string `json:"key_source,omitempty"`
 	KeyEnv     string `json:"key_env"`
+	// KeyProblem says why the key could not be read when looking it up
+	// failed for another reason than its absence (a keychain error).
+	KeyProblem string `json:"key_problem,omitempty"`
 	// Stored is set when the crawl file holds assessments, from the run
 	// of Provider and Model that ended at RunAt.
 	Stored   bool      `json:"stored"`
@@ -158,10 +161,13 @@ func (l *Local) AssessmentStatus(ctx context.Context, id CrawlID) (AssessmentSta
 		return AssessmentStatus{}, err
 	}
 	out := AssessmentStatus{KeyEnv: llm.AnthropicKeyEnv}
-	if _, src, err := l.lookupKey(ctx); err == nil {
+	switch _, src, err := l.lookupKey(ctx); {
+	case err == nil:
 		out.KeyPresent, out.KeySource = true, src
-	} else if !errors.Is(err, llm.ErrNoKey) && ctx.Err() != nil {
-		return AssessmentStatus{}, err
+	case ctx.Err() != nil:
+		return AssessmentStatus{}, fmt.Errorf("assessment status: %w", ctx.Err())
+	case !errors.Is(err, llm.ErrNoKey):
+		out.KeyProblem = err.Error()
 	}
 	run, err := h.st.Assessment(ctx)
 	if err != nil {

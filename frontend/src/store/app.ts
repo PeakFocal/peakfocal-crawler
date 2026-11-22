@@ -61,6 +61,12 @@ export interface AppState {
    * file or the app's state, and cleared when the app quits.
    */
   secrets: Secrets;
+  /**
+   * The crawl the held secrets belong to: null while they are for the
+   * next crawl (the New crawl screen). They are cleared whenever another
+   * crawl is opened, started or closed, so they never reach another site.
+   */
+  secretsCrawl: string | null;
   dialog: Dialog | null;
   /** The last update check, when the setting is on. */
   update: UpdateInfo | null;
@@ -114,6 +120,8 @@ export function createAppStore(api: Api) {
     };
 
     const enter = (crawl: Status) => set({ crawl, stats: null, screen: "workspace", busy: false, notice: null });
+    /** Forgets held credentials: they belong to one crawl only. */
+    const forgetSecrets = () => set({ secrets: emptySecrets(), secretsCrawl: null });
 
     // Files the operating system asked to open (a file association or a
     // second launch) wait in Go until taken here.
@@ -145,6 +153,7 @@ export function createAppStore(api: Api) {
       notice: null,
       busy: false,
       secrets: emptySecrets(),
+      secretsCrawl: null,
       dialog: null,
       update: null,
 
@@ -184,6 +193,7 @@ export function createAppStore(api: Api) {
           return;
         }
         set({ busy: true, notice: null });
+        forgetSecrets();
         try {
           const active = get().active ?? (await api.activeProfile());
           // The start screen crawls from a URL, whatever source the
@@ -196,6 +206,7 @@ export function createAppStore(api: Api) {
 
       async configure(url) {
         set({ busy: true, notice: null });
+        forgetSecrets();
         try {
           const active = get().active ?? (await api.activeProfile());
           const browser = await api.browser().catch(() => null);
@@ -250,7 +261,9 @@ export function createAppStore(api: Api) {
         set({ busy: true, notice: null });
         try {
           await api.validateConfig(d);
-          enter(await api.startWith(d, get().secrets));
+          const st = await api.startWith(d, get().secrets);
+          set({ secretsCrawl: st.id });
+          enter(st);
         } catch (e) {
           fail(e);
         }
@@ -266,6 +279,7 @@ export function createAppStore(api: Api) {
           const chosen = path ?? (await api.pickCrawlFile(ext));
           if (!chosen) return;
           set({ busy: true, notice: null });
+          forgetSecrets();
           enter(await api.open(chosen));
         } catch (e) {
           fail(e);
@@ -291,7 +305,8 @@ export function createAppStore(api: Api) {
         // A reopened crawl lost its credentials with the last session:
         // give it the ones held now, if any.
         const s = get().secrets;
-        await (hasSecrets(s) ? api.resumeWith(c.id, s) : api.resume(c.id)).catch(fail);
+        const mine = hasSecrets(s) && get().secretsCrawl === c.id;
+        await (mine ? api.resumeWith(c.id, s) : api.resume(c.id)).catch(fail);
       },
       async stop() {
         const c = get().crawl;
@@ -304,6 +319,7 @@ export function createAppStore(api: Api) {
         try {
           if (c) await api.close(c.id);
           set({ crawl: null, stats: null, screen: "start", busy: false });
+          forgetSecrets();
           await refreshHome();
         } catch (e) {
           fail(e);
@@ -328,7 +344,10 @@ export function createAppStore(api: Api) {
       },
 
       setSecrets(s) {
-        set({ secrets: s });
+        // In the workspace they are for the open crawl (to resume it); on
+        // the New crawl screen, for the crawl about to start.
+        const st = get();
+        set({ secrets: s, secretsCrawl: st.screen === "workspace" ? (st.crawl?.id ?? null) : null });
       },
 
       setDialog(d) {
@@ -337,6 +356,7 @@ export function createAppStore(api: Api) {
 
       async openRequested(path) {
         const cur = get().crawl;
+        if (cur && cur.path === path) return;
         if (cur && ["running", "pausing", "analysing"].includes(cur.state)) {
           set({
             notice: {
@@ -350,6 +370,7 @@ export function createAppStore(api: Api) {
           try {
             await api.close(cur.id);
             set({ crawl: null, stats: null });
+            forgetSecrets();
           } catch (e) {
             fail(e);
             return;

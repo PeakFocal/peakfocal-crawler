@@ -203,7 +203,9 @@ export function AssessmentNote({ s }: { s: AssessmentStatus | null }) {
       </p>
       {!s ? null : !s.key_present ? (
         <p className="text-warn">
-          Off: no API key was found. Set {s.key_env} or store the key in the system keychain to turn this on.
+          {s.key_problem
+            ? `Off: the API key could not be read (${s.key_problem}).`
+            : `Off: no API key was found. Set ${s.key_env} or store the key in the system keychain to turn this on.`}
         </p>
       ) : s.stored ? (
         <p>

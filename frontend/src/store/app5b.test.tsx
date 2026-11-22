@@ -53,6 +53,33 @@ describe("credentials", () => {
     await app.getState().resume();
     expect(api.callsOf("resume")).toHaveLength(1);
   });
+
+  it("belong to one crawl: opening or closing another forgets them", async () => {
+    const api = new FakeApi();
+    const app = createAppStore(api);
+    await app.getState().init();
+    app.setState({ crawl: makeStatus({ id: "a", state: "paused" as never }), screen: "workspace" });
+    app.getState().setSecrets({ basic_auth_password: "pw-a", proxy_username: "", proxy_password: "", headers: {} });
+    expect(app.getState().secretsCrawl).toBe("a");
+    // Another crawl file is opened: the secrets of "a" must not reach it.
+    await app.getState().openFile("/data/b.crawl");
+    expect(hasSecrets(app.getState().secrets)).toBe(false);
+    app.setState({ crawl: makeStatus({ id: "b", state: "paused" as never }) });
+    await app.getState().resume();
+    expect(api.callsOf("resumeWith")).toHaveLength(0);
+    expect(api.callsOf("resume")).toHaveLength(1);
+    // Secrets held for one crawl are not used to resume another.
+    app.getState().setSecrets({ basic_auth_password: "pw-b", proxy_username: "", proxy_password: "", headers: {} });
+    app.setState({ crawl: makeStatus({ id: "c", state: "paused" as never }) });
+    await app.getState().resume();
+    expect(api.callsOf("resumeWith")).toHaveLength(0);
+    await app.getState().closeCrawl();
+    expect(hasSecrets(app.getState().secrets)).toBe(false);
+    // A new crawl starts with none.
+    app.getState().setSecrets({ basic_auth_password: "x", proxy_username: "", proxy_password: "", headers: {} });
+    await app.getState().configure("https://site.test/");
+    expect(hasSecrets(app.getState().secrets)).toBe(false);
+  });
 });
 
 describe("files the operating system opens", () => {
