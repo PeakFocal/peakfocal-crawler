@@ -11,6 +11,7 @@ import (
 
 	"github.com/cnu/sitewise/internal/config"
 	"github.com/cnu/sitewise/internal/query"
+	"github.com/cnu/sitewise/internal/store"
 )
 
 func TestFindings(t *testing.T) {
@@ -104,13 +105,29 @@ func TestFindings(t *testing.T) {
 	again, err := l.Findings(ctx, id, FindingFilter{Limit: query.MaxLimit})
 	require.NoError(t, err)
 	require.Len(t, again.Items, len(all.Items))
-	for i := range again.Items {
-		a, b := all.Items[i], again.Items[i]
-		a.FindingID, b.FindingID = 0, 0
-		assert.Equal(t, a, b)
-	}
+	assert.Equal(t, all.Items, again.Items, "same findings with the same ids")
+
+	// Re-runs need a complete crawl; an interrupted re-run is reported.
+	h, err := l.get(id)
+	require.NoError(t, err)
+	h.mu.Lock()
+	h.state = StatePaused
+	h.mu.Unlock()
+	_, err = l.RerunRules(ctx, id, RulesRequest{})
+	require.ErrorIs(t, err, ErrState)
+	h.mu.Lock()
+	h.state = StateComplete
+	h.mu.Unlock()
+	require.NoError(t, h.w.Exec(ctx, store.SetMeta{Key: store.MetaRulesState, Value: "running"}))
+	st, err = l.Status(ctx, id)
+	require.NoError(t, err)
+	assert.True(t, st.FindingsIncomplete)
 	res, err = l.RerunRules(ctx, id, RulesRequest{Disable: []string{"CLIENT_ERROR_4XX"}})
 	require.NoError(t, err)
+	st, err = l.Status(ctx, id)
+	require.NoError(t, err)
+	assert.False(t, st.FindingsIncomplete, "a finished re-run completes the findings")
+	assert.Equal(t, StateComplete, st.State)
 	assert.Equal(t, all.Total-1, res.Findings)
 	assert.Equal(t, []string{"CLIENT_ERROR_4XX"}, res.Rules.Disabled)
 	res, err = l.RerunRules(ctx, id, RulesRequest{Enable: []string{"CLIENT_ERROR_4XX"}, Thresholds: map[string]float64{"LOW_WORD_COUNT.min_words": 0}})

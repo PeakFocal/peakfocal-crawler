@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"maps"
 	"slices"
+	"strings"
 
 	"github.com/cnu/sitewise/internal/config"
 	"github.com/cnu/sitewise/internal/query"
@@ -68,11 +69,17 @@ func findingQuery(f FindingFilter) (store.FindingQuery, error) {
 	return q, nil
 }
 
-// stored builds a StoredFinding from its row and its first URLs.
+// stored builds a StoredFinding from its row. The row's evidence sample
+// (refreshed at the end of every analysis pass) gives the sample URLs;
+// a finding written during a crawl, before any refresh, reads its first
+// URLs instead.
 func stored(ctx context.Context, st *store.Store, row store.FindingRow) (StoredFinding, error) {
-	sample, _, err := st.FindingURLs(ctx, row.ID, 0, rules.MaxSampleURLs)
-	if err != nil {
-		return StoredFinding{}, err
+	var sample []store.FindingURL
+	if strings.TrimSpace(row.Evidence) == "" || strings.TrimSpace(row.Evidence) == "[]" {
+		var err error
+		if sample, err = st.FindingSample(ctx, row.ID, rules.MaxSampleURLs); err != nil {
+			return StoredFinding{}, err
+		}
 	}
 	f, err := rules.FromStored(row, sample)
 	if err != nil {
@@ -207,14 +214,22 @@ func (l *Local) RerunRules(ctx context.Context, id CrawlID, req RulesRequest) (R
 		return RulesResult{}, err
 	}
 	h.mu.Lock()
-	defer h.mu.Unlock()
 	if h.readOnly || h.w == nil {
+		h.mu.Unlock()
 		return RulesResult{}, fmt.Errorf("crawl %q is open read-only: %w", id, ErrState)
 	}
-	if h.running || !h.state.Terminal() {
-		return RulesResult{}, fmt.Errorf("crawl %q is %s; rules run again only on a crawl that is not running: %w", id, h.state, ErrState)
+	// Only a complete crawl: the site rules read what its analysis pass
+	// computed (duplicates, chains, orphans), which a paused or
+	// interrupted crawl does not have yet.
+	if h.running || h.closing || h.state != StateComplete {
+		state := h.state
+		h.mu.Unlock()
+		return RulesResult{}, fmt.Errorf("crawl %q is %s; rules run again only on a complete crawl (stop or finish it first): %w",
+			id, state, ErrState)
 	}
-	rc := config.RulesConfig{Disabled: slices.Clone(h.cfg.Rules.Disabled), Thresholds: maps.Clone(h.cfg.Rules.Thresholds)}
+	cfg := h.cfg
+	h.mu.Unlock()
+	rc := config.RulesConfig{Disabled: slices.Clone(cfg.Rules.Disabled), Thresholds: maps.Clone(cfg.Rules.Thresholds)}
 	if len(req.Thresholds) > 0 && rc.Thresholds == nil {
 		rc.Thresholds = map[string]float64{}
 	}
@@ -234,17 +249,35 @@ func (l *Local) RerunRules(ctx context.Context, id CrawlID, req RulesRequest) (R
 	if err != nil {
 		return RulesResult{}, fmt.Errorf("%w: %w", ErrInvalid, err)
 	}
+	// The crawl shows as analysing while the rules run, which keeps
+	// Resume and Stop out; the handle lock is not held, so Status and
+	// Watch keep answering.
+	h.mu.Lock()
+	if h.running || h.closing || h.state != StateComplete {
+		h.mu.Unlock()
+		return RulesResult{}, fmt.Errorf("crawl %q changed state: %w", id, ErrState)
+	}
+	h.state = StateAnalysing
+	h.mu.Unlock()
+	defer func() {
+		h.mu.Lock()
+		h.state = StateComplete
+		h.mu.Unlock()
+	}()
 	if err := run.Rerun(ctx, h.st, h.w); err != nil {
 		return RulesResult{}, fmt.Errorf("rerun rules: %w", err)
 	}
-	h.cfg.Rules = rc
-	b, err := json.Marshal(h.cfg)
+	cfg.Rules = rc
+	b, err := json.Marshal(cfg)
 	if err != nil {
 		return RulesResult{}, fmt.Errorf("rerun rules: %w", err)
 	}
 	if err := h.w.Exec(ctx, store.SetMeta{Key: store.MetaConfig, Value: string(b)}); err != nil {
 		return RulesResult{}, fmt.Errorf("rerun rules: %w", err)
 	}
+	h.mu.Lock()
+	h.cfg.Rules = rc
+	h.mu.Unlock()
 	_, total, err := h.st.Findings(ctx, store.FindingQuery{})
 	if err != nil {
 		return RulesResult{}, err

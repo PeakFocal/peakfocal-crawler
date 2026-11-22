@@ -39,6 +39,8 @@ type (
 	Category = rules.Category
 	// Kind is deterministic or inferred.
 	Kind = rules.Kind
+	// Evidence is one piece of a finding's proof.
+	Evidence = rules.Evidence
 	// PageData is the parse of one document.
 	PageData = parse.PageData
 )
@@ -100,6 +102,9 @@ type Status struct {
 	UpdatedAt     time.Time `json:"updated_at,omitzero"`
 	// Error is the fatal store error that stopped the crawl, if any.
 	Error string `json:"error,omitempty"`
+	// FindingsIncomplete is set when a re-run of the rules was
+	// interrupted: the stored findings are partial until one finishes.
+	FindingsIncomplete bool `json:"findings_incomplete,omitempty"`
 }
 
 // Representation selects what Page returns (handoff section 11, get_page).

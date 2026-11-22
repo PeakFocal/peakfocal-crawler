@@ -660,6 +660,9 @@ func (l *Local) status(ctx context.Context, h *handle) Status {
 	if _, n, err := h.st.Findings(ctx, store.FindingQuery{}); err == nil {
 		s.Counters.Findings = n
 	}
+	if v, err := h.st.MetaValue(ctx, store.MetaRulesState); err == nil && v == "running" && s.State != StateAnalysing {
+		s.FindingsIncomplete = true
+	}
 	return s
 }
 
