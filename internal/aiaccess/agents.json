@@ -1,0 +1,223 @@
+{
+  "version": 1,
+  "checked": "2026-11-22",
+  "note": "AI-related crawler and fetcher product tokens, each checked against the vendor's own documentation on the date given. Edit a copy and point the crawler at it (see internal/aiaccess). robots.txt is a request to crawlers: no entry here means that a setting guarantees inclusion, exclusion, training behaviour or citation by any provider.",
+  "agents": [
+    {
+      "token": "GPTBot",
+      "vendor": "OpenAI",
+      "purpose": "training",
+      "description": "Disallowing GPTBot indicates a site's content should not be used in training generative AI foundation models.",
+      "source_url": "https://developers.openai.com/api/docs/bots",
+      "checked": "2026-11-22",
+      "user_agent": "Mozilla/5.0 AppleWebKit/537.36 (KHTML, like Gecko); compatible; GPTBot/1.4; +https://openai.com/gptbot"
+    },
+    {
+      "token": "OAI-SearchBot",
+      "vendor": "OpenAI",
+      "purpose": "ai_search",
+      "description": "Used to surface websites in search results in ChatGPT's search features.",
+      "source_url": "https://developers.openai.com/api/docs/bots",
+      "checked": "2026-11-22",
+      "user_agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36; compatible; OAI-SearchBot/1.4; +https://openai.com/searchbot"
+    },
+    {
+      "token": "ChatGPT-User",
+      "vendor": "OpenAI",
+      "purpose": "user_triggered",
+      "description": "Used for actions initiated by ChatGPT users; not used for crawling the web automatically.",
+      "source_url": "https://developers.openai.com/api/docs/bots",
+      "checked": "2026-11-22",
+      "robots": "Because these actions are initiated by a user, robots.txt rules may not apply.",
+      "user_agent": "Mozilla/5.0 AppleWebKit/537.36 (KHTML, like Gecko); compatible; ChatGPT-User/1.0; +https://openai.com/bot"
+    },
+    {
+      "token": "ClaudeBot",
+      "vendor": "Anthropic",
+      "purpose": "training",
+      "description": "Collects web content that could potentially contribute to the training of Anthropic's generative AI models.",
+      "source_url": "https://support.claude.com/en/articles/8896518-does-anthropic-crawl-data-from-the-web-and-how-can-site-owners-block-the-crawler",
+      "checked": "2026-11-22",
+      "robots": "Anthropic's Bots respect \"do not crawl\" signals by honoring industry standard directives in robots.txt."
+    },
+    {
+      "token": "Claude-SearchBot",
+      "vendor": "Anthropic",
+      "purpose": "ai_search",
+      "description": "Navigates the web to improve search result quality for users.",
+      "source_url": "https://support.claude.com/en/articles/8896518-does-anthropic-crawl-data-from-the-web-and-how-can-site-owners-block-the-crawler",
+      "checked": "2026-11-22",
+      "robots": "Anthropic's Bots respect \"do not crawl\" signals by honoring industry standard directives in robots.txt."
+    },
+    {
+      "token": "Claude-User",
+      "vendor": "Anthropic",
+      "purpose": "user_triggered",
+      "description": "When individuals ask questions to Claude, it may access websites using a Claude-User agent.",
+      "source_url": "https://support.claude.com/en/articles/8896518-does-anthropic-crawl-data-from-the-web-and-how-can-site-owners-block-the-crawler",
+      "checked": "2026-11-22",
+      "robots": "Anthropic's Bots respect \"do not crawl\" signals by honoring industry standard directives in robots.txt."
+    },
+    {
+      "token": "Googlebot",
+      "vendor": "Google",
+      "purpose": "search",
+      "description": "Google Search's crawler.",
+      "source_url": "https://developers.google.com/crawling/docs/crawlers-fetchers/google-common-crawlers",
+      "checked": "2026-11-22",
+      "robots": "They always obey robots.txt rules when crawling automatically."
+    },
+    {
+      "token": "Google-Extended",
+      "vendor": "Google",
+      "purpose": "training",
+      "description": "Product token that manages whether content Google crawls may be used for training future generations of Gemini models and for grounding; it does not impact inclusion in Google Search.",
+      "source_url": "https://developers.google.com/crawling/docs/crawlers-fetchers/google-common-crawlers",
+      "checked": "2026-11-22",
+      "control_only": true,
+      "robots": "Google-Extended doesn't have a separate HTTP request user agent string. Crawling is done with existing Google user agent strings; the robots.txt user-agent token is used in a control capacity."
+    },
+    {
+      "token": "Google-Agent",
+      "vendor": "Google",
+      "purpose": "user_triggered",
+      "description": "Used by agents hosted on Google infrastructure to navigate the web and perform actions upon user request.",
+      "source_url": "https://developers.google.com/crawling/docs/crawlers-fetchers/google-user-triggered-fetchers",
+      "checked": "2026-11-22",
+      "robots": "Because the fetch was requested by a user, these fetchers generally ignore robots.txt rules."
+    },
+    {
+      "token": "Applebot",
+      "vendor": "Apple",
+      "purpose": "search",
+      "description": "Apple's web crawler for search features; Apple says its data may also be used to help train Apple foundation models.",
+      "source_url": "https://support.apple.com/en-us/119829",
+      "checked": "2026-11-22",
+      "robots": "Applebot respects standard robots.txt directives in general search crawls that are targeted at Applebot."
+    },
+    {
+      "token": "Applebot-Extended",
+      "vendor": "Apple",
+      "purpose": "training",
+      "description": "Only used to determine how to use the data crawled by Applebot; pages that disallow it can still be included in search results.",
+      "source_url": "https://support.apple.com/en-us/119829",
+      "checked": "2026-11-22",
+      "control_only": true,
+      "robots": "Applebot-Extended does not crawl webpages."
+    },
+    {
+      "token": "PerplexityBot",
+      "vendor": "Perplexity",
+      "purpose": "ai_search",
+      "description": "Designed to surface and link websites in search results on Perplexity.",
+      "source_url": "https://docs.perplexity.ai/docs/resources/perplexity-crawlers",
+      "checked": "2026-11-22",
+      "user_agent": "Mozilla/5.0 (compatible; PerplexityBot/1.0; +https://perplexity.ai/perplexitybot)"
+    },
+    {
+      "token": "Perplexity-User",
+      "vendor": "Perplexity",
+      "purpose": "user_triggered",
+      "description": "Fetches pages when a user asks; not used for web crawling or to collect content for training AI foundation models.",
+      "source_url": "https://docs.perplexity.ai/docs/resources/perplexity-crawlers",
+      "checked": "2026-11-22",
+      "robots": "Since a user requested the fetch, this fetcher generally ignores robots.txt rules.",
+      "user_agent": "Mozilla/5.0 (compatible; Perplexity-User/1.0; +https://perplexity.ai/perplexity-user)"
+    },
+    {
+      "token": "Meta-ExternalAgent",
+      "vendor": "Meta",
+      "purpose": "training",
+      "description": "Crawls the web for use cases such as training foundation AI models or improving products by indexing content directly.",
+      "source_url": "https://developers.facebook.com/documentation/sharing/webmasters/web-crawlers",
+      "checked": "2026-11-22"
+    },
+    {
+      "token": "Meta-WebIndexer",
+      "vendor": "Meta",
+      "purpose": "ai_search",
+      "description": "Navigates the web to improve Meta AI search result quality for users.",
+      "source_url": "https://developers.facebook.com/documentation/sharing/webmasters/web-crawlers",
+      "checked": "2026-11-22"
+    },
+    {
+      "token": "Meta-ExternalFetcher",
+      "vendor": "Meta",
+      "purpose": "user_triggered",
+      "description": "Fetches individual links at a user's request.",
+      "source_url": "https://developers.facebook.com/documentation/sharing/webmasters/web-crawlers",
+      "checked": "2026-11-22",
+      "robots": "Accordingly, this crawler may bypass robots.txt rules."
+    },
+    {
+      "token": "Amazonbot",
+      "vendor": "Amazon",
+      "purpose": "training",
+      "description": "Used to improve Amazon's products and services; Amazon says it may be used to train Amazon AI models.",
+      "source_url": "https://developer.amazon.com/docs/amazonbot/amazonbot",
+      "checked": "2026-11-22",
+      "robots": "Automated crawling from these listed user agents respects the Robots Exclusion Protocol, honoring the user-agent and the allow/disallow directives."
+    },
+    {
+      "token": "Amzn-SearchBot",
+      "vendor": "Amazon",
+      "purpose": "ai_search",
+      "description": "Used to improve search experiences in Amazon products and services, such as Alexa.",
+      "source_url": "https://developer.amazon.com/docs/amazonbot/amazonbot",
+      "checked": "2026-11-22",
+      "robots": "If robots.txt files don't mention Amzn-SearchBot but allow other search bots, Amzn-SearchBot will crawl in accordance with the robots.txt directives given to other search bots."
+    },
+    {
+      "token": "Amzn-User",
+      "vendor": "Amazon",
+      "purpose": "user_triggered",
+      "description": "Acts on user requests; does not crawl content for generative AI model training.",
+      "source_url": "https://developer.amazon.com/docs/amazonbot/amazonbot",
+      "checked": "2026-11-22",
+      "robots": "Because actions taken by Amzn-User can be initiated by a user, it may not follow all robots.txt directives."
+    },
+    {
+      "token": "DuckAssistBot",
+      "vendor": "DuckDuckGo",
+      "purpose": "ai_search",
+      "description": "Crawls pages in real time for DuckDuckGo's AI-assisted answers; not used to train AI models.",
+      "source_url": "https://duckduckgo.com/duckduckgo-help-pages/results/duckassistbot",
+      "checked": "2026-11-22"
+    },
+    {
+      "token": "MistralAI-Training",
+      "vendor": "Mistral AI",
+      "purpose": "training",
+      "description": "Crawls web content to help build datasets for training Mistral generative AI models.",
+      "source_url": "https://docs.mistral.ai/robots",
+      "checked": "2026-11-22",
+      "user_agent": "Mozilla/5.0 AppleWebKit/537.36 (KHTML, like Gecko; compatible; MistralAI-Training/1.0; +https://docs.mistral.ai/robots)"
+    },
+    {
+      "token": "MistralAI-Index",
+      "vendor": "Mistral AI",
+      "purpose": "ai_search",
+      "description": "Automated crawling for indexing; indexes content for Mistral search, which helps answer user questions.",
+      "source_url": "https://docs.mistral.ai/robots",
+      "checked": "2026-11-22",
+      "user_agent": "Mozilla/5.0 AppleWebKit/537.36 (KHTML, like Gecko; compatible; MistralAI-Index/1.0; +https://docs.mistral.ai/robots)"
+    },
+    {
+      "token": "MistralAI-User",
+      "vendor": "Mistral AI",
+      "purpose": "user_triggered",
+      "description": "For user actions; not used for crawling the web automatically nor for generative AI training.",
+      "source_url": "https://docs.mistral.ai/robots",
+      "checked": "2026-11-22",
+      "user_agent": "Mozilla/5.0 AppleWebKit/537.36 (KHTML, like Gecko; compatible; MistralAI-User/1.0; +https://docs.mistral.ai/robots)"
+    },
+    {
+      "token": "CCBot",
+      "vendor": "Common Crawl",
+      "purpose": "other",
+      "description": "Common Crawl's crawler, which builds an open repository of web crawl data.",
+      "source_url": "https://commoncrawl.org/ccbot",
+      "checked": "2026-11-22"
+    }
+  ]
+}
