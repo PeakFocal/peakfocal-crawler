@@ -34,6 +34,9 @@ type Assessments interface {
 	// assessments, stores them in place of the earlier ones. A request that
 	// is not a dry run must set Enable.
 	Assess(ctx context.Context, id CrawlID, req AssessRequest) (AssessResult, error)
+	// AssessmentStatus says whether an API key is available (without
+	// returning it) and which assessments the crawl file holds.
+	AssessmentStatus(ctx context.Context, id CrawlID) (AssessmentStatus, error)
 }
 
 // LLMOptions configure the provider of the inferred assessments. They
@@ -130,6 +133,45 @@ type AssessResult struct {
 	// run that kept no assessment leaves the earlier ones in place.
 	Stored bool   `json:"stored"`
 	Note   string `json:"note,omitempty"`
+}
+
+// AssessmentStatus says whether inferred assessments can run and what is
+// stored. It never returns the key.
+type AssessmentStatus struct {
+	// KeyPresent is set when an API key was found; KeySource says where
+	// (environment or keychain) and KeyEnv names the variable to set.
+	KeyPresent bool   `json:"key_present"`
+	KeySource  string `json:"key_source,omitempty"`
+	KeyEnv     string `json:"key_env"`
+	// Stored is set when the crawl file holds assessments, from the run
+	// of Provider and Model that ended at RunAt.
+	Stored   bool      `json:"stored"`
+	Provider string    `json:"provider,omitempty"`
+	Model    string    `json:"model,omitempty"`
+	RunAt    time.Time `json:"run_at,omitzero"`
+}
+
+// AssessmentStatus implements Assessments.
+func (l *Local) AssessmentStatus(ctx context.Context, id CrawlID) (AssessmentStatus, error) {
+	h, err := l.get(id)
+	if err != nil {
+		return AssessmentStatus{}, err
+	}
+	out := AssessmentStatus{KeyEnv: llm.AnthropicKeyEnv}
+	if _, src, err := l.lookupKey(ctx); err == nil {
+		out.KeyPresent, out.KeySource = true, src
+	} else if !errors.Is(err, llm.ErrNoKey) && ctx.Err() != nil {
+		return AssessmentStatus{}, err
+	}
+	run, err := h.st.Assessment(ctx)
+	if err != nil {
+		return AssessmentStatus{}, fmt.Errorf("assessment status: %w", err)
+	}
+	if run != nil {
+		out.Stored, out.Provider, out.Model = true, run.Provider, run.Model
+		out.RunAt = time.UnixMilli(run.EndedAt).UTC()
+	}
+	return out, nil
 }
 
 // ErrNoKey is wrapped in the error of a run without an API key.

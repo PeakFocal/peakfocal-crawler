@@ -36,6 +36,13 @@ var (
 	Version = "dev"
 	Commit  = ""
 	Date    = ""
+	// UpdateURL is where the desktop app's update check reads the latest
+	// release (a small JSON document, see service.CheckUpdate). No
+	// release endpoint exists yet, so this is a placeholder on the
+	// reserved .invalid domain (RFC 2606), which the check treats as "not
+	// configured" and never contacts; a release build sets the real one
+	// with -X. The CLI never checks for updates.
+	UpdateURL = "https://updates.invalid/sitewise/latest.json"
 )
 
 // UserAgent returns the default crawler user agent for the given version.

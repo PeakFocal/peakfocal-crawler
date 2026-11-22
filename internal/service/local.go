@@ -65,6 +65,8 @@ type Options struct {
 	// LLM configures the provider of the inferred assessments (Go
 	// option only).
 	LLM LLMOptions
+	// UpdateClient replaces the HTTP client of CheckUpdate (tests).
+	UpdateClient *http.Client
 }
 
 // Secrets are the settings never stored in a crawl file or profile. A

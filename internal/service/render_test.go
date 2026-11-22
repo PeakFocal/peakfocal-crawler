@@ -33,7 +33,10 @@ func (stubRenderer) Render(_ context.Context, req render.Request) (render.Result
 		return render.Result{Status: render.StatusFailed, Error: "navigation failed: net::ERR_FAILED"}, nil
 	}
 	return render.Result{Status: render.StatusOK, HTML: html, FinalURL: req.URL, LoadMS: 3, TotalMS: 5,
-		AXTree: []byte(`{"nodes":[{"id":"1","role":"RootWebArea"}]}`)}, nil
+		AXTree:        []byte(`{"nodes":[{"id":"1","role":"RootWebArea"}]}`),
+		Console:       []render.ConsoleEntry{{Type: "error", Text: "<script>boom</script>", URL: req.URL, Line: 3}},
+		Requests:      []render.RequestEntry{{URL: "https://cdn.test/x.js", Type: "script", Outcome: "blocked", Reason: "robots.txt"}},
+		ConsoleErrors: 1, BlockedRequests: 1, Screenshot: []byte("\x89PNG fake"), Viewport: "412x732", BrowserVersion: "Stub/1"}, nil
 }
 
 func (stubRenderer) Close() error { return nil }
@@ -82,6 +85,26 @@ func TestRenderedRepresentations(t *testing.T) {
 	assert.Equal(t, "JS About Acme Widgets", v.Record.Rendered.Title)
 	assert.Equal(t, "About Acme Widgets", v.Record.Raw.Title)
 
+	// What rendering recorded, for the comparison screen.
+	ri, err := l.RenderInfo(ctx, id, site.URL+"/about")
+	require.NoError(t, err)
+	assert.True(t, ri.Rendered)
+	assert.Equal(t, int64(3), *ri.LoadMs)
+	assert.Equal(t, 1, ri.ConsoleErrors)
+	require.Len(t, ri.Console, 1)
+	assert.Equal(t, "<script>boom</script>", ri.Console[0].Text, "console text is data, kept as written")
+	require.Len(t, ri.Requests, 1)
+	assert.Equal(t, "blocked", ri.Requests[0].Outcome)
+	assert.Equal(t, []byte("\x89PNG fake"), ri.Screenshot)
+	assert.Equal(t, "412x732", ri.Viewport)
+	ri, err = l.RenderInfo(ctx, id, site.URL+"/contact")
+	require.NoError(t, err)
+	assert.False(t, ri.Rendered)
+	assert.Equal(t, render.StatusFailed, ri.Status)
+	assert.Contains(t, ri.Error, "navigation failed")
+	_, err = l.RenderInfo(ctx, id, site.URL+"/nowhere")
+	assert.ErrorIs(t, err, ErrNotFound)
+
 	// A failed render: no rendered page, the reason in the render view.
 	for _, rep := range []Representation{RepRendered, RepDiff} {
 		v, err = l.Page(ctx, id, PageRequest{URL: site.URL + "/contact", Representation: rep})
@@ -109,6 +132,10 @@ func TestRenderOffRepresentations(t *testing.T) {
 		require.NoError(t, err)
 		assert.Equal(t, "rendering was off for this crawl", v.Unavailable, rep)
 	}
+	ri, err := l.RenderInfo(ctx, id, site.URL+"/about")
+	require.NoError(t, err)
+	assert.False(t, ri.Rendered)
+	assert.Equal(t, "rendering was off for this crawl", ri.Unavailable)
 	require.NoError(t, l.Close(ctx, id))
 }
 

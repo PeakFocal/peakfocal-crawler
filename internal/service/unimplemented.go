@@ -65,6 +65,29 @@ func (Unimplemented) Page(context.Context, CrawlID, PageRequest) (PageView, erro
 	return PageView{}, notYet("page")
 }
 
+// SetSecrets implements Lifecycle.
+func (Unimplemented) SetSecrets(CrawlID, Secrets) error { return notYet("set secrets") }
+
+// RenderInfo implements Queries.
+func (Unimplemented) RenderInfo(context.Context, CrawlID, string) (RenderInfo, error) {
+	return RenderInfo{}, notYet("render info")
+}
+
+// Structure implements Queries.
+func (Unimplemented) Structure(context.Context, CrawlID, StructureRequest) (query.Window[FolderNode], error) {
+	return query.Window[FolderNode]{}, notYet("structure")
+}
+
+// AssessmentStatus implements Assessments.
+func (Unimplemented) AssessmentStatus(context.Context, CrawlID) (AssessmentStatus, error) {
+	return AssessmentStatus{}, notYet("assessment status")
+}
+
+// CheckUpdate implements Updates.
+func (Unimplemented) CheckUpdate(context.Context, UpdateRequest) (UpdateInfo, error) {
+	return UpdateInfo{}, notYet("update check")
+}
+
 // Counts implements Queries.
 func (Unimplemented) Counts(context.Context, CrawlID, query.View, []query.Filter) ([]int64, error) {
 	return nil, notYet("counts")

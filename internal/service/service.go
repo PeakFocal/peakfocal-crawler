@@ -33,6 +33,7 @@ type Service interface {
 	Reports
 	Assessments
 	Diffs
+	Updates
 }
 
 // Reports build the AI Readiness Audit (handoff section 10): the score
@@ -80,6 +81,9 @@ type Lifecycle interface {
 	Watch(ctx context.Context, id CrawlID) (<-chan Status, error)
 	// List returns the open crawls.
 	List(ctx context.Context) ([]Status, error)
+	// SetSecrets gives an open crawl that is not running the credentials
+	// and headers its stored configuration lacks, before Resume.
+	SetSecrets(id CrawlID, s Secrets) error
 }
 
 // Queries read crawl data in windows (ADR 0007).
@@ -94,6 +98,12 @@ type Queries interface {
 	// Counts counts the rows of one view matching each filter, in one
 	// pass (at most query.MaxCountFilters filters).
 	Counts(ctx context.Context, id CrawlID, view query.View, filters []query.Filter) ([]int64, error)
+	// RenderInfo returns what rendering a page recorded: timing,
+	// console, failed and blocked requests and the screenshot.
+	RenderInfo(ctx context.Context, id CrawlID, url string) (RenderInfo, error)
+	// Structure returns one level of the site-structure tree: the
+	// internal URLs below a prefix grouped by their next path segment.
+	Structure(ctx context.Context, id CrawlID, req StructureRequest) (query.Window[FolderNode], error)
 }
 
 // FindingQueries read findings.
