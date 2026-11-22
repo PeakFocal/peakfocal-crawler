@@ -53,6 +53,7 @@
     outline-offset: 1px;
   }
   ::selection {
-    background: var(--color-accent-soft);
+    background: color-mix(in srgb, var(--color-accent) 45%, transparent);
+    color: var(--color-text);
   }
 }
