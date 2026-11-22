@@ -9,6 +9,8 @@ import (
 	"strconv"
 	"strings"
 
+	"golang.org/x/text/language"
+
 	"github.com/cnu/sitewise/internal/store"
 )
 
@@ -239,12 +241,43 @@ func checkHreflangNoReturn(ctx context.Context, data SiteData, _ Params, emit fu
 	return g.flush()
 }
 
+// googleHreflang reports whether an hreflang value has the form Google
+// supports: x-default, or an ISO 639-1 language code optionally followed
+// by an ISO 3166-1 Alpha 2 region code ("Only language codes listed in
+// ISO 639-1 and region codes listed in ISO 3166-1 Alpha 2 are supported;
+// ... es-419, aren't supported"). Case does not matter. This is stricter
+// than BCP 47 well-formedness (hreflang.lang_valid).
+func googleHreflang(v string) bool {
+	v = strings.TrimSpace(v)
+	if strings.EqualFold(v, "x-default") {
+		return true
+	}
+	parts := strings.Split(v, "-")
+	if len(parts) > 2 || len(parts[0]) != 2 {
+		return false
+	}
+	b, err := language.ParseBase(parts[0])
+	if err != nil || b.String() != strings.ToLower(parts[0]) {
+		return false
+	}
+	if len(parts) == 2 {
+		if len(parts[1]) != 2 {
+			return false
+		}
+		r, err := language.ParseRegion(parts[1])
+		if err != nil || r.String() != strings.ToUpper(parts[1]) || !r.IsCountry() {
+			return false
+		}
+	}
+	return true
+}
+
 func checkHreflangInvalid(ctx context.Context, data SiteData, _ Params, emit func(Hit) error) error {
 	g := &grouper{emit: emit, observed: func(n int, e Evidence) string {
-		return fmt.Sprintf("%d hreflang value(s) are not valid language codes, first: %s.", n, e.Value)
+		return fmt.Sprintf("%d hreflang value(s) are not language codes Google supports, first: %s.", n, e.Value)
 	}}
 	if err := data.EachHreflang(ctx, func(h store.HreflangFact) error {
-		if h.LangValid {
+		if googleHreflang(h.Lang) {
 			return nil
 		}
 		return g.add(h.URLID, h.URL, h.Lang+" "+h.Href, hreflangEvidence(h))

@@ -13,7 +13,7 @@ Page links to an external URL that answers with an error.
 - Severity: warning
 - Kind: deterministic
 - Scope: site
-- Why: The external URL answered with a 4xx or 5xx status or could not be fetched, so visitors following the link reach an error page.
+- Why: The external URL answered this crawler with a 4xx or 5xx status or could not be fetched, so visitors following the link may reach an error page. Some sites refuse automated clients (401, 403 or 429), so check the URL in a browser before changing the link.
 - Fix: Update each link to the external page's current address or remove it.
 - Validate: Re-crawl with external link checks on: no link on the page leads to an external URL with status 400 or above or a fetch error.
 - Rationale: [Google Crawling Infrastructure: How HTTP status codes, and network and DNS errors affect Google Search](https://developers.google.com/crawling/docs/troubleshooting/http-status-codes) [Google Search Central: Link best practices for Google](https://developers.google.com/search/docs/crawling-indexing/links-crawlable)
@@ -25,7 +25,7 @@ Page links to an internal URL that answers with an error.
 - Severity: error
 - Kind: deterministic
 - Scope: site
-- Why: The linked URL answered with a 4xx or 5xx status or could not be fetched. Google does not use content from URLs that return 4xx or 5xx status codes, and visitors following the link reach an error.
+- Why: The linked URL answered this crawler with a 4xx or 5xx status or could not be fetched. Google does not use content from URLs that return 4xx or 5xx status codes, and visitors following the link reach an error.
 - Fix: Point each link at a working URL (the moved page, or a related page), or restore the target; remove links to content that is gone.
 - Validate: Re-crawl: no link on the page leads to an internal URL with status 400 or above or a fetch error.
 - Rationale: [Google Crawling Infrastructure: How HTTP status codes, and network and DNS errors affect Google Search](https://developers.google.com/crawling/docs/troubleshooting/http-status-codes) [Google Search Central: Link best practices for Google](https://developers.google.com/search/docs/crawling-indexing/links-crawlable)
@@ -312,21 +312,21 @@ Canonical URL names yet another canonical URL.
 - Severity: notice
 - Kind: deterministic
 - Scope: site
-- Why: The page names a canonical URL whose own canonical names a different URL (or leads back in a loop), so the page does not point at the preferred URL directly. Google treats rel="canonical" as a signal that the named URL should be canonical, and the chain sends mixed signals.
+- Why: The page names a canonical URL whose own canonical names a different URL (or leads back in a loop), so the page does not point at the preferred URL directly. Google treats rel="canonical" as a strong signal that the named URL should become canonical; Google's documentation does not address chains, and this tool reports them because the named URL itself points elsewhere.
 - Fix: Point every page's canonical directly at the final preferred URL, which should name itself as canonical.
 - Validate: Re-crawl: the canonical URL of the page names itself as canonical.
 - Rationale: [Google Search Central: How to specify a canonical URL with rel="canonical" and other methods](https://developers.google.com/search/docs/crawling-indexing/consolidate-duplicate-urls)
 
 ### HREFLANG_INVALID_LANG
 
-hreflang value is not a valid language code.
+hreflang value is not a language code Google supports.
 
 - Severity: warning
 - Kind: deterministic
 - Scope: site
-- Why: Google expects the hreflang value to be a language code (ISO 639-1), optionally followed by a region (ISO 3166-1 Alpha 2), or x-default; other values cannot be used to choose the right language version.
+- Why: Google supports only a language code in ISO 639-1 format, optionally followed by a region code in ISO 3166-1 Alpha 2 format (for example en-GB), or x-default; other codes, such as es-419 or a country code alone, are not supported.
 - Fix: Correct the value, for example en, en-GB or x-default.
-- Validate: Re-crawl: every hreflang value of the page is a valid language code or x-default.
+- Validate: Re-crawl: every hreflang value of the page is an ISO 639-1 language code, optionally with an ISO 3166-1 Alpha 2 region, or x-default.
 - Rationale: [Google Search Central: Tell Google about localized versions of your page](https://developers.google.com/search/docs/specialty/international/localized-versions) [RFC 5646 Tags for Identifying Languages (BCP 47)](https://www.rfc-editor.org/rfc/rfc5646.html)
 
 ### HREFLANG_MISSING_SELF

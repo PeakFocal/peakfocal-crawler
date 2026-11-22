@@ -198,7 +198,9 @@ func siteCases() map[string][]siteCase {
 		"HREFLANG_INVALID_LANG": {
 			{name: "invalid", data: fakeData{hreflang: []store.HreflangFact{hl(2, store.SourceSitemap, "english", u(1), func(h *store.HreflangFact) { h.LangValid = false })}},
 				want: []string{u(2)}},
-			{name: "valid", data: fakeData{hreflang: []store.HreflangFact{hl(2, store.SourceRaw, "en-GB", u(1), nil)}}},
+			{name: "well-formed BCP 47 that Google does not support", data: fakeData{hreflang: []store.HreflangFact{hl(3, store.SourceRaw, "es-419", u(1), nil)}},
+				want: []string{u(3)}},
+			{name: "valid", data: fakeData{hreflang: []store.HreflangFact{hl(2, store.SourceRaw, "en-GB", u(1), nil), hl(2, store.SourceRaw, "x-default", u(4), nil)}}},
 		},
 		"HREFLANG_MISSING_SELF": {
 			{name: "html without self, header with self", data: fakeData{hreflang: []store.HreflangFact{
@@ -273,6 +275,15 @@ func TestSiteRules(t *testing.T) {
 				assert.NoError(t, Build(r.Meta(), params, hits).Check(), "%s: %s", id, tc.name)
 			}
 		}
+	}
+}
+
+func TestGoogleHreflang(t *testing.T) {
+	for _, v := range []string{"en", "en-GB", "EN-gb", "de", "x-default", "X-Default", "fr-CA", "zh-TW"} {
+		assert.True(t, googleHreflang(v), v)
+	}
+	for _, v := range []string{"", "english", "eng", "es-419", "en-GBR", "zh-Hant", "zh-Hant-TW", "gb", "en_GB", "xx", "en-ZZ", "en-"} {
+		assert.False(t, googleHreflang(v), v)
 	}
 }
 
