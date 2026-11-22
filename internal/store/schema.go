@@ -16,6 +16,7 @@ func migrations() []migration {
 	return []migration{
 		{version: 1, name: "initial schema", sql: schemaV1},
 		{version: 2, name: "rendering and analysis", sql: schemaV2},
+		{version: 3, name: "findings", sql: schemaV3},
 	}
 }
 
@@ -468,4 +469,21 @@ CREATE TABLE sitemap_alternates (
 	href     TEXT    NOT NULL
 );
 CREATE INDEX sitemap_alternates_entry ON sitemap_alternates(entry_id);
+`
+
+// schemaV3 adds what the rules need (Phase 2, findings): every distinct
+// canonical target of a page (HTML head and HTTP header, normalised, as
+// a JSON array) so a re-run can see conflicting canonicals; the rule
+// title on findings, used to word a finding that names several URLs; a
+// severity rank to sort by (error 3, warning 2, notice 1); and one
+// deterministic finding per rule.
+const schemaV3 = `
+ALTER TABLE page_fields ADD COLUMN canonicals TEXT;
+
+ALTER TABLE findings ADD COLUMN title TEXT;
+ALTER TABLE findings ADD COLUMN severity_rank INTEGER
+	GENERATED ALWAYS AS (CASE severity WHEN 'error' THEN 3 WHEN 'warning' THEN 2 WHEN 'notice' THEN 1 ELSE 0 END) VIRTUAL;
+CREATE UNIQUE INDEX findings_rule_deterministic ON findings(rule_id) WHERE kind = 'deterministic';
+CREATE INDEX findings_severity_rank ON findings(severity_rank);
+CREATE INDEX findings_title ON findings(title);
 `

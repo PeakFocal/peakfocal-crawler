@@ -1,0 +1,173 @@
+// SPDX-License-Identifier: Apache-2.0
+
+package store
+
+import (
+	"context"
+	"encoding/json"
+	"fmt"
+	"testing"
+
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+)
+
+func spec(id, sev string) FindingSpec {
+	return FindingSpec{RuleID: id, Title: "Title of " + id, Category: "on_page", Severity: sev, Kind: "deterministic",
+		Threshold: "max = 1", Rationale: `[{"title":"Doc","url":"https://example.org/doc"}]`, Why: "w", Fix: "f", Validate: "v"}
+}
+
+func hit(id int64, observed string) FindingHit {
+	return FindingHit{URLID: id, Source: "raw", Observed: observed,
+		Evidence: fmt.Sprintf(`[{"url":"u%d","source":"raw","value":"%s"}]`, id, observed)}
+}
+
+// seedURLs inserts n done URLs, http://h/0 .. and returns their ids.
+func seedURLs(t *testing.T, s *Store, w *Writer, urls ...string) []int64 {
+	t.Helper()
+	ctx := context.Background()
+	var in []NewURL
+	for i, u := range urls {
+		in = append(in, NewURL{URL: u, Hash: int64(1000 + i), Host: "h", IsInternal: true, DiscoveredVia: "link", State: StateQueued})
+	}
+	require.NoError(t, w.Exec(ctx, EnqueueURLs{URLs: in}))
+	var ids []int64
+	for _, u := range urls {
+		row, err := s.URLByAddress(ctx, u)
+		require.NoError(t, err)
+		ids = append(ids, row.ID)
+	}
+	return ids
+}
+
+func ruleIDs(t *testing.T, s *Store, q FindingQuery) []string {
+	t.Helper()
+	q.Limit = 100
+	rows, _, err := s.Findings(context.Background(), q)
+	require.NoError(t, err)
+	var out []string
+	for _, r := range rows {
+		out = append(out, r.RuleID)
+	}
+	return out
+}
+
+func TestPageFindingsInlineAndReplaced(t *testing.T) {
+	s, w, _ := newStore(t)
+	ctx := context.Background()
+	ids := seedURLs(t, s, w, "http://h/b", "http://h/a")
+	rules := []string{"TITLE_MISSING", "H1_MISSING"}
+	save := func(id int64, hits ...RuleHits) {
+		require.NoError(t, w.Exec(ctx, Result{URLID: id, State: StateDone, Findings: &PageFindings{Rules: rules, Hits: hits}}))
+	}
+	save(ids[0], RuleHits{Spec: spec("TITLE_MISSING", "warning"), Hits: []FindingHit{hit(ids[0], "no title on b")}})
+	got, total, err := s.Findings(ctx, FindingQuery{Limit: 10})
+	require.NoError(t, err)
+	require.EqualValues(t, 1, total)
+	assert.Equal(t, "no title on b", got[0].Observed, "one URL: its own observation")
+	assert.Equal(t, 1, got[0].URLCount)
+
+	save(ids[1], RuleHits{Spec: spec("TITLE_MISSING", "warning"), Hits: []FindingHit{hit(ids[1], "no title on a")}},
+		RuleHits{Spec: spec("H1_MISSING", "notice"), Hits: []FindingHit{hit(ids[1], "no h1 on a")}})
+	f, err := s.FindingByID(ctx, got[0].ID)
+	require.NoError(t, err)
+	assert.Equal(t, 2, f.URLCount)
+	assert.Equal(t, "Title of TITLE_MISSING (2 URLs)", f.Observed)
+
+	// Saving the same URL again replaces what the page rules found on it.
+	save(ids[1], RuleHits{Spec: spec("TITLE_MISSING", "warning"), Hits: []FindingHit{hit(ids[1], "no title on a")}})
+	save(ids[1], RuleHits{Spec: spec("TITLE_MISSING", "warning"), Hits: []FindingHit{hit(ids[1], "no title on a")}})
+	f, err = s.FindingByID(ctx, got[0].ID)
+	require.NoError(t, err)
+	assert.Equal(t, 2, f.URLCount, "idempotent")
+	assert.Equal(t, []string{"TITLE_MISSING"}, ruleIDs(t, s, FindingQuery{}), "a finding left without URLs is deleted")
+
+	// A fixed page drops out; the remaining URL's observation is used.
+	save(ids[0])
+	f, err = s.FindingByID(ctx, got[0].ID)
+	require.NoError(t, err)
+	assert.Equal(t, 1, f.URLCount)
+	assert.Equal(t, "no title on a", f.Observed)
+
+	// A Result without Findings leaves findings alone.
+	require.NoError(t, w.Exec(ctx, Result{URLID: ids[1], State: StateDone}))
+	assert.Equal(t, []string{"TITLE_MISSING"}, ruleIDs(t, s, FindingQuery{}))
+}
+
+func TestSiteFindingsAndRefresh(t *testing.T) {
+	s, w, _ := newStore(t)
+	ctx := context.Background()
+	ids := seedURLs(t, s, w, "http://h/c", "http://h/a", "http://h/b")
+	sp := spec("TITLE_DUPLICATE", "warning")
+	require.NoError(t, w.Exec(ctx, AddFindings{RuleHits{Spec: sp, Hits: []FindingHit{hit(ids[0], "c"), hit(ids[1], "a")}}}))
+	require.NoError(t, w.Exec(ctx, AddFindings{RuleHits{Spec: sp, Hits: []FindingHit{hit(ids[2], "b"), hit(ids[0], "c again")}}}))
+	require.NoError(t, w.Exec(ctx, AddFindings{RuleHits{Spec: spec("REDIRECT_LOOP", "error"), Hits: []FindingHit{hit(ids[0], "loop")}}}))
+	require.NoError(t, w.Exec(ctx, AddFindings{RuleHits{Spec: spec("NOINDEX", "notice"), Hits: []FindingHit{hit(ids[1], "noindex")}}}))
+	require.NoError(t, w.Exec(ctx, RefreshFindings{}))
+
+	assert.Equal(t, []string{"REDIRECT_LOOP", "TITLE_DUPLICATE", "NOINDEX"}, ruleIDs(t, s, FindingQuery{}), "most severe first")
+	assert.Equal(t, []string{"REDIRECT_LOOP", "TITLE_DUPLICATE"}, ruleIDs(t, s, FindingQuery{MinRank: 2}))
+	assert.Equal(t, []string{"NOINDEX"}, ruleIDs(t, s, FindingQuery{RuleID: "NOINDEX"}))
+	assert.Equal(t, []string{"TITLE_DUPLICATE", "NOINDEX"}, ruleIDs(t, s, FindingQuery{URLID: &ids[1]}))
+	assert.Empty(t, ruleIDs(t, s, FindingQuery{Categories: []string{"images"}}))
+	assert.Empty(t, ruleIDs(t, s, FindingQuery{Kind: "inferred"}))
+
+	rows, _, err := s.Findings(ctx, FindingQuery{RuleID: "TITLE_DUPLICATE", Limit: 1})
+	require.NoError(t, err)
+	d := rows[0]
+	assert.Equal(t, 3, d.URLCount, "a URL already named counts once")
+	var ev []map[string]string
+	require.NoError(t, json.Unmarshal([]byte(d.Evidence), &ev))
+	require.Len(t, ev, 3)
+	assert.Equal(t, []string{"a", "b", "c"}, []string{ev[0]["value"], ev[1]["value"], ev[2]["value"]}, "sample in URL order")
+
+	page, total, err := s.FindingURLs(ctx, d.ID, 1, 1)
+	require.NoError(t, err)
+	assert.EqualValues(t, 3, total)
+	require.Len(t, page, 1)
+	assert.Equal(t, "http://h/b", page[0].URL)
+
+	require.NoError(t, w.Exec(ctx, ClearFindings{Rules: []string{"TITLE_DUPLICATE"}}))
+	assert.Equal(t, []string{"REDIRECT_LOOP", "NOINDEX"}, ruleIDs(t, s, FindingQuery{}))
+	require.NoError(t, w.Exec(ctx, ClearFindings{All: true}))
+	assert.Empty(t, ruleIDs(t, s, FindingQuery{}))
+	_, err = s.FindingByID(ctx, d.ID)
+	require.ErrorIs(t, err, ErrNotFound)
+}
+
+func TestFindingOpsRejectBadInput(t *testing.T) {
+	ctx := context.Background()
+	bad := spec("X_RULE", "warning")
+	for name, op := range map[string]Op{
+		"severity":    AddFindings{RuleHits{Spec: func() FindingSpec { s := bad; s.Severity = "fatal"; return s }(), Hits: []FindingHit{hit(1, "o")}}},
+		"inferred":    AddFindings{RuleHits{Spec: func() FindingSpec { s := bad; s.Kind = "inferred"; return s }(), Hits: []FindingHit{hit(1, "o")}}},
+		"rationale":   AddFindings{RuleHits{Spec: func() FindingSpec { s := bad; s.Rationale = "{"; return s }(), Hits: []FindingHit{hit(1, "o")}}},
+		"no why":      AddFindings{RuleHits{Spec: func() FindingSpec { s := bad; s.Why = ""; return s }(), Hits: []FindingHit{hit(1, "o")}}},
+		"evidence":    AddFindings{RuleHits{Spec: bad, Hits: []FindingHit{{URLID: 1, Observed: "o", Evidence: "{}"}}}},
+		"no observed": AddFindings{RuleHits{Spec: bad, Hits: []FindingHit{{URLID: 1, Evidence: "[]"}}}},
+		"other url":   SavePageFindings{URLID: 2, Findings: PageFindings{Hits: []RuleHits{{Spec: bad, Hits: []FindingHit{hit(1, "o")}}}}},
+		"result hit":  Result{URLID: 2, State: StateDone, Findings: &PageFindings{Hits: []RuleHits{{Spec: bad, Hits: []FindingHit{hit(1, "o")}}}}},
+	} {
+		_, w, _ := newStore(t)
+		require.Error(t, w.Exec(ctx, op), name)
+	}
+}
+
+func TestSavePageFindingsForRerun(t *testing.T) {
+	s, w, _ := newStore(t)
+	ctx := context.Background()
+	ids := seedURLs(t, s, w, "http://h/a")
+	op := SavePageFindings{URLID: ids[0], Findings: PageFindings{Rules: []string{"NOINDEX"},
+		Hits: []RuleHits{{Spec: spec("NOINDEX", "notice"), Hits: []FindingHit{hit(ids[0], "noindex")}}}}}
+	require.NoError(t, w.Exec(ctx, op))
+	require.NoError(t, w.Exec(ctx, op))
+	rows, total, err := s.Findings(ctx, FindingQuery{Limit: 5})
+	require.NoError(t, err)
+	require.EqualValues(t, 1, total)
+	assert.Equal(t, 1, rows[0].URLCount)
+	assert.Equal(t, "Title of NOINDEX", *rows[0].Title)
+	n, total, err := s.Findings(ctx, FindingQuery{})
+	require.NoError(t, err)
+	assert.Empty(t, n, "a zero limit counts only")
+	assert.EqualValues(t, 1, total)
+}

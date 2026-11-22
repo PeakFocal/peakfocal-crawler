@@ -212,10 +212,13 @@ func Fields(v View) ([]Field, error) {
 		return []Field{
 			fld("id", TypeInt, sf|def, "Finding id"),
 			fld("rule_id", TypeString, sf|def, "Stable rule id"),
+			fld("title", TypeString, sf, "Rule title"),
 			fld("category", TypeString, sf|def, "Rule category"),
 			fld("severity", TypeString, sf|def, "error, warning or notice"),
+			fld("severity_rank", TypeInt, sf, "3 error, 2 warning, 1 notice: sort by it descending for the most severe first"),
 			fld("kind", TypeString, sf|def, "deterministic or inferred"),
 			fld("observed", TypeString, 0|def, "What was found"),
+			fld("threshold", TypeString, 0, "Thresholds in force when the rule ran"),
 			fld("url_count", TypeInt, sf|def, "Affected URLs"),
 			fld("confidence", TypeFloat, sf, "Inferred findings only"),
 		}, nil
@@ -225,7 +228,9 @@ func Fields(v View) ([]Field, error) {
 			fld("rule_id", TypeString, sf|def, "Stable rule id"),
 			fld("severity", TypeString, sf|def, "error, warning or notice"),
 			fld("url", TypeString, sf|def, "Affected URL"),
-			fld("source", TypeString, sf|def, "Where the evidence came from: raw, rendered, header, robots, sitemap"),
+			fld("source", TypeString, sf|def, "Where the evidence came from: raw, rendered, header, robots, sitemap or response"),
+			fld("observed", TypeString, 0|def, "What was found on this URL"),
+			fld("evidence", TypeString, 0, "Evidence for this URL (JSON)"),
 		}, nil
 	case ViewRender:
 		return []Field{

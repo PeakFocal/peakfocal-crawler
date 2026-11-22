@@ -118,6 +118,10 @@ type PageFieldsRow struct {
 	StructuredBlocks  int
 	// SimHash is the 64-bit SimHash of the visible text (schema 2).
 	SimHash *int64
+	// Canonicals is a JSON array of every distinct canonical target, head
+	// links first, then HTTP Link headers, normalised (schema 3). NULL in
+	// files written before schema 3.
+	Canonicals *string
 }
 
 // HeadingRow is one heading.
@@ -351,6 +355,8 @@ type FindingRow struct {
 	Confidence    *float64
 	URLCount      int
 	CreatedAt     int64
+	// Title is the rule's title (schema 3).
+	Title *string
 }
 
 // FindingURLRow links a finding to one affected URL.

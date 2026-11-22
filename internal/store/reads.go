@@ -118,12 +118,12 @@ func (s *Store) PageFieldsOf(ctx context.Context, urlID int64, src Source) (*Pag
 	err := s.rdb.QueryRowContext(ctx, `SELECT url_id, source, title, title_length, title_count, meta_description,
 		description_length, description_count, h1, h1_count, h2_count, canonical, canonical_header, canonical_count, meta_robots,
 		x_robots_tag, noindex, nofollow, lang, charset, word_count, content_hash, rel_next, rel_prev, meta_refresh,
-		internal_links, external_links, image_count, structured_blocks, simhash FROM page_fields WHERE url_id = ? AND source = ?`,
+		internal_links, external_links, image_count, structured_blocks, simhash, canonicals FROM page_fields WHERE url_id = ? AND source = ?`,
 		urlID, string(src)).Scan(&f.URLID, &source, &f.Title, &f.TitleLength, &f.TitleCount, &f.MetaDescription,
 		&f.DescriptionLength, &f.DescriptionCount, &f.H1, &f.H1Count, &f.H2Count, &f.Canonical, &f.CanonicalHeader,
 		&f.CanonicalCount, &f.MetaRobots, &f.XRobotsTag, &noindex, &nofollow, &f.Lang, &f.Charset, &f.WordCount,
 		&f.ContentHash, &f.RelNext, &f.RelPrev, &f.MetaRefresh, &f.InternalLinks, &f.ExternalLinks, &f.ImageCount,
-		&f.StructuredBlocks, &f.SimHash)
+		&f.StructuredBlocks, &f.SimHash, &f.Canonicals)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, fmt.Errorf("page fields %d/%s: %w", urlID, src, ErrNotFound)
 	}

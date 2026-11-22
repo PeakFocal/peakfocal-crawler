@@ -125,6 +125,7 @@ func viewDefs(v query.View) (viewDef, bool) {
 			cols: map[string]string{
 				"id": "f.id", "rule_id": "f.rule_id", "category": "f.category", "severity": "f.severity",
 				"kind": "f.kind", "observed": "f.observed", "url_count": "f.url_count", "confidence": "f.confidence",
+				"title": "f.title", "severity_rank": "f.severity_rank", "threshold": "f.rule_threshold",
 			},
 		}, true
 	case query.ViewFindingURLs:
@@ -133,6 +134,7 @@ func viewDefs(v query.View) (viewDef, bool) {
 			ids:  []string{"fu.finding_id", "fu.url_id"},
 			cols: map[string]string{
 				"finding_id": "fu.finding_id", "rule_id": "f.rule_id", "severity": "f.severity", "url": "u.url", "source": "fu.source",
+				"observed": "json_extract(fu.evidence, '$.observed')", "evidence": "json_extract(fu.evidence, '$.evidence')",
 			},
 		}, true
 	case query.ViewRender:
