@@ -196,28 +196,42 @@ func placeholders(n int) string {
 	return strings.TrimSuffix(strings.Repeat("?, ", n), ", ")
 }
 
-// upsertFinding returns the id of the rule's deterministic finding,
-// creating it if needed and refreshing its rule data.
-func upsertFinding(ctx context.Context, tx *sql.Tx, s FindingSpec) (int64, error) {
+// findingID returns the id of the rule's deterministic finding, creating
+// it if needed. An existing row keeps its id (so ids stay stable across
+// re-runs) and its rule data, which RefreshFindings brings up to date.
+func findingID(ctx context.Context, tx *sql.Tx, s FindingSpec) (int64, error) {
 	var id int64
-	err := tx.QueryRowContext(ctx, `INSERT INTO findings(rule_id, title, category, severity, kind, observed, evidence,
+	err := tx.QueryRowContext(ctx, "SELECT id FROM findings WHERE rule_id = ? AND kind = 'deterministic'", s.RuleID).Scan(&id)
+	if err == nil {
+		return id, nil
+	}
+	if !errors.Is(err, sql.ErrNoRows) {
+		return 0, fmt.Errorf("finding %s: %w", s.RuleID, err)
+	}
+	err = tx.QueryRowContext(ctx, `INSERT INTO findings(rule_id, title, category, severity, kind, observed, evidence,
 		rule_threshold, rationale, why, fix, validate, url_count, created_at)
-		VALUES (?, ?, ?, ?, ?, '', '[]', ?, ?, ?, ?, ?, 0, ?)
-		ON CONFLICT(rule_id) WHERE kind = 'deterministic' DO UPDATE SET title = excluded.title, category = excluded.category,
-			severity = excluded.severity, rule_threshold = excluded.rule_threshold, rationale = excluded.rationale,
-			why = excluded.why, fix = excluded.fix, validate = excluded.validate
-		RETURNING id`, s.RuleID, s.Title, s.Category, s.Severity, s.Kind, nullStr(s.Threshold), s.Rationale, s.Why, s.Fix,
-		s.Validate, time.Now().UnixMilli()).Scan(&id)
+		VALUES (?, ?, ?, ?, ?, '', '[]', ?, ?, ?, ?, ?, 0, ?) RETURNING id`, s.RuleID, s.Title, s.Category, s.Severity, s.Kind,
+		nullStr(s.Threshold), s.Rationale, s.Why, s.Fix, s.Validate, time.Now().UnixMilli()).Scan(&id)
 	if err != nil {
 		return 0, fmt.Errorf("finding %s: %w", s.RuleID, err)
 	}
 	return id, nil
 }
 
+// observedSQL words a finding from its count: the URL's own observation
+// for one URL, the rule title with the count for several. The count is
+// the expression given, so the same text serves before and after an
+// update.
+func observedSQL(count string) string {
+	return `CASE WHEN ` + count + ` = 1
+		THEN COALESCE((SELECT json_extract(evidence, '$.observed') FROM finding_urls WHERE finding_id = findings.id LIMIT 1), observed)
+		ELSE COALESCE(title, rule_id) || ' (' || (` + count + `) || ' URLs)' END`
+}
+
 // addHits adds URLs to a rule's finding. A URL already named keeps its
 // first evidence.
 func addHits(ctx context.Context, tx *sql.Tx, s FindingSpec, hits []FindingHit) error {
-	id, err := upsertFinding(ctx, tx, s)
+	id, err := findingID(ctx, tx, s)
 	if err != nil {
 		return err
 	}
@@ -235,10 +249,16 @@ func addHits(ctx context.Context, tx *sql.Tx, s FindingSpec, hits []FindingHit) 
 		}
 		added += int(n)
 	}
-	if _, err := tx.ExecContext(ctx, "UPDATE findings SET url_count = url_count + ? WHERE id = ?", added, id); err != nil {
+	if added == 0 {
+		return nil
+	}
+	// One statement updates the count and the wording; SQLite evaluates
+	// the right-hand sides with the old values.
+	if _, err := tx.ExecContext(ctx, "UPDATE findings SET url_count = url_count + ?, observed = "+observedSQL("url_count + ?")+" WHERE id = ?",
+		added, added, added, id); err != nil {
 		return fmt.Errorf("finding %s: count: %w", s.RuleID, err)
 	}
-	return fixFinding(ctx, tx, id)
+	return nil
 }
 
 // fixFinding deletes a finding left without URLs and words its
@@ -248,35 +268,37 @@ func fixFinding(ctx context.Context, tx *sql.Tx, id int64) error {
 	if _, err := tx.ExecContext(ctx, "DELETE FROM findings WHERE id = ? AND url_count <= 0", id); err != nil {
 		return fmt.Errorf("finding %d: %w", id, err)
 	}
-	if _, err := tx.ExecContext(ctx, `UPDATE findings SET observed = CASE WHEN url_count = 1
-			THEN COALESCE((SELECT json_extract(evidence, '$.observed') FROM finding_urls WHERE finding_id = findings.id LIMIT 1), observed)
-			ELSE COALESCE(title, rule_id) || ' (' || url_count || ' URLs)' END
-		WHERE id = ?`, id); err != nil {
+	if _, err := tx.ExecContext(ctx, "UPDATE findings SET observed = "+observedSQL("url_count")+" WHERE id = ?", id); err != nil {
 		return fmt.Errorf("finding %d: observed: %w", id, err)
 	}
 	return nil
 }
 
-// ClearFindings deletes the deterministic findings of the given rules, or
-// of every rule when All is set (a re-run starts from nothing).
+// ClearFindings empties the deterministic findings of the given rules,
+// or of every rule when All is set (a re-run starts from nothing). The
+// rows stay, with no URLs, so a rule that fires again keeps its finding
+// id; RefreshFindings deletes the ones still empty.
 type ClearFindings struct {
 	Rules []string
 	All   bool
 }
 
 func (o ClearFindings) apply(ctx context.Context, tx *sql.Tx) error {
-	q := "DELETE FROM findings WHERE kind = 'deterministic'"
+	cond := "kind = 'deterministic'"
 	var args []any
 	if !o.All {
 		if len(o.Rules) == 0 {
 			return nil
 		}
-		q += " AND rule_id IN (" + placeholders(len(o.Rules)) + ")"
+		cond += " AND rule_id IN (" + placeholders(len(o.Rules)) + ")"
 		for _, r := range o.Rules {
 			args = append(args, r)
 		}
 	}
-	if _, err := tx.ExecContext(ctx, q, args...); err != nil {
+	if _, err := tx.ExecContext(ctx, "DELETE FROM finding_urls WHERE finding_id IN (SELECT id FROM findings WHERE "+cond+")", args...); err != nil {
+		return fmt.Errorf("clear findings: %w", err)
+	}
+	if _, err := tx.ExecContext(ctx, "UPDATE findings SET url_count = 0, observed = '', evidence = '[]' WHERE "+cond, args...); err != nil {
 		return fmt.Errorf("clear findings: %w", err)
 	}
 	return nil
@@ -298,24 +320,38 @@ func (o AddFindings) apply(ctx context.Context, tx *sql.Tx) error {
 	return addHits(ctx, tx, o.Spec, o.Hits)
 }
 
-// RefreshFindings rewrites each deterministic finding's evidence sample
-// from its first MaxFindingSample URLs in URL order and its observation,
-// so a finished crawl file reads the same however the crawl was
-// scheduled.
-type RefreshFindings struct{}
+// RefreshFindings deletes deterministic findings left without URLs,
+// brings each finding's rule data up to date from Specs (the rules of the
+// run; a rule not in Specs keeps what it has) and rewrites its evidence
+// sample from its first MaxFindingSample URLs in URL order and its
+// observation, so a finished crawl file reads the same however the crawl
+// was scheduled.
+type RefreshFindings struct {
+	Specs []FindingSpec
+}
 
-func (RefreshFindings) apply(ctx context.Context, tx *sql.Tx) error {
+func (o RefreshFindings) apply(ctx context.Context, tx *sql.Tx) error {
+	for _, s := range o.Specs {
+		if err := s.validate(); err != nil {
+			return err
+		}
+	}
 	if _, err := tx.ExecContext(ctx, "DELETE FROM findings WHERE kind = 'deterministic' AND url_count <= 0"); err != nil {
 		return fmt.Errorf("refresh findings: %w", err)
+	}
+	for _, s := range o.Specs {
+		if _, err := tx.ExecContext(ctx, `UPDATE findings SET title = ?, category = ?, severity = ?, rule_threshold = ?,
+			rationale = ?, why = ?, fix = ?, validate = ? WHERE rule_id = ? AND kind = 'deterministic'`, s.Title, s.Category, s.Severity,
+			nullStr(s.Threshold), s.Rationale, s.Why, s.Fix, s.Validate, s.RuleID); err != nil {
+			return fmt.Errorf("refresh finding %s: %w", s.RuleID, err)
+		}
 	}
 	if _, err := tx.ExecContext(ctx, `UPDATE findings SET
 		evidence = COALESCE((SELECT json_group_array(json(j.value)) FROM
 			(SELECT fu.evidence AS e FROM finding_urls fu JOIN urls u ON u.id = fu.url_id
 				WHERE fu.finding_id = findings.id ORDER BY u.url LIMIT `+fmt.Sprint(MaxFindingSample)+`) s,
 			json_each(s.e, '$.evidence') j), '[]'),
-		observed = CASE WHEN url_count = 1
-			THEN COALESCE((SELECT json_extract(evidence, '$.observed') FROM finding_urls WHERE finding_id = findings.id LIMIT 1), observed)
-			ELSE COALESCE(title, rule_id) || ' (' || url_count || ' URLs)' END
+		observed = `+observedSQL("url_count")+`
 		WHERE kind = 'deterministic'`); err != nil {
 		return fmt.Errorf("refresh findings: %w", err)
 	}
@@ -349,7 +385,8 @@ func scanFinding(sc interface{ Scan(...any) error }) (FindingRow, error) {
 // Findings returns a window of findings, most severe first, then by rule
 // id and finding id, with the total that match.
 func (s *Store) Findings(ctx context.Context, q FindingQuery) ([]FindingRow, int64, error) {
-	var where []string
+	// A finding emptied by a re-run in progress is not listed.
+	where := []string{"f.url_count > 0"}
 	var args []any
 	if q.MinRank > 0 {
 		where, args = append(where, "f.severity_rank >= ?"), append(args, q.MinRank)
@@ -370,10 +407,7 @@ func (s *Store) Findings(ctx context.Context, q FindingQuery) ([]FindingRow, int
 		where, args = append(where, "EXISTS (SELECT 1 FROM finding_urls fu WHERE fu.finding_id = f.id AND fu.url_id = ?)"),
 			append(args, *q.URLID)
 	}
-	cond := ""
-	if len(where) > 0 {
-		cond = " WHERE " + strings.Join(where, " AND ")
-	}
+	cond := " WHERE " + strings.Join(where, " AND ")
 	var total int64
 	if err := s.rdb.QueryRowContext(ctx, "SELECT count(*) FROM findings f"+cond, args...).Scan(&total); err != nil {
 		return nil, 0, fmt.Errorf("findings: %w", err)
@@ -450,4 +484,38 @@ func (s *Store) FindingURLs(ctx context.Context, findingID int64, offset, limit 
 		return nil, 0, fmt.Errorf("finding %d urls: %w", findingID, err)
 	}
 	return out, total, nil
+}
+
+// FindingSample returns a finding's first n URLs in URL order, without
+// counting them.
+func (s *Store) FindingSample(ctx context.Context, findingID int64, n int) ([]FindingURL, error) {
+	var out []FindingURL
+	err := s.eachRow(ctx, "finding sample", `SELECT fu.url_id, u.url, fu.source, fu.evidence FROM finding_urls fu
+		JOIN urls u ON u.id = fu.url_id WHERE fu.finding_id = ? ORDER BY u.url LIMIT ?`, []any{findingID, n}, func(r *sql.Rows) error {
+		var f FindingURL
+		if err := r.Scan(&f.URLID, &f.URL, &f.Source, &f.Evidence); err != nil {
+			return fmt.Errorf("finding sample: %w", err)
+		}
+		out = append(out, f)
+		return nil
+	})
+	return out, err
+}
+
+// MetaRulesState is the crawl_meta key a re-run of the rules sets to
+// "running" while it runs and to "done" when it ends, so an interrupted
+// re-run (findings incomplete) can be told apart.
+const MetaRulesState = "rules_state"
+
+// MetaValue returns one crawl_meta value, or "" when the key is absent.
+func (s *Store) MetaValue(ctx context.Context, key string) (string, error) {
+	var v string
+	err := s.rdb.QueryRowContext(ctx, "SELECT value FROM crawl_meta WHERE key = ?", key).Scan(&v)
+	if errors.Is(err, sql.ErrNoRows) {
+		return "", nil
+	}
+	if err != nil {
+		return "", fmt.Errorf("meta %s: %w", key, err)
+	}
+	return v, nil
 }

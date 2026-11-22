@@ -129,10 +129,49 @@ func TestSiteFindingsAndRefresh(t *testing.T) {
 
 	require.NoError(t, w.Exec(ctx, ClearFindings{Rules: []string{"TITLE_DUPLICATE"}}))
 	assert.Equal(t, []string{"REDIRECT_LOOP", "NOINDEX"}, ruleIDs(t, s, FindingQuery{}))
+	// A cleared finding keeps its id when its rule fires again.
+	require.NoError(t, w.Exec(ctx, AddFindings{RuleHits{Spec: sp, Hits: []FindingHit{hit(ids[1], "a")}}}))
+	again, _, err := s.Findings(ctx, FindingQuery{RuleID: "TITLE_DUPLICATE", Limit: 1})
+	require.NoError(t, err)
+	require.Len(t, again, 1)
+	assert.Equal(t, d.ID, again[0].ID)
+	assert.Equal(t, 1, again[0].URLCount)
+	assert.Equal(t, "a", again[0].Observed)
+
+	// Refresh brings rule data up to date from the specs.
+	changed := sp
+	changed.Why, changed.Severity = "new why", "error"
+	require.NoError(t, w.Exec(ctx, RefreshFindings{Specs: []FindingSpec{changed}}))
+	f, err := s.FindingByID(ctx, d.ID)
+	require.NoError(t, err)
+	assert.Equal(t, "new why", f.Why)
+	assert.Equal(t, "error", f.Severity)
+	require.Error(t, w.Exec(ctx, RefreshFindings{Specs: []FindingSpec{{RuleID: "X"}}}), "specs are validated")
+}
+
+func TestClearThenRefreshDeletesEmptyFindings(t *testing.T) {
+	s, w, _ := newStore(t)
+	ctx := context.Background()
+	ids := seedURLs(t, s, w, "http://h/a")
+	require.NoError(t, w.Exec(ctx, AddFindings{RuleHits{Spec: spec("NOINDEX", "notice"), Hits: []FindingHit{hit(ids[0], "x")}}}))
+	rows, _, err := s.Findings(ctx, FindingQuery{Limit: 1})
+	require.NoError(t, err)
 	require.NoError(t, w.Exec(ctx, ClearFindings{All: true}))
-	assert.Empty(t, ruleIDs(t, s, FindingQuery{}))
-	_, err = s.FindingByID(ctx, d.ID)
+	assert.Empty(t, ruleIDs(t, s, FindingQuery{}), "an emptied finding is not listed")
+	require.NoError(t, w.Exec(ctx, RefreshFindings{}))
+	_, err = s.FindingByID(ctx, rows[0].ID)
 	require.ErrorIs(t, err, ErrNotFound)
+
+	v, err := s.MetaValue(ctx, MetaRulesState)
+	require.NoError(t, err)
+	assert.Empty(t, v)
+	require.NoError(t, w.Exec(ctx, SetMeta{Key: MetaRulesState, Value: "running"}))
+	v, err = s.MetaValue(ctx, MetaRulesState)
+	require.NoError(t, err)
+	assert.Equal(t, "running", v)
+	sample, err := s.FindingSample(ctx, 12345, 5)
+	require.NoError(t, err)
+	assert.Empty(t, sample)
 }
 
 func TestFindingOpsRejectBadInput(t *testing.T) {

@@ -45,13 +45,13 @@ type LinkToError struct {
 }
 
 // EachLinkToError streams links from pages to URLs that answered 400 or
-// more or failed, ordered by source page.
+// more or failed, ordered by source page, raw links before rendered ones.
 func (s *Store) EachLinkToError(ctx context.Context, fn func(LinkToError) error) error {
 	return s.eachRow(ctx, "links to errors", `SELECT s.id, s.url, l.target_url, t.is_internal, l.source, t.state, t.status_code, t.error
 		FROM links l JOIN urls t ON t.id = l.target_id JOIN urls s ON s.id = l.source_id
 		WHERE (t.state = 'failed' OR (t.state = 'done' AND t.status_code >= 400))
 			AND s.is_internal = 1 AND s.discovered_via <> 'image'
-		ORDER BY s.id, l.ordinal`, nil, func(r *sql.Rows) error {
+		ORDER BY s.id, l.source, l.ordinal`, nil, func(r *sql.Rows) error {
 		var f LinkToError
 		var internal int
 		var state, src string
@@ -260,12 +260,12 @@ type ImageFact struct {
 }
 
 // EachCheckedImage streams the images of pages whose file was checked,
-// page by page.
+// page by page, raw images before rendered ones.
 func (s *Store) EachCheckedImage(ctx context.Context, fn func(ImageFact) error) error {
 	return s.eachRow(ctx, "images", `SELECT p.id, p.url, i.src, i.source, s.state, s.status_code, s.content_length, s.error
 		FROM images i JOIN urls p ON p.id = i.url_id JOIN urls s ON s.id = i.src_id
 		WHERE p.is_internal = 1 AND p.discovered_via <> 'image' AND s.state IN ('done', 'failed')
-		ORDER BY p.id, i.ordinal`, nil, func(r *sql.Rows) error {
+		ORDER BY p.id, i.source, i.ordinal`, nil, func(r *sql.Rows) error {
 		var f ImageFact
 		var src, state string
 		if err := r.Scan(&f.PageID, &f.PageURL, &f.Src, &src, &state, &f.SrcStatus, &f.SrcBytes, &f.SrcError); err != nil {
