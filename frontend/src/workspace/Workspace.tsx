@@ -47,6 +47,18 @@ export function Workspace() {
   const grid = useGridStore();
   const screen = useGrid((s) => s.section()?.screen ?? "grid");
 
+  // Alt+Left is Back, as in a browser; the visible control is BackButton.
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.altKey && e.key === "ArrowLeft") {
+        e.preventDefault();
+        grid.getState().back();
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [grid]);
+
   useEffect(() => {
     if (!crawlId) return;
     void grid.getState().attach(crawlId);

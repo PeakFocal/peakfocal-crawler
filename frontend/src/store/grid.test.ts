@@ -172,6 +172,26 @@ describe("grid store", () => {
     expect(g.getState().selected).toEqual({ index: 7, url: "https://site.test/p/7" });
   });
 
+  it("Back returns to the view a drill-in came from, with its selection; the side list starts afresh", async () => {
+    const g = createGridStore(api);
+    await g.getState().attach("c1");
+    await flush();
+    g.getState().select(3);
+    const picked = g.getState().selected;
+    g.getState().open("external");
+    expect(g.getState().sectionId).toBe("external");
+    expect(g.getState().trail).toHaveLength(1);
+    g.getState().back();
+    expect(g.getState().sectionId).toBe("all");
+    expect(g.getState().selected).toEqual(picked);
+    expect(g.getState().trail).toEqual([]);
+    g.getState().back(); // nothing to go back to: no change
+    expect(g.getState().sectionId).toBe("all");
+    g.getState().open("external");
+    g.getState().setSection("all");
+    expect(g.getState().trail, "side-list navigation clears the trail").toEqual([]);
+  });
+
   it("reports errors from Go", async () => {
     api.rowsHandler = async () => {
       throw new Error('invalid request: view urls has no field "nope"');

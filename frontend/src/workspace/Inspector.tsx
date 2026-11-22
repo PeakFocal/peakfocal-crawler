@@ -28,7 +28,7 @@ export function Inspector() {
   // The analysis pass changes findings and inlinks: reload on state changes.
   const crawlState = useApp((s) => s.crawl?.state ?? "");
   const [tab, setTab] = useState("details");
-  const setSection = useGrid((s) => s.setSection);
+  const open = useGrid((s) => s.open);
   const key = crawlId && url ? `${crawlId}|${url}|${crawlState}` : null;
   const details = useLoad<PageDetails>(key, () => api.details(crawlId ?? "", url ?? ""));
 
@@ -54,10 +54,10 @@ export function Inspector() {
           </button>
         </div>
         <div className="mt-2 flex gap-2">
-          <Button className="h-7 px-2.5 text-xs" onClick={() => setSection("compare")}>
+          <Button className="h-7 px-2.5 text-xs" onClick={() => open("compare")}>
             <Columns2 className="size-3.5" aria-hidden /> Raw vs rendered
           </Button>
-          <Button className="h-7 px-2.5 text-xs" onClick={() => setSection("agent_view")}>
+          <Button className="h-7 px-2.5 text-xs" onClick={() => open("agent_view")}>
             <Bot className="size-3.5" aria-hidden /> Agent view
           </Button>
         </div>

@@ -137,7 +137,7 @@ export function DuplicatesScreen() {
 function Members({ crawlId, group }: { crawlId: string; group: DuplicateGroup }) {
   const api = useApi();
   const focus = useGrid((s) => s.focus);
-  const setSection = useGrid((s) => s.setSection);
+  const open = useGrid((s) => s.open);
   const [offset, setOffset] = useState(0);
   const w = useLoad<Window<string>>(`${crawlId}|${group.id}|${offset}`, () =>
     api.duplicateMembers(crawlId, group.id, offset, PAGE),
@@ -164,7 +164,7 @@ function Members({ crawlId, group }: { crawlId: string; group: DuplicateGroup })
                       className="shrink-0 rounded px-1.5 py-0.5 text-xs text-muted hover:bg-raised hover:text-text"
                       onClick={() => {
                         focus(u);
-                        setSection("agent_view");
+                        open("agent_view");
                       }}
                     >
                       Agent view

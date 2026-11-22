@@ -247,7 +247,7 @@ function Explanation({ f }: { f: FindingDetail }) {
 /** One affected URL with its evidence: raw and rendered values side by side as text. */
 export function Example({ ex }: { ex: FindingURL }) {
   const focus = useGrid((s) => s.focus);
-  const setSection = useGrid((s) => s.setSection);
+  const open = useGrid((s) => s.open);
   return (
     <div className="border-b border-raised py-2.5">
       <div className="flex items-start gap-2">
@@ -259,7 +259,7 @@ export function Example({ ex }: { ex: FindingURL }) {
           className="shrink-0 rounded px-1.5 py-0.5 text-xs text-muted hover:bg-raised hover:text-text"
           onClick={() => {
             focus(ex.url);
-            setSection("compare");
+            open("compare");
           }}
         >
           Compare

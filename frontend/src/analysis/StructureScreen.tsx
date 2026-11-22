@@ -127,12 +127,12 @@ function Node({
   depth: number;
 }) {
   const [open, setOpen] = useState(false);
-  const setSection = useGrid((s) => s.setSection);
+  const openView = useGrid((s) => s.open);
   const setSearch = useGrid((s) => s.setSearch);
   const label = f.leaf ? "Pages in this folder" : parent === "" ? f.path : f.path.slice(parent.length);
   const canOpen = !f.leaf;
   const list = () => {
-    setSection("all");
+    openView("all");
     setSearch(f.path);
   };
   return (

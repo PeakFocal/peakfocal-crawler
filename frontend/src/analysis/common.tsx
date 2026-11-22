@@ -2,10 +2,11 @@
 // Pieces the analysis screens share. Everything shown is text: values
 // from the crawl file are never rendered as markup.
 
-import { ChevronLeft, ChevronRight, CircleX, Info, TriangleAlert } from "lucide-react";
+import { ArrowLeft, ChevronLeft, ChevronRight, CircleX, Info, TriangleAlert } from "lucide-react";
 import { type FormEvent, type ReactNode, useEffect, useState } from "react";
 import { Button, cx, TextInput } from "../components/ui";
 import { count } from "../lib/format";
+import { useGrid } from "../store/context";
 
 export type Severity = "error" | "warning" | "notice";
 
@@ -26,6 +27,31 @@ export function SeverityLabel({ severity, className }: { severity: string; class
   );
 }
 
+/**
+ * The one way back. Shown at the start of a screen header, and only when the
+ * screen was reached by a drill-in (a button or link inside another view);
+ * it names the view it returns to. Alt+Left does the same (see Workspace).
+ */
+export function BackButton() {
+  const trail = useGrid((s) => s.trail);
+  const sections = useGrid((s) => s.sections);
+  const back = useGrid((s) => s.back);
+  const last = trail[trail.length - 1];
+  if (!last) return null;
+  const label = sections.find((s) => s.id === last.sectionId)?.label ?? "previous view";
+  return (
+    <Button
+      variant="ghost"
+      className="-ml-2 h-8 px-2.5"
+      aria-label={`Back to ${label}`}
+      title="Back (Alt+Left)"
+      onClick={back}
+    >
+      <ArrowLeft className="size-4" aria-hidden /> Back to {label}
+    </Button>
+  );
+}
+
 export function ScreenHeader({
   title,
   subtitle,
@@ -37,6 +63,7 @@ export function ScreenHeader({
 }) {
   return (
     <div className="flex flex-wrap items-center gap-3 border-b border-border px-5 py-3.5">
+      <BackButton />
       <div className="min-w-0">
         <h2 className="font-heading text-lg font-semibold">{title}</h2>
         {subtitle ? <div className="mt-0.5 text-sm text-muted">{subtitle}</div> : null}

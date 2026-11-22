@@ -22,6 +22,12 @@ export interface Selection {
   url: string | null;
 }
 
+/** A view left by a drill-in, with what was selected in it. */
+export interface TrailEntry {
+  sectionId: string;
+  selected: Selection | null;
+}
+
 export interface GridState {
   crawlId: CrawlID | null;
   sections: Section[];
@@ -46,7 +52,14 @@ export interface GridState {
 
   attach(crawlId: CrawlID): Promise<void>;
   detach(): void;
+  /** Top-level navigation (the side list): starts a fresh trail. */
   setSection(id: string): void;
+  /** Drill-in from one view to another: remembers where it came from, so Back can return. */
+  open(id: string): void;
+  /** Returns to the view the last drill-in came from, with its selection. */
+  back(): void;
+  /** Where Back goes, or null when the current view was not reached by a drill-in. */
+  trail: TrailEntry[];
   setTypeFilter(id: string): void;
   setSearch(s: string): void;
   toggleSort(field: string): void;
@@ -159,6 +172,7 @@ export function createGridStore(api: Api, cache = new WindowCache()) {
       sections: [],
       typeFilters: [],
       sectionId: "all",
+      trail: [],
       typeFilter: "all",
       search: "",
       sort: [],
@@ -175,7 +189,7 @@ export function createGridStore(api: Api, cache = new WindowCache()) {
       async attach(crawlId) {
         get().detach();
         const token = ++attachToken;
-        set({ crawlId, sectionId: "all", typeFilter: "all", search: "", sort: [], selected: null });
+        set({ crawlId, sectionId: "all", trail: [], typeFilter: "all", search: "", sort: [], selected: null });
         try {
           const [sections, typeFilters] = await Promise.all([api.sections(), api.typeFilters()]);
           if (token !== attachToken) return;
@@ -207,8 +221,26 @@ export function createGridStore(api: Api, cache = new WindowCache()) {
         set({ crawlId: null, total: -1, counts: {}, columns: [], version: get().version + 1 });
       },
 
+      open(id) {
+        if (id === get().sectionId) return;
+        const entry: TrailEntry = { sectionId: get().sectionId, selected: get().selected };
+        const trail = [...get().trail.slice(-19), entry];
+        get().setSection(id); // starts a fresh trail, so set ours after
+        set({ trail });
+      },
+
+      back() {
+        const trail = get().trail;
+        const entry = trail[trail.length - 1];
+        if (!entry) return;
+        get().setSection(entry.sectionId);
+        set({ trail: trail.slice(0, -1), selected: entry.selected });
+        // The grid reloaded without its selection; the inspector reads the URL.
+      },
+
       setSection(id) {
         if (id === get().sectionId) return;
+        set({ trail: [] });
         const prev = section();
         const next = get().sections.find((s) => s.id === id);
         // The page screens (comparison, agent view) work on the selected

@@ -380,6 +380,7 @@ export const shortcuts: [string, string][] = [
   ["Ctrl+6", "Report"],
   ["Ctrl+7", "Site structure"],
   ["Ctrl+8", "Duplicates"],
+  ["Alt+Left", "Back to the view you came from"],
   ["Ctrl+Q", "Quit"],
   ["↑ ↓ Page Up Page Down Home End", "Move in the grid"],
 ];
