@@ -127,8 +127,9 @@ type CrawlConfig struct {
 // Analysis tunes the analysis pass.
 type Analysis struct {
 	// NearDuplicateDistance is the largest Hamming distance between two
-	// pages' 64-bit SimHashes that makes them near duplicates (A6);
-	// 0 turns near-duplicate detection off. The default, 3, is the value
+	// pages' 64-bit SimHashes that makes them near duplicates (A6), from
+	// 1 to 3 (the banded search is complete up to 3); 0 turns
+	// near-duplicate detection off. The default, 3, is the value
 	// Manku, Jain and Das Sarma found suitable for 64-bit SimHashes of web
 	// pages ("Detecting near-duplicates for web crawling", WWW 2007). It
 	// is a default, not a fact.
@@ -548,8 +549,9 @@ func (c CrawlConfig) validateSettings() []error {
 	if r.IdleWait <= 0 || r.WaitCap <= 0 || r.Timeout <= 0 || r.WaitCap > r.Timeout {
 		bad("render waits must be positive and wait_cap must not exceed timeout")
 	}
-	if c.Analysis.NearDuplicateDistance < 0 || c.Analysis.NearDuplicateDistance > 16 {
-		bad("near_duplicate_distance must be between 0 (off) and 16")
+	if c.Analysis.NearDuplicateDistance < 0 || c.Analysis.NearDuplicateDistance > 3 {
+		// The banded search finds every pair only up to 3 bits apart.
+		bad("near_duplicate_distance must be between 0 (off) and 3")
 	}
 	for k := range c.Rules.Thresholds {
 		if id, name, ok := strings.Cut(k, "."); !ok || id == "" || name == "" {

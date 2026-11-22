@@ -253,3 +253,29 @@ func TestStrictPolicyRefusesProxy(t *testing.T) {
 	c.Network = PolicyStrict
 	require.ErrorIs(t, c.Validate(), ErrInvalid)
 }
+
+func TestNearDuplicateDistance(t *testing.T) {
+	c := Default()
+	c.StartURL = "https://example.com/"
+	require.NoError(t, c.Validate())
+	require.Equal(t, 3, c.Analysis.NearDuplicateDistance)
+	for _, ok := range []int{0, 1, 3} {
+		c.Analysis.NearDuplicateDistance = ok
+		require.NoError(t, c.Validate(), ok)
+	}
+	for _, bad := range []int{-1, 4, 16} {
+		c.Analysis.NearDuplicateDistance = bad
+		require.ErrorIs(t, c.Validate(), ErrInvalid, bad)
+	}
+}
+
+func TestRenderSettingsValidate(t *testing.T) {
+	c := Default()
+	c.StartURL = "https://example.com/"
+	c.Render.Mode = RenderAuto
+	c.Render.Screenshot = true
+	c.Filters.CheckImages = true
+	require.NoError(t, c.Validate())
+	c.Render.Mode = "sometimes"
+	require.ErrorIs(t, c.Validate(), ErrInvalid)
+}
