@@ -236,3 +236,24 @@ Gaps and follow-ups: no output schemas (answers are one JSON text block, by desi
 | AI user-agent list as an editable data file, verified with source URL and checked date per entry | Pass | Phase 3a table. |
 | MCP tools with JSON schemas, pagination, response caps, async `crawl_start`, operator-set network policy | Pass | Phase 3b table. |
 | An external agent using only MCP can start a crawl of the fixture site, inspect a page in every representation, get findings and export results; MCP integration tests pass | Pass on Linux | `cmd/sitewise.TestMCPOverStdio` (real binary over stdio: start, poll, every representation, findings, views, five export formats), `cmd/sitewise.TestMCPRenderedRepresentations` (rendered, diff and accessibility tree with content from a real browser), `mcp.TestAgentWorkflow` (in-memory transport, every representation, view and export format). |
+
+## Phase 4a checklist (AI Readiness Audit, part 1 of Phase 4)
+
+| Exit criterion (ROADMAP Phase 4; part 1) | Result | Evidence |
+| --- | --- | --- |
+| F3 about 60 rules in one catalogue file that also generates the rule docs | Pass | 61 rules in `internal/rules/catalogue.go` (MIXED_CONTENT, HTML_LANG_MISSING, STRUCTURED_DATA_MISSING added), each with effort and impact; `docs/RULES.md` generated, `rules.TestRulesDoc`; positive and negative cases for the new rules in `rules.TestPageRules` cases; `rules.TestRulePriorities`; `rules.TestRationaleLinksVerified` covers the three new links (fetched 22 Nov 2026). |
+| Mixed-content rule with subresource capture and an https fixture host | Pass | `parse.TestSubresources`, `store.TestResultWritesPageAndIsIdempotent` (schema 5 column), `analyze.TestMixedContent` (fires on the blockable page only, same findings after a re-run), `analyze.TestMixedContentNeedsTrust` (refused without the Go-only certificate pool). |
+| F5 reproducible 0 to 100 score in four categories with a published rubric | Pass (rubric Proposed) | `internal/score` with `rubric.json`; `docs/RUBRIC.md` generated (`score.TestRubricDoc`) and embedded in every report's methodology; `score.TestComputeAllPassed`, `TestComputeFailures`, `TestDefaultRubric` (each rule in at most one category, weights sum to 100), `TestRubricValidation`. |
+| Owner approved the rubric and weights | Pending (not verifiable here) | Marked "Proposed, pending owner approval" in the rubric file, RUBRIC.md, every report and the decisions log. |
+| F6 checks that could not run count as not assessed | Pass | `score.TestNotAssessed`, `TestWithheld` (minimum coverage), `service.TestReportNotAssessed` (rendering off, Markdown probe off, rule turned off, robots.txt ignored). |
+| Separate count of technical findings beside the score (PRD Q7) | Pass | `score.TestComputeFailures` (technical count), report summary and JSON. |
+| F7 report in Markdown and self-contained HTML with the seven sections, readable by a non-specialist | Pass | `service.TestReportGolden` (fixture crawl; `testdata/golden_report.md` and `.html`), `report.TestHTMLIsSelfContainedAndEscaped` (no script, no src, no external stylesheet, only rationale links, hostile crawled text escaped), `report.TestMarkdownEscapesCrawledText`, `TestEmptyReport`, `TestRobotsIgnoredAndInferred` (C4 record). |
+| Two runs on one crawl file give the same score and report | Pass | `service.TestReportDeterministic` (byte-identical Markdown and HTML, equal score), `cmd/sitewise.TestReportCommand` (CLI twice), `report.TestDeterministicOutput`, `score.TestPrioritise` (order independent of input order). |
+| With no API key everything except the inferred section works | Pass | `service.TestReportWithoutAPIKey` (no key in the environment; section 5 "Not enabled"; methodology says no content was sent). |
+| Prioritisation (quick wins, blockers, action list) deterministic and documented | Pass | `score.TestPrioritise`, `report.TestBuild`; RUBRIC.md "Prioritisation". |
+| F12 grouping by path pattern (Proposed) | Pass (Proposed) | `report.TestGroupURLs`; shown per finding in the report. |
+| CLI `sitewise report` | Pass | `cmd/sitewise.TestReportCommand` (both formats, `--json`, `--overwrite`, usage errors exit 2). |
+| MCP `export_report` report formats; six tools | Pass | `mcp.TestAgentWorkflow` (report_markdown and report_html with the score; rubric argument refused), `mcp.TestSixTools`. |
+| F8 and F9 inferred assessments, F11 diff | Not in part 1 | Phase 4b. The report's inferred section is a hook that says "not enabled". |
+
+Gaps and follow-ups: owner approval of the rubric; "pages of a common type with none" (needs page-type inference); a store operation for inferred findings and a test that a stored inferred finding leaves the score unchanged end to end (Phase 4b); the HTML report has not been checked with assistive technology.

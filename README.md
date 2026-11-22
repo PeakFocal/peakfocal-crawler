@@ -14,6 +14,7 @@ Everything needed to build the open-source Sitewise Crawler: a Go engine with a 
 | `docs/PHASES.md` | Each finished phase's checklist with pass, fail or not verifiable, and evidence. |
 | `docs/DECISIONS.md` | Running log of decisions taken while building. |
 | `docs/RULES.md` | Rule documentation generated from the rule catalogue. |
+| `docs/RUBRIC.md` | The AI Readiness score rubric (Proposed, pending owner approval), generated from `internal/score/rubric.json`. |
 | `docs/MCP.md` | The MCP server: flags, client configuration, the six tools, limits and safety. |
 | `docs/adr/` | Architecture decision records: 15 from the settled decisions, 6 added in Phase 0. |
 | `docs/mockups/` | Five desktop-app mockups and a README describing them and what is missing. |
@@ -32,8 +33,13 @@ Requires Go 1.27 (pinned 1.27.4, handoff section 6) and, for linting, golangci-l
 | Lint | `make lint` |
 | Vet | `make vet` |
 | Import and licence-header guard | `make archtest` |
+| Regenerate rule and rubric docs | `make rules-doc`, `make rubric-doc` |
 | Cross-compile all six targets | `make cross` |
 | Run the fixture site | `make fixture` (main host on 127.0.0.1:8080, "external" host on 127.0.0.1:8081) |
+
+## The AI Readiness Audit
+
+`sitewise report site.sitewise` writes `site-report.md` and a self-contained `site-report.html` from a crawl file: a 0 to 100 AI Readiness score in four categories (from deterministic findings only; checks that could not run are listed as not assessed), quick wins, blockers, findings with evidence, a prioritised action list and the methodology. `--json` prints the score summary; `--generated-at` or `SOURCE_DATE_EPOCH` makes the report byte-for-byte reproducible. The rubric's weights are proposed and wait for the owner's approval (`docs/RUBRIC.md`). The score is this tool's own diagnostic framework; it predicts neither rankings nor AI citations. No API key is needed.
 
 ## Using it with an AI agent (MCP)
 
