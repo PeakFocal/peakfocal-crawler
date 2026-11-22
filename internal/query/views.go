@@ -22,11 +22,14 @@ const (
 	ViewStructuredData View = "structured_data"
 	ViewSitemap        View = "sitemap"
 	ViewDuplicates     View = "duplicates"
-	ViewFindings       View = "findings"
-	ViewFindingURLs    View = "finding_urls"
-	ViewRender         View = "render"
-	ViewRenderDiff     View = "render_diff"
-	ViewChains         View = "chains"
+	// ViewDuplicateGroups is one row per duplicate group (the duplicates
+	// view lists their members).
+	ViewDuplicateGroups View = "duplicate_groups"
+	ViewFindings        View = "findings"
+	ViewFindingURLs     View = "finding_urls"
+	ViewRender          View = "render"
+	ViewRenderDiff      View = "render_diff"
+	ViewChains          View = "chains"
 	// ViewAgent is one row per page with the agent-native facts: token
 	// estimates, the Markdown negotiation probe and parity, usage
 	// preference headers and the accessibility-tree counts.
@@ -39,7 +42,7 @@ const (
 // Views lists every view in a stable order.
 func Views() []View {
 	return []View{ViewURLs, ViewLinks, ViewImages, ViewRedirects, ViewHeadings, ViewHreflang,
-		ViewStructuredData, ViewSitemap, ViewDuplicates, ViewFindings, ViewFindingURLs, ViewRender, ViewRenderDiff, ViewChains,
+		ViewStructuredData, ViewSitemap, ViewDuplicates, ViewDuplicateGroups, ViewFindings, ViewFindingURLs, ViewRender, ViewRenderDiff, ViewChains,
 		ViewAgent, ViewLLMsLinks}
 }
 
@@ -219,6 +222,13 @@ func Fields(v View) ([]Field, error) {
 			fld("value", TypeString, sf|def, "The shared value (empty for content)"),
 			fld("size", TypeInt, sf|def, "URLs in the group"),
 			fld("url", TypeString, sf|def, "Member URL"),
+		}, nil
+	case ViewDuplicateGroups:
+		return []Field{
+			fld("id", TypeInt, sf|def, "Duplicate group"),
+			fld("kind", TypeString, fo|def, "title, description, h1, content or near_content"),
+			fld("value", TypeString, sf|def, "The shared value (empty for content)"),
+			fld("size", TypeInt, sf|def, "URLs in the group"),
 		}, nil
 	case ViewFindings:
 		return []Field{

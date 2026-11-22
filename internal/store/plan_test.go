@@ -344,7 +344,7 @@ func TestIndexedFieldsHaveIndexes(t *testing.T) {
 		first[tbl] = m
 		return m
 	}
-	tables := map[string]string{"u": "urls", "l": "links"}
+	tables := map[string]string{"u": "urls", "l": "links", "g": "duplicate_groups"}
 	for _, v := range query.Views() {
 		def, _ := viewDefs(v)
 		for _, f := range def.indexed {

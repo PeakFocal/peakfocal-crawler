@@ -135,6 +135,13 @@ func viewDefs(v query.View) (viewDef, bool) {
 				"group_id": "m.group_id", "kind": "g.kind", "value": "g.value", "size": "g.size", "url": "u.url",
 			},
 		}, true
+	case query.ViewDuplicateGroups:
+		return viewDef{
+			from:    `duplicate_groups g`,
+			ids:     []string{"g.id"},
+			cols:    map[string]string{"id": "g.id", "kind": "g.kind", "value": "g.value", "size": "g.size"},
+			indexed: []string{"id", "size", "value"},
+		}, true
 	case query.ViewFindings:
 		return viewDef{
 			from: `findings f`,
