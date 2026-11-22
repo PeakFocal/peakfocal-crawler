@@ -135,7 +135,8 @@ func (AnalyzeRedirectChains) apply(ctx context.Context, tx *sql.Tx) error {
 	_, err := tx.ExecContext(ctx, `INSERT INTO chains(kind, url_id, length, final_url, final_url_id, final_status, is_loop, path)
 		SELECT 'redirect', u.id, u.redirect_count, u.final_url, u.redirect_target_id, t.status_code,
 			COALESCE(u.error LIKE '%redirect loop%', 0),
-			json_insert((SELECT json_group_array(to_url) FROM (SELECT to_url FROM redirect_hops h WHERE h.url_id = u.id ORDER BY h.hop)), '$[0]', u.url)
+			(SELECT json_group_array(x) FROM (SELECT u.url AS x, 0 AS o UNION ALL
+				SELECT h.to_url, h.hop FROM redirect_hops h WHERE h.url_id = u.id ORDER BY o))
 		FROM urls u LEFT JOIN urls t ON t.id = u.redirect_target_id
 		WHERE u.redirect_count >= 2 OR (u.redirect_count >= 1 AND u.error LIKE '%redirect loop%')`)
 	if err != nil {
@@ -213,9 +214,11 @@ type AnalyzeLinks struct {
 func (o AnalyzeLinks) apply(ctx context.Context, tx *sql.Tx) error {
 	steps := []string{
 		`UPDATE urls SET rendered_inlinks = (SELECT COUNT(DISTINCT l.source_id) FROM links l
-			WHERE l.target_id = urls.id AND +l.source = 'rendered' AND l.source_id <> urls.id)`,
-		`UPDATE urls SET linked_only_after_js = (unique_inlinks = 0 AND rendered_inlinks > 0)`,
-		`UPDATE urls SET orphan = 0`,
+			WHERE l.target_id = urls.id AND +l.source = 'rendered' AND l.source_id <> urls.id)
+			WHERE rendered_inlinks > 0 OR id IN (SELECT target_id FROM links WHERE source = 'rendered' AND target_id IS NOT NULL)`,
+		`UPDATE urls SET linked_only_after_js = (unique_inlinks = 0 AND rendered_inlinks > 0)
+			WHERE rendered_inlinks > 0 OR linked_only_after_js = 1`,
+		`UPDATE urls SET orphan = 0 WHERE orphan = 1`,
 	}
 	if o.Orphans {
 		steps = append(steps, `UPDATE urls SET orphan = 1 WHERE is_internal = 1 AND state = 'done'
@@ -230,61 +233,21 @@ func (o AnalyzeLinks) apply(ctx context.Context, tx *sql.Tx) error {
 	return nil
 }
 
-// SitemapAlternate is a sitemap hreflang alternate whose entry is a
-// crawled URL.
-type SitemapAlternate struct {
-	URLID int64
-	Lang  string
-	Href  string
-}
+// AnalyzeHreflang stores the sitemap's hreflang annotations of crawled
+// entries as hreflang rows of source sitemap (D5), resolves targets and
+// computes return links (A5): has_return is 1 when the target page
+// annotates the page back by any method (HTML, header, sitemap or
+// rendered DOM), 0 when it does not, and NULL when the target was not
+// crawled. Sitemap rows start with lang_valid 0; SetSitemapHreflangValid
+// marks the valid languages, which are checked in Go.
+type AnalyzeHreflang struct{}
 
-// EachSitemapAlternate streams sitemap hreflang alternates of entries
-// that have a urls row.
-func (s *Store) EachSitemapAlternate(ctx context.Context, fn func(SitemapAlternate) error) error {
-	rows, err := s.rdb.QueryContext(ctx, `SELECT DISTINCT e.url_id, a.lang, a.href FROM sitemap_alternates a
-		JOIN sitemap_entries e ON e.id = a.entry_id WHERE e.url_id IS NOT NULL ORDER BY e.url_id, a.id`)
-	if err != nil {
-		return fmt.Errorf("sitemap alternates: %w", err)
-	}
-	defer rows.Close()
-	for rows.Next() {
-		var a SitemapAlternate
-		if err := rows.Scan(&a.URLID, &a.Lang, &a.Href); err != nil {
-			return fmt.Errorf("sitemap alternates: %w", err)
-		}
-		if err := fn(a); err != nil {
-			return err
-		}
-	}
-	if err := rows.Err(); err != nil {
-		return fmt.Errorf("sitemap alternates: %w", err)
-	}
-	return nil
-}
-
-// AnalyzeHreflang stores the sitemap's hreflang annotations as hreflang
-// rows of source sitemap (D5), resolves targets and computes return links
-// (A5): has_return is 1 when the target page annotates the page back by
-// any method (HTML, header, sitemap or rendered DOM), 0 when it does not,
-// and NULL when the target was not crawled.
-type AnalyzeHreflang struct {
-	Sitemap []HreflangRow
-}
-
-func (o AnalyzeHreflang) apply(ctx context.Context, tx *sql.Tx) error {
-	if _, err := tx.ExecContext(ctx, "DELETE FROM hreflang WHERE +source = 'sitemap'"); err != nil {
-		return fmt.Errorf("hreflang: clear: %w", err)
-	}
-	for _, h := range o.Sitemap {
-		if h.Source != SourceSitemap || h.Lang == "" || h.Href == "" {
-			return fmt.Errorf("hreflang of %d: bad sitemap annotation", h.URLID)
-		}
-		if _, err := tx.ExecContext(ctx, "INSERT INTO hreflang(url_id, source, lang, href, lang_valid) VALUES (?, 'sitemap', ?, ?, ?)",
-			h.URLID, h.Lang, h.Href, b2i(h.LangValid)); err != nil {
-			return fmt.Errorf("hreflang of %d: %w", h.URLID, err)
-		}
-	}
+func (AnalyzeHreflang) apply(ctx context.Context, tx *sql.Tx) error {
 	for _, q := range []string{
+		"DELETE FROM hreflang WHERE +source = 'sitemap'",
+		`INSERT INTO hreflang(url_id, source, lang, href, lang_valid)
+			SELECT DISTINCT e.url_id, 'sitemap', trim(a.lang), a.href, 0 FROM sitemap_alternates a
+			JOIN sitemap_entries e ON e.id = a.entry_id WHERE e.url_id IS NOT NULL AND trim(a.lang) <> ''`,
 		`UPDATE hreflang SET target_id = (SELECT id FROM urls WHERE urls.url = hreflang.href) WHERE target_id IS NULL`,
 		`UPDATE hreflang SET has_return = CASE
 			WHEN target_id IS NULL OR (SELECT state FROM urls WHERE id = hreflang.target_id) <> 'done' THEN NULL
@@ -294,6 +257,48 @@ func (o AnalyzeHreflang) apply(ctx context.Context, tx *sql.Tx) error {
 	} {
 		if _, err := tx.ExecContext(ctx, q); err != nil {
 			return fmt.Errorf("hreflang: %w", err)
+		}
+	}
+	return nil
+}
+
+// SitemapHreflangLangs returns the distinct language values of the
+// sitemap hreflang rows.
+func (s *Store) SitemapHreflangLangs(ctx context.Context) ([]string, error) {
+	rows, err := s.rdb.QueryContext(ctx, "SELECT DISTINCT lang FROM hreflang WHERE +source = 'sitemap' ORDER BY lang")
+	if err != nil {
+		return nil, fmt.Errorf("sitemap hreflang: %w", err)
+	}
+	defer rows.Close()
+	var out []string
+	for rows.Next() {
+		var l string
+		if err := rows.Scan(&l); err != nil {
+			return nil, fmt.Errorf("sitemap hreflang: %w", err)
+		}
+		out = append(out, l)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("sitemap hreflang: %w", err)
+	}
+	return out, nil
+}
+
+// SetSitemapHreflangValid marks the sitemap hreflang rows whose language
+// is in Valid as valid.
+type SetSitemapHreflangValid struct {
+	Valid []string
+}
+
+func (o SetSitemapHreflangValid) apply(ctx context.Context, tx *sql.Tx) error {
+	stmt, err := tx.PrepareContext(ctx, "UPDATE hreflang SET lang_valid = 1 WHERE +source = 'sitemap' AND lang = ?")
+	if err != nil {
+		return fmt.Errorf("sitemap hreflang: %w", err)
+	}
+	defer stmt.Close()
+	for _, l := range o.Valid {
+		if _, err := stmt.ExecContext(ctx, l); err != nil {
+			return fmt.Errorf("sitemap hreflang: %w", err)
 		}
 	}
 	return nil

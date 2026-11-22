@@ -15,9 +15,7 @@ import (
 func TestAnalysisOpsRejectBadInput(t *testing.T) {
 	ctx := context.Background()
 	for name, op := range map[string]Op{
-		"hreflang source": AnalyzeHreflang{Sitemap: []HreflangRow{{URLID: 1, Source: SourceRaw, Lang: "en", Href: "x"}}},
-		"hreflang empty":  AnalyzeHreflang{Sitemap: []HreflangRow{{URLID: 1, Source: SourceSitemap}}},
-		"chain path":      SaveCanonicalChains{Chains: []ChainRow{{URLID: 1, Length: 2, Path: "not json"}}},
+		"chain path": SaveCanonicalChains{Chains: []ChainRow{{URLID: 1, Length: 2, Path: "not json"}}},
 	} {
 		_, w, _ := newStore(t)
 		require.Error(t, w.Exec(ctx, op), name)

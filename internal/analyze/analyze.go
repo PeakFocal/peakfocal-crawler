@@ -22,7 +22,6 @@ import (
 	"log/slog"
 	"math/bits"
 	"slices"
-	"strings"
 	"time"
 
 	"github.com/cnu/sitewise/internal/config"
@@ -215,16 +214,21 @@ func walkChains(edges map[string]store.CanonicalEdge, order []string) []store.Ch
 	return out
 }
 
-// hreflang stores the sitemap's hreflang annotations of crawled entries
-// and computes return links.
+// hreflang stores the sitemap's hreflang annotations of crawled entries,
+// checks their language values and computes return links.
 func hreflang(ctx context.Context, st *store.Store, w *store.Writer) error {
-	var rows []store.HreflangRow
-	if err := st.EachSitemapAlternate(ctx, func(a store.SitemapAlternate) error {
-		rows = append(rows, store.HreflangRow{URLID: a.URLID, Source: store.SourceSitemap, Lang: strings.TrimSpace(a.Lang),
-			Href: a.Href, LangValid: parse.ValidHreflang(a.Lang)})
-		return nil
-	}); err != nil {
+	if err := w.Exec(ctx, store.AnalyzeHreflang{}); err != nil {
 		return err
 	}
-	return w.Exec(ctx, store.AnalyzeHreflang{Sitemap: rows})
+	langs, err := st.SitemapHreflangLangs(ctx)
+	if err != nil {
+		return err
+	}
+	var valid []string
+	for _, l := range langs {
+		if parse.ValidHreflang(l) {
+			valid = append(valid, l)
+		}
+	}
+	return w.Exec(ctx, store.SetSitemapHreflangValid{Valid: valid})
 }

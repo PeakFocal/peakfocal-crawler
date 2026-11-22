@@ -3,12 +3,15 @@
 package analyze
 
 import (
+	"context"
 	"encoding/json"
+	"path/filepath"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
+	"github.com/cnu/sitewise/internal/query"
 	"github.com/cnu/sitewise/internal/store"
 )
 
@@ -86,4 +89,29 @@ func TestWalkChains(t *testing.T) {
 	c := walkChains(long, order[:1])
 	require.Len(t, c, 1)
 	assert.Equal(t, maxChain, c[0].Length)
+}
+
+func TestSitemapHreflangLanguages(t *testing.T) {
+	ctx := context.Background()
+	st, err := store.Create(ctx, filepath.Join(t.TempDir(), "h.test"), store.Options{})
+	require.NoError(t, err)
+	w, err := st.NewWriter(store.WriterOptions{})
+	require.NoError(t, err)
+	defer func() { _ = w.Close(); _ = st.Close() }()
+	h := int64(1)
+	require.NoError(t, w.Exec(ctx, store.EnqueueURLs{URLs: []store.NewURL{{URL: "http://h/a", Hash: h, Host: "h", IsInternal: true,
+		DiscoveredVia: "start", State: store.StateQueued}}}))
+	require.NoError(t, w.Exec(ctx, store.SaveSitemap{URL: "http://h/s.xml", Kind: "urlset", Entries: []store.SitemapEntryInput{{
+		Loc: "http://h/a", Hash: &h, Alternates: []store.SitemapAlternateInput{
+			{Lang: "fr", Href: "http://h/fr"}, {Lang: "english", Href: "http://h/en"}, {Lang: "x-default", Href: "http://h/a"}}}}}))
+	code := 200
+	require.NoError(t, w.Exec(ctx, store.Result{URLID: 1, State: store.StateDone, StatusCode: &code}))
+	require.NoError(t, hreflang(ctx, st, w))
+	r, err := st.Query(ctx, query.Request{View: query.ViewHreflang, Fields: []string{"lang", "lang_valid", "has_return"},
+		Sort: []query.Sort{{Field: "lang"}}})
+	require.NoError(t, err)
+	require.Len(t, r.Rows, 3)
+	assert.Equal(t, []any{"english", false, nil}, r.Rows[0], "not a language code")
+	assert.Equal(t, []any{"fr", true, nil}, r.Rows[1], "the target was not crawled: no return verdict")
+	assert.Equal(t, []any{"x-default", true, true}, r.Rows[2], "a self-reference counts as returned")
 }

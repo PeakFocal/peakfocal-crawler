@@ -128,9 +128,14 @@ func TestFixtureAnalysis(t *testing.T) {
 	assert.Empty(t, c.members(t, store.DupNearContent, u("/contact")))
 
 	// A2: redirect chains and loops, canonical chains.
-	chain := c.rows(t, query.ViewChains, []string{"length", "is_loop", "final_url", "final_status"}, "kind=redirect", "url="+u("/redirect/chain-1"))
+	chain := c.rows(t, query.ViewChains, []string{"length", "is_loop", "final_url", "final_status", "path"}, "kind=redirect", "url="+u("/redirect/chain-1"))
 	require.Len(t, chain, 1)
-	assert.Equal(t, []any{int64(3), false, u("/redirect/final"), int64(200)}, chain[0])
+	assert.Equal(t, []any{int64(3), false, u("/redirect/final"), int64(200)}, chain[0][:4])
+	var path []string
+	pathText, _ := chain[0][4].(string)
+	require.NoError(t, json.Unmarshal([]byte(pathText), &path))
+	assert.Equal(t, []string{u("/redirect/chain-1"), u("/redirect/chain-2"), u("/redirect/chain-3"), u("/redirect/final")}, path,
+		"the path starts with the page and lists every hop in order")
 	loop := c.rows(t, query.ViewChains, []string{"is_loop"}, "kind=redirect", "url="+u("/redirect/loop-a"))
 	require.Len(t, loop, 1)
 	assert.Equal(t, true, loop[0][0])
