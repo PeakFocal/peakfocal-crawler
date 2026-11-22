@@ -1,0 +1,70 @@
+{
+  "type": "object",
+  "properties": {
+    "assessments": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "entity_clarity",
+              "citation_readiness",
+              "content_usefulness"
+            ]
+          },
+          "rating": {
+            "type": "string",
+            "enum": [
+              "strong",
+              "adequate",
+              "weak"
+            ]
+          },
+          "summary": {
+            "type": "string"
+          },
+          "passages": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "quote": {
+                  "type": "string"
+                },
+                "comment": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "quote",
+                "comment"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "suggestion": {
+            "type": "string"
+          },
+          "confidence": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "kind",
+          "rating",
+          "summary",
+          "passages",
+          "suggestion",
+          "confidence"
+        ],
+        "additionalProperties": false
+      }
+    }
+  },
+  "required": [
+    "assessments"
+  ],
+  "additionalProperties": false
+}
