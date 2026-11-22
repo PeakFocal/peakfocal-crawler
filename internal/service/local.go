@@ -183,6 +183,9 @@ func (l *Local) Start(ctx context.Context, req StartRequest) (CrawlID, error) {
 	if err := cfg.Validate(); err != nil {
 		return "", fmt.Errorf("%w: %w", ErrInvalid, err)
 	}
+	if err := validateRules(cfg.Rules); err != nil {
+		return "", err
+	}
 	path := req.Path
 	if path == "" {
 		path = filepath.Join(l.opts.DataDir, DefaultFileName(cfg, time.Now()))
@@ -651,10 +654,11 @@ func (l *Local) status(ctx context.Context, h *handle) Status {
 		if el := time.Since(h.rateFrom).Seconds(); h.running && el > 0 {
 			s.URLsPerSecond = float64(st.Fetched) / el
 		}
-		return s
-	}
-	if c, err := h.st.Counts(ctx); err == nil {
+	} else if c, err := h.st.Counts(ctx); err == nil {
 		s.Counters = Counters{Discovered: c.Total, Queued: c.Queued + c.Fetching, Done: c.Done, Failed: c.Failed, Skipped: c.Skipped}
+	}
+	if _, n, err := h.st.Findings(ctx, store.FindingQuery{}); err == nil {
+		s.Counters.Findings = n
 	}
 	return s
 }

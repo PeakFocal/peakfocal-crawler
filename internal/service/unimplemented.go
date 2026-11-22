@@ -85,6 +85,16 @@ func (Unimplemented) FindingURLs(context.Context, CrawlID, int64, int, int) (que
 	return query.Window[string]{}, notYet("finding urls")
 }
 
+// FindingURLEvidence implements FindingQueries.
+func (Unimplemented) FindingURLEvidence(context.Context, CrawlID, int64, int, int) (query.Window[FindingURL], error) {
+	return query.Window[FindingURL]{}, notYet("finding url evidence")
+}
+
+// RerunRules implements FindingQueries.
+func (Unimplemented) RerunRules(context.Context, CrawlID, RulesRequest) (RulesResult, error) {
+	return RulesResult{}, notYet("rerun rules")
+}
+
 // Export implements Exports.
 func (Unimplemented) Export(context.Context, CrawlID, ExportRequest) (ExportResult, error) {
 	return ExportResult{}, notYet("export")

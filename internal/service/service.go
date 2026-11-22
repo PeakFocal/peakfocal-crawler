@@ -77,6 +77,13 @@ type FindingQueries interface {
 	Finding(ctx context.Context, id CrawlID, findingID int64) (StoredFinding, error)
 	// FindingURLs returns a window of a finding's affected URLs.
 	FindingURLs(ctx context.Context, id CrawlID, findingID int64, offset, limit int) (query.Window[string], error)
+	// FindingURLEvidence returns a window of a finding's URLs with the
+	// evidence of each.
+	FindingURLEvidence(ctx context.Context, id CrawlID, findingID int64, offset, limit int) (query.Window[FindingURL], error)
+	// RerunRules runs every rule again on a crawl that is not running,
+	// with changed rule settings; running it twice gives the same
+	// findings.
+	RerunRules(ctx context.Context, id CrawlID, req RulesRequest) (RulesResult, error)
 }
 
 // Exports write files from a crawl.
