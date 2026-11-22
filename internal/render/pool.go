@@ -18,6 +18,7 @@ import (
 	"github.com/chromedp/cdproto/accessibility"
 	"github.com/chromedp/cdproto/browser"
 	"github.com/chromedp/cdproto/cdp"
+	"github.com/chromedp/cdproto/dom"
 	"github.com/chromedp/cdproto/domdebugger"
 	"github.com/chromedp/cdproto/emulation"
 	"github.com/chromedp/cdproto/fetch"
@@ -712,9 +713,32 @@ func (p *Pool) axTree(ctx context.Context) []byte {
 			}
 		}
 	}
-	b, err := json.Marshal(compactAXTree(full.Nodes, clicks))
+	b, err := json.Marshal(compactAXTree(full.Nodes, clicks, clickTags(ctx, clicks)))
 	if err != nil {
 		return nil
 	}
 	return b
+}
+
+// maxClickTags bounds the DOM lookups made to name click-listener nodes.
+const maxClickTags = 500
+
+// clickTags names the elements that have click listeners; a lookup that
+// fails leaves the node unnamed.
+func clickTags(ctx context.Context, ids []int64) map[int64]string {
+	out := map[int64]string{}
+	for _, id := range ids {
+		if len(out) >= maxClickTags || ctx.Err() != nil {
+			break
+		}
+		if _, ok := out[id]; ok {
+			continue
+		}
+		res, err := chromedp.Call(ctx, dom.DescribeNode, dom.DescribeNodeParams{BackendNodeID: cdp.BackendNodeID(id)})
+		if err != nil || res.Node == nil {
+			continue
+		}
+		out[id] = res.Node.NodeName
+	}
+	return out
 }

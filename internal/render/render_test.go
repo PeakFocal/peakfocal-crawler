@@ -69,7 +69,7 @@ func TestCompactAXTree(t *testing.T) {
 		{NodeID: "4", ParentID: "2", Role: val("heading"), Name: val("Title")},
 		nil,
 	}
-	tree := compactAXTree(nodes, []int64{42, 7, 42})
+	tree := compactAXTree(nodes, []int64{42, 7, 42}, map[int64]string{42: "DIV", 99: "SPAN"})
 	require.Len(t, tree.Nodes, 3, "ignored and nil nodes are dropped")
 	assert.Equal(t, "1", tree.Nodes[1].Parent, "an ignored parent is skipped")
 	assert.Equal(t, "button", tree.Nodes[1].Role)
@@ -77,13 +77,14 @@ func TestCompactAXTree(t *testing.T) {
 	assert.Equal(t, json.RawMessage("true"), tree.Nodes[1].Props["focusable"])
 	assert.NotContains(t, tree.Nodes[1].Props, "hiddenRoot", "only the listed properties are kept")
 	assert.Equal(t, []int64{7, 42}, tree.ClickListeners)
+	assert.Equal(t, map[int64]string{42: "DIV"}, tree.ClickTags, "only listener nodes are named")
 	assert.False(t, tree.Truncated)
 
 	many := make([]*accessibility.Node, MaxAXNodes+5)
 	for i := range many {
 		many[i] = &accessibility.Node{NodeID: accessibility.NodeID(strconv.Itoa(i))}
 	}
-	assert.True(t, compactAXTree(many, nil).Truncated)
+	assert.True(t, compactAXTree(many, nil, nil).Truncated)
 }
 
 func TestDocumentHeaders(t *testing.T) {

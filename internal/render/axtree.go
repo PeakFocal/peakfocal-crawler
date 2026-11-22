@@ -17,6 +17,11 @@ type AXTree struct {
 	Nodes []AXNode `json:"nodes"`
 	// ClickListeners are backend DOM node ids with a click listener.
 	ClickListeners []int64 `json:"click_listeners,omitempty"`
+	// ClickTags maps those ids to their element names (upper case, as the
+	// DOM reports them; "#document" for the document), so checks can skip
+	// listeners on the document, html and body, where frameworks attach
+	// delegated handlers.
+	ClickTags map[int64]string `json:"click_tags,omitempty"`
 	// Truncated reports that the tree had more than MaxAXNodes nodes.
 	Truncated bool `json:"truncated,omitempty"`
 }
@@ -52,8 +57,9 @@ func axString(v *accessibility.Value) string {
 	return string(v.Value)
 }
 
-// compactAXTree turns the protocol's full tree into an AXTree.
-func compactAXTree(nodes []*accessibility.Node, clicks []int64) AXTree {
+// compactAXTree turns the protocol's full tree into an AXTree. tags
+// names the click-listener nodes it knows.
+func compactAXTree(nodes []*accessibility.Node, clicks []int64, tags map[int64]string) AXTree {
 	byID := make(map[accessibility.NodeID]*accessibility.Node, len(nodes))
 	for _, n := range nodes {
 		if n != nil {
@@ -95,5 +101,13 @@ func compactAXTree(nodes []*accessibility.Node, clicks []int64) AXTree {
 	}
 	slices.Sort(clicks)
 	out.ClickListeners = slices.Compact(clicks)
+	for _, id := range out.ClickListeners {
+		if t, ok := tags[id]; ok {
+			if out.ClickTags == nil {
+				out.ClickTags = map[int64]string{}
+			}
+			out.ClickTags[id] = t
+		}
+	}
 	return out
 }
