@@ -165,3 +165,7 @@ func (Unimplemented) Assess(context.Context, CrawlID, AssessRequest) (AssessResu
 	return AssessResult{}, notYet("assess")
 }
 
+// Diff implements Diffs.
+func (Unimplemented) Diff(context.Context, DiffRequest) (DiffResult, error) {
+	return DiffResult{}, notYet("diff")
+}

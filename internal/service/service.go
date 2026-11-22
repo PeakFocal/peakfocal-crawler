@@ -32,6 +32,7 @@ type Service interface {
 	AgentQueries
 	Reports
 	Assessments
+	Diffs
 }
 
 // Reports build the AI Readiness Audit (handoff section 10): the score

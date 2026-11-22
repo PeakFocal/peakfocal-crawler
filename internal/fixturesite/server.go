@@ -25,6 +25,9 @@ type Options struct {
 	// GeneratedPages is the number of /gen/N pages, for throughput and
 	// kill-and-resume tests.
 	GeneratedPages int
+	// Wrap, when set, wraps the main host's handler, so a test can change
+	// pages between two crawls of one site (the findings diff).
+	Wrap func(http.Handler) http.Handler
 }
 
 // DefaultOptions returns the options NewServer uses when none are given.
@@ -111,8 +114,12 @@ func Start(ctx context.Context, opts Options, mainAddr, externalAddr string) (*S
 	ext := "http://" + el.Addr().String()
 
 	mh := newHandler(base, ext, opts)
+	var served http.Handler = mh
+	if opts.Wrap != nil {
+		served = opts.Wrap(mh)
+	}
 	main := &httptest.Server{Listener: ml, Config: &http.Server{
-		Handler:           mh,
+		Handler:           served,
 		ReadHeaderTimeout: 10 * time.Second,
 	}}
 	external := &httptest.Server{Listener: el, Config: &http.Server{
