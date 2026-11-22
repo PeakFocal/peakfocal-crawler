@@ -192,6 +192,16 @@ describe("grid store", () => {
     expect(g.getState().trail, "side-list navigation clears the trail").toEqual([]);
   });
 
+  it("opens on the section it is attached with, and starts on the URL list by default", async () => {
+    const g = createGridStore(api);
+    await g.getState().attach("c1", "overview");
+    await flush();
+    expect(g.getState().sectionId).toBe("overview");
+    g.getState().detach();
+    await g.getState().attach("c1");
+    expect(g.getState().sectionId).toBe("all");
+  });
+
   it("reports errors from Go", async () => {
     api.rowsHandler = async () => {
       throw new Error('invalid request: view urls has no field "nope"');

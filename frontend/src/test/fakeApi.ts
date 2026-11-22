@@ -161,6 +161,7 @@ export class FakeApi implements Api {
   sectionsList: Section[] = [makeSection(), makeSection({ id: "external", label: "External", type_filters: false })];
   rowsHandler: (req: GridRequest) => Promise<GridWindow> = async (req) => windowFor(req, this.total);
   sourceText = "";
+  countsOverride: { id: string; count: number }[] | null = null;
   startError: Error | null = null;
   opens: string[] = [];
   update: UpdateSettings = { enabled: true, endpoint: "https://updates.invalid/x.json", configured: false };
@@ -464,7 +465,7 @@ export class FakeApi implements Api {
   }
   async counts(id: string) {
     this.rec("counts", id);
-    return [{ id: "all", count: this.total }];
+    return this.countsOverride ?? [{ id: "all", count: this.total }];
   }
   async details(): Promise<never> {
     throw new Error("not in this test");

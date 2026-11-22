@@ -174,7 +174,7 @@ function ScoreSummary({ r }: { r: ReportPreview }) {
   );
 }
 
-function CategoryRow({ c }: { c: CategoryResult }) {
+export function CategoryRow({ c }: { c: CategoryResult }) {
   const pct = c.score != null ? Math.max(0, Math.min(100, c.score)) : 0;
   return (
     <li>

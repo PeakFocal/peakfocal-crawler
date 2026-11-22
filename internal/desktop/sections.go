@@ -12,6 +12,8 @@ import (
 const (
 	GroupCrawl    = "crawl"
 	GroupAnalysis = "analysis"
+	// GroupOverview is the first entry, shown without a heading.
+	GroupOverview = "overview"
 	// GroupPage holds the screens about the selected URL.
 	GroupPage = "page"
 )
@@ -19,6 +21,7 @@ const (
 // Screens.
 const (
 	ScreenGrid       = "grid"
+	ScreenOverview   = "overview"
 	ScreenFindings   = "findings"
 	ScreenStructure  = "structure"
 	ScreenDuplicates = "duplicates"
@@ -66,6 +69,7 @@ func Sections() []Section {
 	html := []query.Cond{cond("is_internal", query.OpEq, true), cond("content_type", query.OpPrefix, "text/html")}
 	byID := []query.Sort{{Field: "id"}}
 	out := []Section{
+		{ID: "overview", Label: "Overview", Group: GroupOverview, Screen: ScreenOverview},
 		{ID: "all", Label: "All URLs", Group: GroupCrawl, View: query.ViewURLs, Columns: pageColumns, InspectField: "url", TypeFilters: true, sort: byID},
 		{ID: "internal_html", Label: "Internal HTML", Group: GroupCrawl, View: query.ViewURLs, Columns: pageColumns, InspectField: "url", conds: html, sort: byID},
 		{ID: "external", Label: "External", Group: GroupCrawl, View: query.ViewURLs, InspectField: "url", TypeFilters: true,

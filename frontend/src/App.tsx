@@ -9,6 +9,7 @@ import { Workspace } from "./workspace/Workspace";
 
 /** Navigation entries the View menu's shortcuts open. */
 export const menuSections: Record<string, string> = {
+  view_overview: "overview",
   view_urls: "all",
   view_issues: "issues",
   view_compare: "compare",

@@ -23,7 +23,13 @@ export function FindingsScreen() {
   const crawlState = useApp((s) => s.crawl?.state ?? "");
   const [severity, setSeverity] = useState("");
   const [offset, setOffset] = useState(0);
-  const [selected, setSelected] = useState<number | null>(null);
+  // An issue linked from the Overview opens selected.
+  const focusId = useGrid((s) => s.findingFocus);
+  const focusFinding = useGrid((s) => s.focusFinding);
+  const [selected, setSelected] = useState<number | null>(focusId);
+  useEffect(() => {
+    if (focusId !== null) focusFinding(null);
+  }, [focusId, focusFinding]);
   const key = crawlId ? `${crawlId}|${severity}|${offset}|${crawlState}` : null;
   const list = useLoad<FindingsList>(key, () => api.findings(crawlId ?? "", severity, offset, PAGE));
   const items = list?.state === "ready" ? (list.value.items ?? []) : [];

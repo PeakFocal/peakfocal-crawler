@@ -50,7 +50,8 @@ export interface GridState {
   error: string | null;
   selected: Selection | null;
 
-  attach(crawlId: CrawlID): Promise<void>;
+  /** initial is the section the crawl opens on (the Overview for a finished crawl). */
+  attach(crawlId: CrawlID, initial?: string): Promise<void>;
   detach(): void;
   /** Top-level navigation (the side list): starts a fresh trail. */
   setSection(id: string): void;
@@ -58,6 +59,9 @@ export interface GridState {
   open(id: string): void;
   /** Returns to the view the last drill-in came from, with its selection. */
   back(): void;
+  /** The issue the Issues screen opens on, set by a link from the Overview. */
+  findingFocus: number | null;
+  focusFinding(id: number | null): void;
   /** Where Back goes, or null when the current view was not reached by a drill-in. */
   trail: TrailEntry[];
   setTypeFilter(id: string): void;
@@ -173,6 +177,7 @@ export function createGridStore(api: Api, cache = new WindowCache()) {
       typeFilters: [],
       sectionId: "all",
       trail: [],
+      findingFocus: null,
       typeFilter: "all",
       search: "",
       sort: [],
@@ -186,10 +191,19 @@ export function createGridStore(api: Api, cache = new WindowCache()) {
       error: null,
       selected: null,
 
-      async attach(crawlId) {
+      async attach(crawlId, initial = "all") {
         get().detach();
         const token = ++attachToken;
-        set({ crawlId, sectionId: "all", trail: [], typeFilter: "all", search: "", sort: [], selected: null });
+        set({
+          crawlId,
+          sectionId: initial,
+          trail: [],
+          findingFocus: null,
+          typeFilter: "all",
+          search: "",
+          sort: [],
+          selected: null,
+        });
         try {
           const [sections, typeFilters] = await Promise.all([api.sections(), api.typeFilters()]);
           if (token !== attachToken) return;
@@ -251,6 +265,10 @@ export function createGridStore(api: Api, cache = new WindowCache()) {
         if (next?.screen === "grid" || prev?.screen === "grid") requery();
         if (keep) set({ selected });
         void loadFields();
+      },
+
+      focusFinding(id) {
+        set({ findingFocus: id });
       },
 
       focus(url) {

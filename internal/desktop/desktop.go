@@ -54,6 +54,7 @@ const (
 	MenuClose          = "close"
 	MenuProfiles       = "profiles"
 	MenuSettings       = "settings"
+	MenuViewOverview   = "view_overview"
 	MenuViewURLs       = "view_urls"
 	MenuViewIssues     = "view_issues"
 	MenuViewCompare    = "view_compare"
@@ -68,7 +69,7 @@ const (
 
 // MenuActions lists every menu action, for the interface's handler.
 func MenuActions() []string {
-	return []string{MenuNewCrawl, MenuOpen, MenuExport, MenuClose, MenuProfiles, MenuSettings, MenuViewURLs, MenuViewIssues,
+	return []string{MenuNewCrawl, MenuOpen, MenuExport, MenuClose, MenuProfiles, MenuSettings, MenuViewOverview, MenuViewURLs, MenuViewIssues,
 		MenuViewCompare, MenuViewAgent, MenuViewAIAccess, MenuViewReport, MenuViewStructure, MenuViewDuplicates, MenuShortcuts, MenuAbout}
 }
 

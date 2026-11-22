@@ -372,6 +372,7 @@ export const shortcuts: [string, string][] = [
   ["Ctrl+E", "Export"],
   ["Ctrl+W", "Close the crawl"],
   ["Ctrl+,", "Settings"],
+  ["Ctrl+0", "Overview"],
   ["Ctrl+1", "All URLs"],
   ["Ctrl+2", "Issues"],
   ["Ctrl+3", "Raw vs rendered"],

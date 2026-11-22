@@ -9,6 +9,7 @@ export function Nav() {
   const current = useGrid((s) => s.sectionId);
   const setSection = useGrid((s) => s.setSection);
   const groups: [string, string][] = [
+    ["overview", ""],
     ["crawl", "Crawl data"],
     ["analysis", "Analysis"],
     ["page", "Selected page"],
@@ -17,7 +18,9 @@ export function Nav() {
     <nav aria-label="Views" className="h-full overflow-y-auto bg-surface px-3 py-4">
       {groups.map(([g, title]) => (
         <div key={g} className="mb-5">
-          <h2 className="mb-2 px-3 text-xs font-semibold tracking-wider text-muted uppercase">{title}</h2>
+          {title ? (
+            <h2 className="mb-2 px-3 text-xs font-semibold tracking-wider text-muted uppercase">{title}</h2>
+          ) : null}
           <ul>
             {sections
               .filter((s) => s.group === g)

@@ -1,20 +1,23 @@
 // SPDX-License-Identifier: Apache-2.0
-import { useEffect } from "react";
+import { useEffect, useRef } from "react";
 import { Group, Panel, Separator } from "react-resizable-panels";
 import { AgentScreen } from "../analysis/AgentScreen";
 import { AIAccessScreen } from "../analysis/AIAccessScreen";
 import { CompareScreen } from "../analysis/CompareScreen";
 import { DuplicatesScreen } from "../analysis/DuplicatesScreen";
 import { FindingsScreen } from "../analysis/FindingsScreen";
+import { OverviewScreen } from "../analysis/OverviewScreen";
 import { ReportScreen } from "../analysis/ReportScreen";
 import { StructureScreen } from "../analysis/StructureScreen";
 import { Notice } from "../components/Notice";
-import { useApp, useGrid, useGridStore } from "../store/context";
+import { useApp, useAppStore, useGrid, useGridStore } from "../store/context";
 import { GridPane } from "./GridPane";
 import { Inspector } from "./Inspector";
 import { Nav } from "./Nav";
 import { StatusBar } from "./StatusBar";
 import { TopBar } from "./TopBar";
+
+const busyStates = ["running", "pausing", "stopping", "analysing"];
 
 function Handle() {
   return <Separator className="w-px bg-border transition-colors hover:bg-accent data-[separator=active]:bg-accent" />;
@@ -23,6 +26,8 @@ function Handle() {
 /** The screen of a navigation entry that is not a grid. */
 function AnalysisScreen({ screen }: { screen: string }) {
   switch (screen) {
+    case "overview":
+      return <OverviewScreen />;
     case "findings":
       return <FindingsScreen />;
     case "compare":
@@ -45,6 +50,8 @@ function AnalysisScreen({ screen }: { screen: string }) {
 export function Workspace() {
   const crawlId = useApp((s) => s.crawl?.id);
   const grid = useGridStore();
+  const app = useAppStore();
+  const crawlState = useApp((s) => s.crawl?.state);
   const screen = useGrid((s) => s.section()?.screen ?? "grid");
 
   // Alt+Left is Back, as in a browser; the visible control is BackButton.
@@ -61,9 +68,23 @@ export function Workspace() {
 
   useEffect(() => {
     if (!crawlId) return;
-    void grid.getState().attach(crawlId);
+    // A crawl that is working opens on its URLs, to watch them arrive; any
+    // other (a crawl opened from disk, a paused or finished one) on the Overview.
+    const working = busyStates.includes(app.getState().crawl?.state ?? "");
+    void grid.getState().attach(crawlId, working ? "all" : "overview");
     return () => grid.getState().detach();
-  }, [crawlId, grid]);
+  }, [crawlId, grid, app]);
+
+  // When the crawl finishes, show the Overview, unless the reader has
+  // already gone somewhere on purpose (anything but the URL list).
+  const wasWorking = useRef(false);
+  useEffect(() => {
+    const working = busyStates.includes(crawlState ?? "");
+    if (wasWorking.current && crawlState === "complete" && grid.getState().sectionId === "all") {
+      grid.getState().setSection("overview");
+    }
+    wasWorking.current = working;
+  }, [crawlState, grid]);
 
   return (
     <div className="flex h-full flex-col">

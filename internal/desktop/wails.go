@@ -96,6 +96,7 @@ func Menu(app *application.App, em Emitter) *application.Menu {
 		m.AddRole(application.EditMenu)
 	}
 	view := m.AddSubmenu("View")
+	view.Add("Overview").SetAccelerator("CmdOrCtrl+0").OnClick(act(MenuViewOverview))
 	view.Add("All URLs").SetAccelerator("CmdOrCtrl+1").OnClick(act(MenuViewURLs))
 	view.Add("Issues").SetAccelerator("CmdOrCtrl+2").OnClick(act(MenuViewIssues))
 	view.Add("Raw vs rendered").SetAccelerator("CmdOrCtrl+3").OnClick(act(MenuViewCompare))
