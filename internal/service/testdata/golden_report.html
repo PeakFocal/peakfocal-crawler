@@ -1,0 +1,1411 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'">
+<title>AI Readiness Audit: fixture</title>
+<style>
+:root{color-scheme:light;--fg:#1b1f24;--muted:#4a5560;--line:#c9d1d9;--bg:#ffffff;--soft:#f3f5f7;--accent:#0b5cad;--bar:#1f6f43}
+*{box-sizing:border-box}
+body{margin:0;font:16px/1.55 system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;color:var(--fg);background:var(--bg)}
+.skip{position:absolute;left:-9999px}.skip:focus{left:1rem;top:1rem;background:#fff;padding:.5rem;border:2px solid var(--accent)}
+header,main,footer{max-width:62rem;margin:0 auto;padding:0 1.25rem}
+header{padding-top:1.5rem;border-bottom:1px solid var(--line)}
+h1{font-size:1.75rem;margin:.25rem 0 .5rem}h2{font-size:1.4rem;margin-top:2.5rem;border-bottom:1px solid var(--line);padding-bottom:.25rem}
+h3{font-size:1.15rem;margin-top:1.75rem}h4{font-size:1.02rem;margin-top:1.5rem}
+a{color:var(--accent)}a:focus{outline:3px solid var(--accent);outline-offset:2px}
+code{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:.9em;background:var(--soft);padding:.05em .3em;border-radius:3px;overflow-wrap:anywhere;word-break:break-word}
+table{border-collapse:collapse;width:100%;margin:.75rem 0;font-size:.95rem}
+caption{text-align:left;font-weight:600;padding:.25rem 0}
+th,td{border:1px solid var(--line);padding:.4rem .5rem;text-align:left;vertical-align:top}
+th{background:var(--soft)}
+.score{display:flex;align-items:center;gap:1.25rem;margin:1rem 0;padding:1rem;border:2px solid var(--line);border-radius:6px}
+.score .value{font-size:2.6rem;font-weight:700}
+.bar{height:.75rem;background:var(--soft);border:1px solid var(--line);border-radius:3px;width:12rem}
+.bar span{display:block;height:100%;background:var(--bar)}
+.note{color:var(--muted)}
+.finding{border-left:4px solid var(--line);padding-left:1rem;margin:1rem 0}
+.sev-error{border-left-color:#a4161a}.sev-warning{border-left-color:#9a6700}.sev-notice{border-left-color:#57606a}
+dl.meta{display:grid;grid-template-columns:max-content 1fr;gap:.2rem 1rem;margin:.5rem 0}dl.meta dt{font-weight:600}dl.meta dd{margin:0}
+nav ol{columns:2}
+@media print{.skip,nav{display:none}h2{break-before:auto}.finding{break-inside:avoid}}
+</style>
+</head>
+<body>
+<a class="skip" href="#main">Skip to the report</a>
+<header>
+<p class="note">Sitewise Crawler AI Readiness Audit</p>
+<h1>AI Readiness Audit: <code>fixture</code></h1>
+<p>Site: <code>{{BASE}}/</code>. Generated at {{TIME}} by Sitewise Crawler dev.</p>
+<nav aria-label="Sections"><ol>
+<li><a href="#summary">Summary and score</a></li><li><a href="#quick-wins">Quick wins</a></li><li><a href="#blockers">Blockers</a></li>
+<li><a href="#findings">Findings by category</a></li><li><a href="#inferred">Inferred assessments</a></li>
+<li><a href="#actions">Prioritised action list</a></li><li><a href="#method">Methodology and limitations</a></li>
+</ol></nav>
+</header>
+<main id="main">
+<section aria-labelledby="summary">
+<h2 id="summary">1. Summary and score</h2>
+<div class="score" role="group" aria-label="AI Readiness score">
+<div class="value">75<span class="note"> / 100</span></div>
+<div class="bar" aria-hidden="true"><span style="width:75%"></span></div>
+<div>AI Readiness score<br><span class="note">Coverage 81%; rubric version 1 (embedded), Proposed, pending owner approval</span></div>
+</div>
+<p>This crawl fetched 158 internal URLs, 132 of them HTML pages that answered successfully. It produced 43 findings: 5 errors, 19 warnings and 19 notices.</p>
+<p>The AI Readiness score summarises four areas: whether AI crawlers may fetch the site, whether its content can be extracted as text, whether it carries structured data, and whether its pages can be found through internal links and sitemaps. 20 technical findings (titles, descriptions, images, hreflang and similar) are counted beside the score and do not change it.</p>
+<p>Start with the blockers (section 3), then the quick wins (section 2). Every finding says why it matters, how to fix it and how to confirm the fix with a new crawl.</p>
+<p>The score is this tool&#39;s own diagnostic framework. It predicts neither search rankings nor AI citations.</p>
+
+<table>
+<caption>Score by category</caption>
+<thead><tr><th scope="col">Category</th><th scope="col">Weight</th><th scope="col">Score</th><th scope="col">Checks assessed</th><th scope="col">Coverage</th></tr></thead>
+<tbody>
+<tr><th scope="row">AI crawler access</th><td>30</td><td>61</td><td>7 of 7</td><td>100%</td></tr>
+<tr><th scope="row">Content extractability</th><td>30</td><td>85</td><td>6 of 15</td><td>46%</td></tr>
+<tr><th scope="row">Structured data</th><td>15</td><td>52</td><td>2 of 2</td><td>100%</td></tr>
+<tr><th scope="row">Internal discoverability</th><td>25</td><td>93</td><td>11 of 12</td><td>90%</td></tr>
+</tbody>
+</table>
+<p>Technical findings (not in the score): 20 (0 errors, 7 warnings, 13 notices).</p>
+<h3>Checks not assessed</h3>
+<p>These checks could not run on this crawl. They count as not assessed, not as failed, and are left out of the score.</p>
+<table><caption>Checks not assessed</caption>
+<thead><tr><th scope="col">Check</th><th scope="col">Category</th><th scope="col">Why it was not assessed</th></tr></thead>
+<tbody>
+<tr><td>MIXED_CONTENT: https page loads scripts, stylesheets or frames over plain http</td><td>Content extractability</td><td>no HTML page was fetched over https (mixed content applies to https pages only)</td></tr>
+<tr><td>BLOCKED_RESOURCES: robots.txt blocks resources the page loads</td><td>Content extractability</td><td>no page was rendered (rendering off or failed)</td></tr>
+<tr><td>TITLE_CHANGED_BY_JS: JavaScript changes the title</td><td>Content extractability</td><td>no page was rendered (rendering off or failed)</td></tr>
+<tr><td>H1_CHANGED_BY_JS: JavaScript changes the main heading</td><td>Content extractability</td><td>no page was rendered (rendering off or failed)</td></tr>
+<tr><td>CANONICAL_CHANGED_BY_JS: JavaScript changes or removes the canonical URL</td><td>Content extractability</td><td>no page was rendered (rendering off or failed)</td></tr>
+<tr><td>ROBOTS_CHANGED_BY_JS: JavaScript changes or removes the robots meta tag</td><td>Content extractability</td><td>no page was rendered (rendering off or failed)</td></tr>
+<tr><td>AX_UNNAMED_CONTROL: Rendered page has controls without an accessible name</td><td>Content extractability</td><td>no accessibility tree was checked (needs rendering)</td></tr>
+<tr><td>AX_UNLABELLED_FIELD: Rendered page has form fields without a label</td><td>Content extractability</td><td>no accessibility tree was checked (needs rendering)</td></tr>
+<tr><td>AX_CLICK_NON_INTERACTIVE: Rendered page has click handlers on non-interactive elements</td><td>Content extractability</td><td>no accessibility tree was checked (needs rendering)</td></tr>
+<tr><td>LINKS_ONLY_AFTER_JS: Page has links that exist only after JavaScript runs</td><td>Internal discoverability</td><td>no page was rendered (rendering off or failed)</td></tr>
+</tbody></table>
+
+</section>
+
+<section aria-labelledby="quick-wins">
+<h2 id="quick-wins">2. Quick wins</h2>
+<div class="finding sev-warning">
+<h3>AI_SEARCH_BLOCKED_TRAINING_ALLOWED: robots.txt blocks a vendor&#39;s AI search crawler but allows its training crawler</h3>
+<dl class="meta">
+<dt>What we found</dt><dd><code>robots.txt disallows Anthropic&#39;s AI search crawler Claude-SearchBot at the site root (/) but allows its model-training crawler ClaudeBot there; this may be unintended, so check that it is what you want</code></dd>
+<dt>Why it matters</dt><dd>Vendors document separate user agents for model training and for AI search, and say each robots.txt setting is independent. This robots.txt disallows a vendor&#39;s AI search crawler at the site root (/) while allowing the same vendor&#39;s training crawler there; that combination is easy to produce by mixing up the tokens, so it may be unintended. Whether a crawler honours robots.txt is up to its operator.</dd>
+<dt>Fix</dt><dd>Decide per purpose which crawlers may fetch the site, then give each user agent the group you intend (for example allow the AI search crawler and disallow the training crawler).</dd>
+<dt>How to confirm</dt><dd>Re-crawl: the AI access matrix shows each vendor&#39;s crawlers with the access you intended.</dd>
+<dt>URLs affected</dt><dd>1, for example <code>{{BASE}}/</code></dd>
+<dt>Estimated score gain</dt><dd>about &#43;7.1 points</dd>
+</dl></div>
+<div class="finding sev-warning">
+<h3>TITLE_MISSING: Page has no title or an empty title</h3>
+<dl class="meta">
+<dt>What we found</dt><dd><code>Page has no title or an empty title (4 URLs)</code></dd>
+<dt>Why it matters</dt><dd>Google asks that every page has a title in the &lt;title&gt; element; it is a main source of the title link shown in search results.</dd>
+<dt>Fix</dt><dd>Add one &lt;title&gt; element in &lt;head&gt; with a concise, descriptive title for this page.</dd>
+<dt>How to confirm</dt><dd>Re-crawl: the page has a non-empty &lt;title&gt; in the raw HTML.</dd>
+<dt>URLs affected</dt><dd>4, for example <code>{{BASE}}/js/app</code></dd>
+<dt>Estimated score gain</dt><dd>about &#43;0.2 points</dd>
+</dl></div>
+
+</section>
+
+<section aria-labelledby="blockers">
+<h2 id="blockers">3. Blockers</h2>
+<div class="finding sev-error">
+<h3>SERVER_ERROR_5XX: Internal URL answers with a 5xx server error or 429</h3>
+<dl class="meta">
+<dt>What we found</dt><dd><code>Internal URL answers with a 5xx server error or 429 (4 URLs)</code></dd>
+<dt>Why it matters</dt><dd>Google ignores content from URLs that answer 5xx, slows its crawling of the site, and eventually drops indexed URLs that keep answering 5xx; it treats 429 as a server error too.</dd>
+<dt>Fix</dt><dd>Find out why the server fails for this URL (logs, timeouts, capacity) and make it answer 200 with the page, or a deliberate 404 or 410 if the page is gone.</dd>
+<dt>How to confirm</dt><dd>Re-crawl: the URL answers a status below 500 and not 429.</dd>
+<dt>URLs affected</dt><dd>4, for example <code>{{BASE}}/ratelimit/always</code></dd>
+<dt>Estimated score gain</dt><dd>about &#43;0.2 points</dd>
+</dl></div>
+<div class="finding sev-error">
+<h3>BROKEN_INTERNAL_LINK: Page links to an internal URL that answers with an error</h3>
+<dl class="meta">
+<dt>What we found</dt><dd><code>Page links to an internal URL that answers with an error (2 URLs)</code></dd>
+<dt>Why it matters</dt><dd>The linked URL answered this crawler with a 4xx or 5xx status or could not be fetched. Google does not use content from URLs that return 4xx or 5xx status codes, and visitors following the link reach an error.</dd>
+<dt>Fix</dt><dd>Point each link at a working URL (the moved page, or a related page), or restore the target; remove links to content that is gone.</dd>
+<dt>How to confirm</dt><dd>Re-crawl: no link on the page leads to an internal URL with status 400 or above or a fetch error.</dd>
+<dt>URLs affected</dt><dd>2, for example <code>{{BASE}}/</code></dd>
+<dt>Estimated score gain</dt><dd>about &#43;0.1 points</dd>
+</dl></div>
+<div class="finding sev-error">
+<h3>REDIRECT_LOOP: Internal URL is caught in a redirect loop</h3>
+<dl class="meta">
+<dt>What we found</dt><dd><code>Internal URL is caught in a redirect loop (3 URLs)</code></dd>
+<dt>Why it matters</dt><dd>The redirects lead back to a URL already visited, so no client reaches a page. RFC 9110 asks clients to detect and stop such loops, which means the URL never resolves.</dd>
+<dt>Fix</dt><dd>Break the loop: make one URL in the chain answer 200 with the content, and point the others at it.</dd>
+<dt>How to confirm</dt><dd>Re-crawl: following the redirects from this URL ends at a URL that answers 200.</dd>
+<dt>URLs affected</dt><dd>3, for example <code>{{BASE}}/redirect/loop-a</code></dd>
+<dt>Estimated score gain</dt><dd>about &#43;0.1 points</dd>
+</dl></div>
+<div class="finding sev-error">
+<h3>REDIRECT_TO_ERROR: Internal URL redirects to a URL that does not answer 2xx</h3>
+<dl class="meta">
+<dt>What we found</dt><dd><code>Internal URL redirects to a URL that does not answer 2xx (3 URLs)</code></dd>
+<dt>Why it matters</dt><dd>The redirect ends at a URL that answers with an error, cannot be fetched or stops redirecting nowhere (for example a redirect without a Location header or more than 10 hops); Google reports such failed redirections and indexes nothing for them.</dd>
+<dt>Fix</dt><dd>Point the redirect at a URL that answers 200, or answer 404 or 410 here if the content is gone.</dd>
+<dt>How to confirm</dt><dd>Re-crawl: the redirects from this URL end at a URL with a 2xx status.</dd>
+<dt>URLs affected</dt><dd>3, for example <code>{{BASE}}/redirect/no-location</code></dd>
+<dt>Estimated score gain</dt><dd>about &#43;0.1 points</dd>
+</dl></div>
+<div class="finding sev-error">
+<h3>CLIENT_ERROR_4XX: Internal URL answers with a 4xx client error</h3>
+<dl class="meta">
+<dt>What we found</dt><dd><code>Internal URL answers with a 4xx client error (3 URLs)</code></dd>
+<dt>Why it matters</dt><dd>Google does not index URLs that return a 4xx status code, and drops indexed URLs that start returning one. 429 is reported with server errors, as Google treats it that way.</dd>
+<dt>Fix</dt><dd>Restore the page, redirect it to its replacement with a 301 or 308, or remove the internal links and sitemap entries that lead to it.</dd>
+<dt>How to confirm</dt><dd>Re-crawl: the URL answers 2xx (or redirects to a 2xx page), or nothing on the site links to it any more.</dd>
+<dt>URLs affected</dt><dd>3, for example <code>{{BASE}}/does-not-exist</code></dd>
+<dt>Estimated score gain</dt><dd>about &#43;0.1 points</dd>
+</dl></div>
+
+</section>
+
+<section aria-labelledby="findings">
+<h2 id="findings">4. Findings by category</h2>
+
+<h3>Response codes and links</h3>
+<div class="finding sev-error">
+<h4 id="rule-BROKEN_INTERNAL_LINK">BROKEN_INTERNAL_LINK: Page links to an internal URL that answers with an error</h4>
+<dl class="meta">
+<dt>Severity</dt><dd>error</dd>
+<dt>Counts toward</dt><dd>AI Readiness score, Internal discoverability</dd>
+<dt>Effort and impact</dt><dd>effort low, impact high</dd>
+<dt>URLs affected</dt><dd>2</dd>
+
+<dt>What we found</dt><dd><code>Page links to an internal URL that answers with an error (2 URLs)</code></dd>
+<dt>Why it matters</dt><dd>The linked URL answered this crawler with a 4xx or 5xx status or could not be fetched. Google does not use content from URLs that return 4xx or 5xx status codes, and visitors following the link reach an error.</dd>
+<dt>Fix</dt><dd>Point each link at a working URL (the moved page, or a related page), or restore the target; remove links to content that is gone.</dd>
+<dt>How to confirm</dt><dd>Re-crawl: no link on the page leads to an internal URL with status 400 or above or a fetch error.</dd>
+<dt>Based on</dt><dd><a href="https://developers.google.com/crawling/docs/troubleshooting/http-status-codes">Google Crawling Infrastructure: How HTTP status codes, and network and DNS errors affect Google Search</a>; <a href="https://developers.google.com/search/docs/crawling-indexing/links-crawlable">Google Search Central: Link best practices for Google</a></dd>
+</dl>
+<p><strong>Example URLs</strong></p>
+<ul><li><code>{{BASE}}/</code></li><li><code>{{BASE}}/links/broken</code></li></ul>
+<table><caption>Evidence for BROKEN_INTERNAL_LINK</caption>
+<thead><tr><th scope="col">URL</th><th scope="col">Source</th><th scope="col">Field</th><th scope="col">Value</th></tr></thead><tbody>
+<tr><td><code>{{BASE}}/</code></td><td>raw</td><td>link</td><td><code>{{BASE}}/ratelimit/always (429)</code></td></tr>
+<tr><td><code>{{BASE}}/</code></td><td>raw</td><td>link</td><td><code>{{BASE}}/ratelimit/http-date (503)</code></td></tr>
+<tr><td><code>{{BASE}}/</code></td><td>raw</td><td>link</td><td><code>{{BASE}}/status/410 (410)</code></td></tr>
+<tr><td><code>{{BASE}}/</code></td><td>raw</td><td>link</td><td><code>{{BASE}}/status/503 (503)</code></td></tr>
+<tr><td><code>{{BASE}}/links/broken</code></td><td>raw</td><td>link</td><td><code>{{BASE}}/status/404 (404)</code></td></tr>
+<tr><td><code>{{BASE}}/links/broken</code></td><td>raw</td><td>link</td><td><code>{{BASE}}/status/500 (500)</code></td></tr>
+<tr><td><code>{{BASE}}/links/broken</code></td><td>raw</td><td>link</td><td><code>{{BASE}}/does-not-exist (404)</code></td></tr>
+</tbody></table>
+<p><strong>URLs by path pattern</strong> (Proposed): <code>{{BASE}}/</code> (1), <code>{{BASE}}/links/*</code> (1).</p>
+</div>
+<div class="finding sev-error">
+<h4 id="rule-CLIENT_ERROR_4XX">CLIENT_ERROR_4XX: Internal URL answers with a 4xx client error</h4>
+<dl class="meta">
+<dt>Severity</dt><dd>error</dd>
+<dt>Counts toward</dt><dd>AI Readiness score, Internal discoverability</dd>
+<dt>Effort and impact</dt><dd>effort medium, impact high</dd>
+<dt>URLs affected</dt><dd>3</dd>
+
+<dt>What we found</dt><dd><code>Internal URL answers with a 4xx client error (3 URLs)</code></dd>
+<dt>Why it matters</dt><dd>Google does not index URLs that return a 4xx status code, and drops indexed URLs that start returning one. 429 is reported with server errors, as Google treats it that way.</dd>
+<dt>Fix</dt><dd>Restore the page, redirect it to its replacement with a 301 or 308, or remove the internal links and sitemap entries that lead to it.</dd>
+<dt>How to confirm</dt><dd>Re-crawl: the URL answers 2xx (or redirects to a 2xx page), or nothing on the site links to it any more.</dd>
+<dt>Based on</dt><dd><a href="https://developers.google.com/crawling/docs/troubleshooting/http-status-codes">Google Crawling Infrastructure: How HTTP status codes, and network and DNS errors affect Google Search</a></dd>
+</dl>
+<p><strong>Example URLs</strong></p>
+<ul><li><code>{{BASE}}/does-not-exist</code></li><li><code>{{BASE}}/status/404</code></li><li><code>{{BASE}}/status/410</code></li></ul>
+<table><caption>Evidence for CLIENT_ERROR_4XX</caption>
+<thead><tr><th scope="col">URL</th><th scope="col">Source</th><th scope="col">Field</th><th scope="col">Value</th></tr></thead><tbody>
+<tr><td><code>{{BASE}}/does-not-exist</code></td><td>response</td><td>status</td><td><code>404</code></td></tr>
+<tr><td><code>{{BASE}}/status/404</code></td><td>response</td><td>status</td><td><code>404</code></td></tr>
+<tr><td><code>{{BASE}}/status/410</code></td><td>response</td><td>status</td><td><code>410</code></td></tr>
+</tbody></table>
+<p><strong>URLs by path pattern</strong> (Proposed): <code>{{BASE}}/status/*</code> (2), <code>{{BASE}}/does-not-exist</code> (1).</p>
+</div>
+<div class="finding sev-error">
+<h4 id="rule-REDIRECT_LOOP">REDIRECT_LOOP: Internal URL is caught in a redirect loop</h4>
+<dl class="meta">
+<dt>Severity</dt><dd>error</dd>
+<dt>Counts toward</dt><dd>AI Readiness score, Internal discoverability</dd>
+<dt>Effort and impact</dt><dd>effort low, impact high</dd>
+<dt>URLs affected</dt><dd>3</dd>
+
+<dt>What we found</dt><dd><code>Internal URL is caught in a redirect loop (3 URLs)</code></dd>
+<dt>Why it matters</dt><dd>The redirects lead back to a URL already visited, so no client reaches a page. RFC 9110 asks clients to detect and stop such loops, which means the URL never resolves.</dd>
+<dt>Fix</dt><dd>Break the loop: make one URL in the chain answer 200 with the content, and point the others at it.</dd>
+<dt>How to confirm</dt><dd>Re-crawl: following the redirects from this URL ends at a URL that answers 200.</dd>
+<dt>Based on</dt><dd><a href="https://www.rfc-editor.org/rfc/rfc9110.html#section-15.4">RFC 9110 HTTP Semantics, section 15.4 Redirection 3xx</a>; <a href="https://developers.google.com/crawling/docs/troubleshooting/http-status-codes">Google Crawling Infrastructure: How HTTP status codes, and network and DNS errors affect Google Search</a></dd>
+</dl>
+<p><strong>Example URLs</strong></p>
+<ul><li><code>{{BASE}}/redirect/loop-a</code></li><li><code>{{BASE}}/redirect/loop-b</code></li><li><code>{{BASE}}/redirect/self</code></li></ul>
+<table><caption>Evidence for REDIRECT_LOOP</caption>
+<thead><tr><th scope="col">URL</th><th scope="col">Source</th><th scope="col">Field</th><th scope="col">Value</th></tr></thead><tbody>
+<tr><td><code>{{BASE}}/redirect/loop-a</code></td><td>response</td><td>redirect_path</td><td><code>{{BASE}}/redirect/loop-a -&gt; {{BASE}}/redirect/loop-b -&gt; {{BASE}}/redirect/loop-a</code></td></tr>
+<tr><td><code>{{BASE}}/redirect/loop-b</code></td><td>response</td><td>redirect_path</td><td><code>{{BASE}}/redirect/loop-b -&gt; {{BASE}}/redirect/loop-a -&gt; {{BASE}}/redirect/loop-b</code></td></tr>
+<tr><td><code>{{BASE}}/redirect/self</code></td><td>response</td><td>redirect_path</td><td><code>{{BASE}}/redirect/self -&gt; {{BASE}}/redirect/self</code></td></tr>
+</tbody></table>
+<p><strong>URLs by path pattern</strong> (Proposed): <code>{{BASE}}/redirect/*</code> (3).</p>
+</div>
+<div class="finding sev-error">
+<h4 id="rule-REDIRECT_TO_ERROR">REDIRECT_TO_ERROR: Internal URL redirects to a URL that does not answer 2xx</h4>
+<dl class="meta">
+<dt>Severity</dt><dd>error</dd>
+<dt>Counts toward</dt><dd>AI Readiness score, Internal discoverability</dd>
+<dt>Effort and impact</dt><dd>effort low, impact high</dd>
+<dt>URLs affected</dt><dd>3</dd>
+
+<dt>What we found</dt><dd><code>Internal URL redirects to a URL that does not answer 2xx (3 URLs)</code></dd>
+<dt>Why it matters</dt><dd>The redirect ends at a URL that answers with an error, cannot be fetched or stops redirecting nowhere (for example a redirect without a Location header or more than 10 hops); Google reports such failed redirections and indexes nothing for them.</dd>
+<dt>Fix</dt><dd>Point the redirect at a URL that answers 200, or answer 404 or 410 here if the content is gone.</dd>
+<dt>How to confirm</dt><dd>Re-crawl: the redirects from this URL end at a URL with a 2xx status.</dd>
+<dt>Based on</dt><dd><a href="https://developers.google.com/crawling/docs/troubleshooting/http-status-codes">Google Crawling Infrastructure: How HTTP status codes, and network and DNS errors affect Google Search</a></dd>
+</dl>
+<p><strong>Example URLs</strong></p>
+<ul><li><code>{{BASE}}/redirect/no-location</code></li><li><code>{{BASE}}/redirect/to-404</code></li><li><code>{{BASE}}/redirect/too-many</code></li></ul>
+<table><caption>Evidence for REDIRECT_TO_ERROR</caption>
+<thead><tr><th scope="col">URL</th><th scope="col">Source</th><th scope="col">Field</th><th scope="col">Value</th></tr></thead><tbody>
+<tr><td><code>{{BASE}}/redirect/no-location</code></td><td>response</td><td>redirect</td><td><code>the redirect fails: redirect without a Location header</code></td></tr>
+<tr><td><code>{{BASE}}/redirect/to-404</code></td><td>response</td><td>redirect</td><td><code>{{BASE}}/status/404 answers 404</code></td></tr>
+<tr><td><code>{{BASE}}/redirect/too-many</code></td><td>response</td><td>redirect</td><td><code>the redirect fails: too many redirects</code></td></tr>
+</tbody></table>
+<p><strong>URLs by path pattern</strong> (Proposed): <code>{{BASE}}/redirect/*</code> (3).</p>
+</div>
+<div class="finding sev-error">
+<h4 id="rule-SERVER_ERROR_5XX">SERVER_ERROR_5XX: Internal URL answers with a 5xx server error or 429</h4>
+<dl class="meta">
+<dt>Severity</dt><dd>error</dd>
+<dt>Counts toward</dt><dd>AI Readiness score, AI crawler access</dd>
+<dt>Effort and impact</dt><dd>effort high, impact high</dd>
+<dt>URLs affected</dt><dd>4</dd>
+
+<dt>What we found</dt><dd><code>Internal URL answers with a 5xx server error or 429 (4 URLs)</code></dd>
+<dt>Why it matters</dt><dd>Google ignores content from URLs that answer 5xx, slows its crawling of the site, and eventually drops indexed URLs that keep answering 5xx; it treats 429 as a server error too.</dd>
+<dt>Fix</dt><dd>Find out why the server fails for this URL (logs, timeouts, capacity) and make it answer 200 with the page, or a deliberate 404 or 410 if the page is gone.</dd>
+<dt>How to confirm</dt><dd>Re-crawl: the URL answers a status below 500 and not 429.</dd>
+<dt>Based on</dt><dd><a href="https://developers.google.com/crawling/docs/troubleshooting/http-status-codes">Google Crawling Infrastructure: How HTTP status codes, and network and DNS errors affect Google Search</a></dd>
+</dl>
+<p><strong>Example URLs</strong></p>
+<ul><li><code>{{BASE}}/ratelimit/always</code></li><li><code>{{BASE}}/ratelimit/http-date</code></li><li><code>{{BASE}}/status/500</code></li><li><code>{{BASE}}/status/503</code></li></ul>
+<table><caption>Evidence for SERVER_ERROR_5XX</caption>
+<thead><tr><th scope="col">URL</th><th scope="col">Source</th><th scope="col">Field</th><th scope="col">Value</th></tr></thead><tbody>
+<tr><td><code>{{BASE}}/ratelimit/always</code></td><td>response</td><td>status</td><td><code>429</code></td></tr>
+<tr><td><code>{{BASE}}/ratelimit/http-date</code></td><td>response</td><td>status</td><td><code>503</code></td></tr>
+<tr><td><code>{{BASE}}/status/500</code></td><td>response</td><td>status</td><td><code>500</code></td></tr>
+<tr><td><code>{{BASE}}/status/503</code></td><td>response</td><td>status</td><td><code>503</code></td></tr>
+</tbody></table>
+<p><strong>URLs by path pattern</strong> (Proposed): <code>{{BASE}}/ratelimit/*</code> (2), <code>{{BASE}}/status/*</code> (2).</p>
+</div>
+<div class="finding sev-warning">
+<h4 id="rule-BROKEN_EXTERNAL_LINK">BROKEN_EXTERNAL_LINK: Page links to an external URL that answers with an error</h4>
+<dl class="meta">
+<dt>Severity</dt><dd>warning</dd>
+<dt>Counts toward</dt><dd>technical finding (not in the score)</dd>
+<dt>Effort and impact</dt><dd>effort low, impact low</dd>
+<dt>URLs affected</dt><dd>1</dd>
+
+<dt>What we found</dt><dd><code>The page links to 2 URL(s) that answer with an error, first: {{EXT}}/404 (404).</code></dd>
+<dt>Why it matters</dt><dd>The external URL answered this crawler with a 4xx or 5xx status or could not be fetched, so visitors following the link may reach an error page. Some sites refuse automated clients (401, 403 or 429), so check the URL in a browser before changing the link.</dd>
+<dt>Fix</dt><dd>Update each link to the external page&#39;s current address or remove it.</dd>
+<dt>How to confirm</dt><dd>Re-crawl with external link checks on: no link on the page leads to an external URL with status 400 or above or a fetch error.</dd>
+<dt>Based on</dt><dd><a href="https://developers.google.com/crawling/docs/troubleshooting/http-status-codes">Google Crawling Infrastructure: How HTTP status codes, and network and DNS errors affect Google Search</a>; <a href="https://developers.google.com/search/docs/crawling-indexing/links-crawlable">Google Search Central: Link best practices for Google</a></dd>
+</dl>
+<p><strong>Example URLs</strong></p>
+<ul><li><code>{{BASE}}/links/broken</code></li></ul>
+<table><caption>Evidence for BROKEN_EXTERNAL_LINK</caption>
+<thead><tr><th scope="col">URL</th><th scope="col">Source</th><th scope="col">Field</th><th scope="col">Value</th></tr></thead><tbody>
+<tr><td><code>{{BASE}}/links/broken</code></td><td>raw</td><td>link</td><td><code>{{EXT}}/404 (404)</code></td></tr>
+<tr><td><code>{{BASE}}/links/broken</code></td><td>raw</td><td>link</td><td><code>{{EXT}}/500 (500)</code></td></tr>
+</tbody></table>
+
+</div>
+<div class="finding sev-warning">
+<h4 id="rule-REDIRECT_CHAIN">REDIRECT_CHAIN: Internal URL redirects through a chain of redirects</h4>
+<dl class="meta">
+<dt>Severity</dt><dd>warning</dd>
+<dt>Counts toward</dt><dd>AI Readiness score, Internal discoverability</dd>
+<dt>Effort and impact</dt><dd>effort low, impact medium</dd>
+<dt>URLs affected</dt><dd>4</dd>
+<dt>Threshold</dt><dd>max_hops = 1 hops (a configurable default)</dd>
+<dt>What we found</dt><dd><code>Internal URL redirects through a chain of redirects (4 URLs)</code></dd>
+<dt>Why it matters</dt><dd>Each extra redirect adds latency for users, not every user agent follows long chains, and Googlebot follows at most 10 hops. Google advises redirecting to the final destination directly.</dd>
+<dt>Fix</dt><dd>Change the first redirect to point straight at the final URL, and update internal links to use the final URL.</dd>
+<dt>How to confirm</dt><dd>Re-crawl: the URL reaches its final URL in no more redirects than max_hops.</dd>
+<dt>Based on</dt><dd><a href="https://developers.google.com/search/docs/crawling-indexing/site-move-with-url-changes">Google Search Central: Site moves with URL changes (avoid chaining redirects)</a>; <a href="https://developers.google.com/crawling/docs/troubleshooting/http-status-codes">Google Crawling Infrastructure: How HTTP status codes, and network and DNS errors affect Google Search</a></dd>
+</dl>
+<p><strong>Example URLs</strong></p>
+<ul><li><code>{{BASE}}/redirect/chain-1</code></li><li><code>{{BASE}}/redirect/chain-2</code></li><li><code>{{BASE}}/redirect/hop/1</code></li><li><code>{{BASE}}/redirect/too-many</code></li></ul>
+<table><caption>Evidence for REDIRECT_CHAIN</caption>
+<thead><tr><th scope="col">URL</th><th scope="col">Source</th><th scope="col">Field</th><th scope="col">Value</th></tr></thead><tbody>
+<tr><td><code>{{BASE}}/redirect/chain-1</code></td><td>response</td><td>redirect_hops</td><td><code>3</code></td></tr>
+<tr><td><code>{{BASE}}/redirect/chain-1</code></td><td>response</td><td>final_url</td><td><code>{{BASE}}/redirect/final</code></td></tr>
+<tr><td><code>{{BASE}}/redirect/chain-2</code></td><td>response</td><td>redirect_hops</td><td><code>2</code></td></tr>
+<tr><td><code>{{BASE}}/redirect/chain-2</code></td><td>response</td><td>final_url</td><td><code>{{BASE}}/redirect/final</code></td></tr>
+<tr><td><code>{{BASE}}/redirect/hop/1</code></td><td>response</td><td>redirect_hops</td><td><code>11</code></td></tr>
+<tr><td><code>{{BASE}}/redirect/hop/1</code></td><td>response</td><td>final_url</td><td><code>{{BASE}}/about</code></td></tr>
+<tr><td><code>{{BASE}}/redirect/too-many</code></td><td>response</td><td>redirect_hops</td><td><code>11</code></td></tr>
+<tr><td><code>{{BASE}}/redirect/too-many</code></td><td>response</td><td>final_url</td><td><code>{{BASE}}/redirect/hop/11</code></td></tr>
+</tbody></table>
+<p><strong>URLs by path pattern</strong> (Proposed): <code>{{BASE}}/redirect/*</code> (4).</p>
+</div>
+<h3>Indexability</h3>
+<div class="finding sev-warning">
+<h4 id="rule-CANONICAL_TO_NON_200">CANONICAL_TO_NON_200: Canonical URL does not answer 200</h4>
+<dl class="meta">
+<dt>Severity</dt><dd>warning</dd>
+<dt>Counts toward</dt><dd>AI Readiness score, Internal discoverability</dd>
+<dt>Effort and impact</dt><dd>effort low, impact medium</dd>
+<dt>URLs affected</dt><dd>2</dd>
+
+<dt>What we found</dt><dd><code>Canonical URL does not answer 200 (2 URLs)</code></dd>
+<dt>Why it matters</dt><dd>The page names a canonical URL that redirects, answers with an error or cannot be fetched. Google does not index URLs that answer 4xx or 5xx, so the canonical signal points at a URL that cannot be the canonical page.</dd>
+<dt>Fix</dt><dd>Point rel=&#34;canonical&#34; at the final, working URL of the preferred page (status 200).</dd>
+<dt>How to confirm</dt><dd>Re-crawl: the canonical URL answers 200.</dd>
+<dt>Based on</dt><dd><a href="https://developers.google.com/search/docs/crawling-indexing/consolidate-duplicate-urls">Google Search Central: How to specify a canonical URL with rel=&#34;canonical&#34; and other methods</a>; <a href="https://developers.google.com/crawling/docs/troubleshooting/http-status-codes">Google Crawling Infrastructure: How HTTP status codes, and network and DNS errors affect Google Search</a></dd>
+</dl>
+<p><strong>Example URLs</strong></p>
+<ul><li><code>{{BASE}}/canonical/to-404</code></li><li><code>{{BASE}}/canonical/to-redirect</code></li></ul>
+<table><caption>Evidence for CANONICAL_TO_NON_200</caption>
+<thead><tr><th scope="col">URL</th><th scope="col">Source</th><th scope="col">Field</th><th scope="col">Value</th></tr></thead><tbody>
+<tr><td><code>{{BASE}}/canonical/to-404</code></td><td>raw</td><td>canonical</td><td><code>{{BASE}}/status/404 (answers 404)</code></td></tr>
+<tr><td><code>{{BASE}}/canonical/to-redirect</code></td><td>raw</td><td>canonical</td><td><code>{{BASE}}/redirect/301 (answers 301)</code></td></tr>
+</tbody></table>
+<p><strong>URLs by path pattern</strong> (Proposed): <code>{{BASE}}/canonical/*</code> (2).</p>
+</div>
+<div class="finding sev-warning">
+<h4 id="rule-CONFLICTING_CANONICALS">CONFLICTING_CANONICALS: Page names more than one canonical URL</h4>
+<dl class="meta">
+<dt>Severity</dt><dd>warning</dd>
+<dt>Counts toward</dt><dd>technical finding (not in the score)</dd>
+<dt>Effort and impact</dt><dd>effort low, impact medium</dd>
+<dt>URLs affected</dt><dd>2</dd>
+
+<dt>What we found</dt><dd><code>Page names more than one canonical URL (2 URLs)</code></dd>
+<dt>Why it matters</dt><dd>The page&#39;s rel=&#34;canonical&#34; links in the HTML head and HTTP Link headers name different URLs. Google asks not to specify different URLs as canonical for the same page using different techniques, so the page gives no clear preference.</dd>
+<dt>Fix</dt><dd>Keep one canonical URL: remove the extra rel=&#34;canonical&#34; links, or make the HTML and the HTTP header name the same URL.</dd>
+<dt>How to confirm</dt><dd>Re-crawl: every canonical link of the page names the same URL.</dd>
+<dt>Based on</dt><dd><a href="https://developers.google.com/search/docs/crawling-indexing/consolidate-duplicate-urls">Google Search Central: How to specify a canonical URL with rel=&#34;canonical&#34; and other methods</a></dd>
+</dl>
+<p><strong>Example URLs</strong></p>
+<ul><li><code>{{BASE}}/canonical/conflict-header</code></li><li><code>{{BASE}}/canonical/multiple</code></li></ul>
+<table><caption>Evidence for CONFLICTING_CANONICALS</caption>
+<thead><tr><th scope="col">URL</th><th scope="col">Source</th><th scope="col">Field</th><th scope="col">Value</th></tr></thead><tbody>
+<tr><td><code>{{BASE}}/canonical/conflict-header</code></td><td>raw</td><td>canonical</td><td><code>{{BASE}}/canonical/self</code></td></tr>
+<tr><td><code>{{BASE}}/canonical/conflict-header</code></td><td>header</td><td>canonical</td><td><code>{{BASE}}/canonical/target</code></td></tr>
+<tr><td><code>{{BASE}}/canonical/multiple</code></td><td>raw</td><td>canonical</td><td><code>{{BASE}}/canonical/target</code></td></tr>
+<tr><td><code>{{BASE}}/canonical/multiple</code></td><td>raw</td><td>canonical</td><td><code>{{BASE}}/canonical/self</code></td></tr>
+</tbody></table>
+<p><strong>URLs by path pattern</strong> (Proposed): <code>{{BASE}}/canonical/*</code> (2).</p>
+</div>
+<div class="finding sev-notice">
+<h4 id="rule-BLOCKED_BY_ROBOTS">BLOCKED_BY_ROBOTS: Internal URL is disallowed by robots.txt</h4>
+<dl class="meta">
+<dt>Severity</dt><dd>notice</dd>
+<dt>Counts toward</dt><dd>technical finding (not in the score)</dd>
+<dt>Effort and impact</dt><dd>effort low, impact medium</dd>
+<dt>URLs affected</dt><dd>6</dd>
+
+<dt>What we found</dt><dd><code>Internal URL is disallowed by robots.txt (6 URLs)</code></dd>
+<dt>Why it matters</dt><dd>robots.txt disallows crawling this URL for the user agent of the crawl, so crawlers that follow robots.txt for that agent do not fetch it. robots.txt controls crawling, not indexing: Google may still index a disallowed URL without its content.</dd>
+<dt>Fix</dt><dd>If the URL should be crawled, remove or narrow the matching Disallow line; to keep a page out of Google, use noindex on a crawlable page instead.</dd>
+<dt>How to confirm</dt><dd>Re-crawl: the URL is fetched, or the matching robots.txt line is still there because it is intended.</dd>
+<dt>Based on</dt><dd><a href="https://developers.google.com/search/docs/crawling-indexing/robots/intro">Google Search Central: Introduction to robots.txt</a>; <a href="https://www.rfc-editor.org/rfc/rfc9309.html">RFC 9309 Robots Exclusion Protocol</a></dd>
+</dl>
+<p><strong>Example URLs</strong></p>
+<ul><li><code>{{BASE}}/blocked-for-us/page</code></li><li><code>{{BASE}}/blog/drafts/secret</code></li><li><code>{{BASE}}/files/report.pdf</code></li><li><code>{{BASE}}/noindex/pdf.pdf</code></li><li><code>{{BASE}}/private/secret</code></li><li>and 1 more</li></ul>
+<table><caption>Evidence for BLOCKED_BY_ROBOTS</caption>
+<thead><tr><th scope="col">URL</th><th scope="col">Source</th><th scope="col">Field</th><th scope="col">Value</th></tr></thead><tbody>
+<tr><td><code>{{BASE}}/blocked-for-us/page</code></td><td>robots</td><td>robots_line</td><td><code>line 18: Disallow: /blocked-for-us/</code></td></tr>
+<tr><td><code>{{BASE}}/blog/drafts/secret</code></td><td>robots</td><td>robots_line</td><td><code>line 16: Disallow: /blog/drafts/</code></td></tr>
+<tr><td><code>{{BASE}}/files/report.pdf</code></td><td>robots</td><td>robots_line</td><td><code>line 15: Disallow: /*.pdf$</code></td></tr>
+<tr><td><code>{{BASE}}/noindex/pdf.pdf</code></td><td>robots</td><td>robots_line</td><td><code>line 15: Disallow: /*.pdf$</code></td></tr>
+<tr><td><code>{{BASE}}/private/secret</code></td><td>robots</td><td>robots_line</td><td><code>line 12: Disallow: /private/</code></td></tr>
+</tbody></table>
+<p><strong>URLs by path pattern</strong> (Proposed): <code>{{BASE}}/blocked-for-us/*</code> (1), <code>{{BASE}}/blog/*</code> (1), <code>{{BASE}}/files/*</code> (1), <code>{{BASE}}/noindex/*</code> (1), <code>{{BASE}}/private/*</code> (1), <code>{{BASE}}/search?*</code> (1).</p>
+</div>
+<div class="finding sev-notice">
+<h4 id="rule-CANONICALISED">CANONICALISED: Page names another URL as canonical</h4>
+<dl class="meta">
+<dt>Severity</dt><dd>notice</dd>
+<dt>Counts toward</dt><dd>technical finding (not in the score)</dd>
+<dt>Effort and impact</dt><dd>effort low, impact medium</dd>
+<dt>URLs affected</dt><dd>9</dd>
+
+<dt>What we found</dt><dd><code>Page names another URL as canonical (9 URLs)</code></dd>
+<dt>Why it matters</dt><dd>A rel=&#34;canonical&#34; link to another URL is a strong signal that the other URL should be the canonical one, so this URL is unlikely to be shown in search results. That is right for duplicates and a problem for pages meant to rank on their own.</dd>
+<dt>Fix</dt><dd>If this page should appear in search on its own, make its canonical point to itself; otherwise keep it and link internally to the canonical URL.</dd>
+<dt>How to confirm</dt><dd>Re-crawl: the page&#39;s canonical names the page itself, or still names the intended canonical URL.</dd>
+<dt>Based on</dt><dd><a href="https://developers.google.com/search/docs/crawling-indexing/consolidate-duplicate-urls">Google Search Central: How to specify a canonical URL with rel=&#34;canonical&#34; and other methods</a>; <a href="https://developers.google.com/search/docs/crawling-indexing/canonicalization">Google Search Central: What is URL canonicalization</a></dd>
+</dl>
+<p><strong>Example URLs</strong></p>
+<ul><li><code>{{BASE}}/canonical/chain-a</code></li><li><code>{{BASE}}/canonical/chain-b</code></li><li><code>{{BASE}}/canonical/external</code></li><li><code>{{BASE}}/canonical/header</code></li><li><code>{{BASE}}/canonical/relative</code></li><li>and 4 more</li></ul>
+<table><caption>Evidence for CANONICALISED</caption>
+<thead><tr><th scope="col">URL</th><th scope="col">Source</th><th scope="col">Field</th><th scope="col">Value</th></tr></thead><tbody>
+<tr><td><code>{{BASE}}/canonical/chain-a</code></td><td>raw</td><td>canonical</td><td><code>{{BASE}}/canonical/chain-b</code></td></tr>
+<tr><td><code>{{BASE}}/canonical/chain-b</code></td><td>raw</td><td>canonical</td><td><code>{{BASE}}/canonical/target</code></td></tr>
+<tr><td><code>{{BASE}}/canonical/external</code></td><td>raw</td><td>canonical</td><td><code>{{EXT}}/ok</code></td></tr>
+<tr><td><code>{{BASE}}/canonical/header</code></td><td>header</td><td>canonical</td><td><code>{{BASE}}/canonical/target</code></td></tr>
+<tr><td><code>{{BASE}}/canonical/relative</code></td><td>raw</td><td>canonical</td><td><code>{{BASE}}/canonical/target</code></td></tr>
+</tbody></table>
+<p><strong>URLs by path pattern</strong> (Proposed): <code>{{BASE}}/canonical/*</code> (9).</p>
+</div>
+<div class="finding sev-notice">
+<h4 id="rule-NOINDEX">NOINDEX: Page has a noindex rule</h4>
+<dl class="meta">
+<dt>Severity</dt><dd>notice</dd>
+<dt>Counts toward</dt><dd>technical finding (not in the score)</dd>
+<dt>Effort and impact</dt><dd>effort low, impact medium</dd>
+<dt>URLs affected</dt><dd>9</dd>
+
+<dt>What we found</dt><dd><code>Page has a noindex rule (9 URLs)</code></dd>
+<dt>Why it matters</dt><dd>A noindex rule in a robots meta tag or X-Robots-Tag header that applies to all crawlers or to Googlebot keeps the page out of Google Search. That is right for pages that should not appear in search and a problem for pages that should.</dd>
+<dt>Fix</dt><dd>If the page should appear in search, remove the noindex rule from the robots meta tag and the X-Robots-Tag header; otherwise no change is needed.</dd>
+<dt>How to confirm</dt><dd>Re-crawl: the page is indexable, or the noindex rule is still present because it is intended.</dd>
+<dt>Based on</dt><dd><a href="https://developers.google.com/search/docs/crawling-indexing/block-indexing">Google Search Central: Block search indexing with noindex</a>; <a href="https://developers.google.com/search/docs/crawling-indexing/robots-meta-tag">Google Search Central: Robots meta tag, data-nosnippet, and X-Robots-Tag specifications</a></dd>
+</dl>
+<p><strong>Example URLs</strong></p>
+<ul><li><code>{{BASE}}/js/noindex-removed</code></li><li><code>{{BASE}}/noindex/canonical-conflict</code></li><li><code>{{BASE}}/noindex/googlebot</code></li><li><code>{{BASE}}/noindex/header</code></li><li><code>{{BASE}}/noindex/header-and-meta</code></li><li>and 4 more</li></ul>
+<table><caption>Evidence for NOINDEX</caption>
+<thead><tr><th scope="col">URL</th><th scope="col">Source</th><th scope="col">Field</th><th scope="col">Value</th></tr></thead><tbody>
+<tr><td><code>{{BASE}}/js/noindex-removed</code></td><td>raw</td><td>meta_robots</td><td><code>noindex</code></td></tr>
+<tr><td><code>{{BASE}}/noindex/canonical-conflict</code></td><td>raw</td><td>meta_robots</td><td><code>noindex</code></td></tr>
+<tr><td><code>{{BASE}}/noindex/googlebot</code></td><td>raw</td><td>meta_robots</td><td><code>googlebot: noindex</code></td></tr>
+<tr><td><code>{{BASE}}/noindex/header</code></td><td>header</td><td>x_robots_tag</td><td><code>noindex</code></td></tr>
+<tr><td><code>{{BASE}}/noindex/header-and-meta</code></td><td>raw</td><td>meta_robots</td><td><code>noindex</code></td></tr>
+<tr><td><code>{{BASE}}/noindex/header-and-meta</code></td><td>header</td><td>x_robots_tag</td><td><code>nofollow</code></td></tr>
+</tbody></table>
+<p><strong>URLs by path pattern</strong> (Proposed): <code>{{BASE}}/noindex/*</code> (8), <code>{{BASE}}/js/*</code> (1).</p>
+</div>
+<h3>On-page content</h3>
+<div class="finding sev-warning">
+<h4 id="rule-CONTENT_DUPLICATE">CONTENT_DUPLICATE: Several indexable pages have exactly the same content</h4>
+<dl class="meta">
+<dt>Severity</dt><dd>warning</dd>
+<dt>Counts toward</dt><dd>technical finding (not in the score)</dd>
+<dt>Effort and impact</dt><dd>effort medium, impact medium</dd>
+<dt>URLs affected</dt><dd>12</dd>
+
+<dt>What we found</dt><dd><code>Several indexable pages have exactly the same content (12 URLs)</code></dd>
+<dt>Why it matters</dt><dd>When the same content is reachable at several URLs, Google picks one as canonical and treats the others as duplicates; without a canonical preference the site does not choose which URL is shown.</dd>
+<dt>Fix</dt><dd>Choose the preferred URL and point the duplicates at it with rel=&#34;canonical&#34; or a redirect, or make each page&#39;s content distinct.</dd>
+<dt>How to confirm</dt><dd>Re-crawl: no other indexable page has the same visible text.</dd>
+<dt>Based on</dt><dd><a href="https://developers.google.com/search/docs/crawling-indexing/canonicalization">Google Search Central: What is URL canonicalization</a>; <a href="https://developers.google.com/search/docs/crawling-indexing/consolidate-duplicate-urls">Google Search Central: How to specify a canonical URL with rel=&#34;canonical&#34; and other methods</a></dd>
+</dl>
+<p><strong>Example URLs</strong></p>
+<ul><li><code>{{BASE}}/about</code></li><li><code>{{BASE}}/about?utm_source=newsletter&amp;utm_medium=email</code></li><li><code>{{BASE}}/dup/page-1</code></li><li><code>{{BASE}}/dup/page-1?sort=asc</code></li><li><code>{{BASE}}/dup/page-2</code></li><li>and 7 more</li></ul>
+<table><caption>Evidence for CONTENT_DUPLICATE</caption>
+<thead><tr><th scope="col">URL</th><th scope="col">Source</th><th scope="col">Field</th><th scope="col">Value</th></tr></thead><tbody>
+<tr><td><code>{{BASE}}/about</code></td><td>raw</td><td>content_group</td><td><code>13</code></td></tr>
+<tr><td><code>{{BASE}}/about?utm_source=newsletter&amp;utm_medium=email</code></td><td>raw</td><td>content_group</td><td><code>13</code></td></tr>
+<tr><td><code>{{BASE}}/dup/page-1</code></td><td>raw</td><td>content_group</td><td><code>16</code></td></tr>
+<tr><td><code>{{BASE}}/dup/page-1?sort=asc</code></td><td>raw</td><td>content_group</td><td><code>16</code></td></tr>
+<tr><td><code>{{BASE}}/dup/page-2</code></td><td>raw</td><td>content_group</td><td><code>16</code></td></tr>
+</tbody></table>
+<p><strong>URLs by path pattern</strong> (Proposed): <code>{{BASE}}/markdown/*</code> (3), <code>{{BASE}}/dup/*</code> (2), <code>{{BASE}}/js/*</code> (2), <code>{{BASE}}/large/*</code> (2), <code>{{BASE}}/about</code> (1), <code>{{BASE}}/about?*</code> (1), <code>{{BASE}}/dup/*?*</code> (1).</p>
+</div>
+<div class="finding sev-warning">
+<h4 id="rule-TITLE_DUPLICATE">TITLE_DUPLICATE: Several indexable pages share the same title</h4>
+<dl class="meta">
+<dt>Severity</dt><dd>warning</dd>
+<dt>Counts toward</dt><dd>technical finding (not in the score)</dd>
+<dt>Effort and impact</dt><dd>effort medium, impact medium</dd>
+<dt>URLs affected</dt><dd>11</dd>
+
+<dt>What we found</dt><dd><code>Several indexable pages share the same title (11 URLs)</code></dd>
+<dt>Why it matters</dt><dd>Google asks for distinct text in the &lt;title&gt; element of each page and to avoid repeated or boilerplate titles, which make pages hard to tell apart in search results.</dd>
+<dt>Fix</dt><dd>Give each page a title that describes its own content; if the pages are duplicates, consolidate them with a canonical URL or a redirect.</dd>
+<dt>How to confirm</dt><dd>Re-crawl: no other indexable page has the same title.</dd>
+<dt>Based on</dt><dd><a href="https://developers.google.com/search/docs/appearance/title-link">Google Search Central: Influencing title links in Google Search</a></dd>
+</dl>
+<p><strong>Example URLs</strong></p>
+<ul><li><code>{{BASE}}/about</code></li><li><code>{{BASE}}/about?utm_source=newsletter&amp;utm_medium=email</code></li><li><code>{{BASE}}/dup/page-1</code></li><li><code>{{BASE}}/dup/page-1?sort=asc</code></li><li><code>{{BASE}}/dup/page-2</code></li><li>and 6 more</li></ul>
+<table><caption>Evidence for TITLE_DUPLICATE</caption>
+<thead><tr><th scope="col">URL</th><th scope="col">Source</th><th scope="col">Field</th><th scope="col">Value</th></tr></thead><tbody>
+<tr><td><code>{{BASE}}/about</code></td><td>raw</td><td>title</td><td><code>About Acme Widgets</code></td></tr>
+<tr><td><code>{{BASE}}/about?utm_source=newsletter&amp;utm_medium=email</code></td><td>raw</td><td>title</td><td><code>About Acme Widgets</code></td></tr>
+<tr><td><code>{{BASE}}/dup/page-1</code></td><td>raw</td><td>title</td><td><code>Duplicate page</code></td></tr>
+<tr><td><code>{{BASE}}/dup/page-1?sort=asc</code></td><td>raw</td><td>title</td><td><code>Duplicate page</code></td></tr>
+<tr><td><code>{{BASE}}/dup/page-2</code></td><td>raw</td><td>title</td><td><code>Duplicate page</code></td></tr>
+</tbody></table>
+<p><strong>URLs by path pattern</strong> (Proposed): <code>{{BASE}}/dup/*</code> (3), <code>{{BASE}}/markdown/*</code> (3), <code>{{BASE}}/large/*</code> (2), <code>{{BASE}}/about</code> (1), <code>{{BASE}}/about?*</code> (1), <code>{{BASE}}/dup/*?*</code> (1).</p>
+</div>
+<div class="finding sev-warning">
+<h4 id="rule-TITLE_MISSING">TITLE_MISSING: Page has no title or an empty title</h4>
+<dl class="meta">
+<dt>Severity</dt><dd>warning</dd>
+<dt>Counts toward</dt><dd>AI Readiness score, Content extractability</dd>
+<dt>Effort and impact</dt><dd>effort low, impact high</dd>
+<dt>URLs affected</dt><dd>4</dd>
+
+<dt>What we found</dt><dd><code>Page has no title or an empty title (4 URLs)</code></dd>
+<dt>Why it matters</dt><dd>Google asks that every page has a title in the &lt;title&gt; element; it is a main source of the title link shown in search results.</dd>
+<dt>Fix</dt><dd>Add one &lt;title&gt; element in &lt;head&gt; with a concise, descriptive title for this page.</dd>
+<dt>How to confirm</dt><dd>Re-crawl: the page has a non-empty &lt;title&gt; in the raw HTML.</dd>
+<dt>Based on</dt><dd><a href="https://developers.google.com/search/docs/appearance/title-link">Google Search Central: Influencing title links in Google Search</a></dd>
+</dl>
+<p><strong>Example URLs</strong></p>
+<ul><li><code>{{BASE}}/js/app</code></li><li><code>{{BASE}}/onpage/empty-title</code></li><li><code>{{BASE}}/onpage/no-title</code></li><li><code>{{BASE}}/onpage/whitespace-title</code></li></ul>
+<table><caption>Evidence for TITLE_MISSING</caption>
+<thead><tr><th scope="col">URL</th><th scope="col">Source</th><th scope="col">Field</th><th scope="col">Value</th></tr></thead><tbody>
+<tr><td><code>{{BASE}}/js/app</code></td><td>raw</td><td>title</td><td><code>&#34;&#34;</code></td></tr>
+<tr><td><code>{{BASE}}/onpage/empty-title</code></td><td>raw</td><td>title</td><td><code>&#34;&#34;</code></td></tr>
+<tr><td><code>{{BASE}}/onpage/no-title</code></td><td>raw</td><td>title</td><td><code>(none)</code></td></tr>
+<tr><td><code>{{BASE}}/onpage/whitespace-title</code></td><td>raw</td><td>title</td><td><code>&#34;&#34;</code></td></tr>
+</tbody></table>
+<p><strong>URLs by path pattern</strong> (Proposed): <code>{{BASE}}/onpage/*</code> (3), <code>{{BASE}}/js/*</code> (1).</p>
+</div>
+<div class="finding sev-notice">
+<h4 id="rule-DESCRIPTION_DUPLICATE">DESCRIPTION_DUPLICATE: Several indexable pages share the same meta description</h4>
+<dl class="meta">
+<dt>Severity</dt><dd>notice</dd>
+<dt>Counts toward</dt><dd>technical finding (not in the score)</dd>
+<dt>Effort and impact</dt><dd>effort medium, impact low</dd>
+<dt>URLs affected</dt><dd>9</dd>
+
+<dt>What we found</dt><dd><code>Several indexable pages share the same meta description (9 URLs)</code></dd>
+<dt>Why it matters</dt><dd>Google notes that identical or similar descriptions on every page of a site are not helpful when individual pages appear in search results, and asks for descriptions that describe each page.</dd>
+<dt>Fix</dt><dd>Write a description for each page from its own content, or generate one programmatically from page data.</dd>
+<dt>How to confirm</dt><dd>Re-crawl: no other indexable page has the same meta description.</dd>
+<dt>Based on</dt><dd><a href="https://developers.google.com/search/docs/appearance/snippet">Google Search Central: Control your snippets in search results</a></dd>
+</dl>
+<p><strong>Example URLs</strong></p>
+<ul><li><code>{{BASE}}/about</code></li><li><code>{{BASE}}/about?utm_source=newsletter&amp;utm_medium=email</code></li><li><code>{{BASE}}/dup/page-1</code></li><li><code>{{BASE}}/dup/page-1?sort=asc</code></li><li><code>{{BASE}}/dup/page-2</code></li><li>and 4 more</li></ul>
+<table><caption>Evidence for DESCRIPTION_DUPLICATE</caption>
+<thead><tr><th scope="col">URL</th><th scope="col">Source</th><th scope="col">Field</th><th scope="col">Value</th></tr></thead><tbody>
+<tr><td><code>{{BASE}}/about</code></td><td>raw</td><td>meta_description</td><td><code>Who we are and what the fixture site is for.</code></td></tr>
+<tr><td><code>{{BASE}}/about?utm_source=newsletter&amp;utm_medium=email</code></td><td>raw</td><td>meta_description</td><td><code>Who we are and what the fixture site is for.</code></td></tr>
+<tr><td><code>{{BASE}}/dup/page-1</code></td><td>raw</td><td>meta_description</td><td><code>This description is shared by duplicate pages.</code></td></tr>
+<tr><td><code>{{BASE}}/dup/page-1?sort=asc</code></td><td>raw</td><td>meta_description</td><td><code>This description is shared by duplicate pages.</code></td></tr>
+<tr><td><code>{{BASE}}/dup/page-2</code></td><td>raw</td><td>meta_description</td><td><code>This description is shared by duplicate pages.</code></td></tr>
+</tbody></table>
+<p><strong>URLs by path pattern</strong> (Proposed): <code>{{BASE}}/dup/*</code> (3), <code>{{BASE}}/markdown/*</code> (3), <code>{{BASE}}/about</code> (1), <code>{{BASE}}/about?*</code> (1), <code>{{BASE}}/dup/*?*</code> (1).</p>
+</div>
+<div class="finding sev-notice">
+<h4 id="rule-DESCRIPTION_MISSING">DESCRIPTION_MISSING: Page has no meta description</h4>
+<dl class="meta">
+<dt>Severity</dt><dd>notice</dd>
+<dt>Counts toward</dt><dd>technical finding (not in the score)</dd>
+<dt>Effort and impact</dt><dd>effort low, impact low</dd>
+<dt>URLs affected</dt><dd>14</dd>
+
+<dt>What we found</dt><dd><code>Page has no meta description (14 URLs)</code></dd>
+<dt>Why it matters</dt><dd>Google may use the meta description for the snippet in search results when it describes the page better than on-page text; without one, Google builds the snippet from the page content.</dd>
+<dt>Fix</dt><dd>Add a &lt;meta name=&#34;description&#34;&gt; with a short, specific summary of this page.</dd>
+<dt>How to confirm</dt><dd>Re-crawl: the page has a non-empty meta description.</dd>
+<dt>Based on</dt><dd><a href="https://developers.google.com/search/docs/appearance/snippet">Google Search Central: Control your snippets in search results</a></dd>
+</dl>
+<p><strong>Example URLs</strong></p>
+<ul><li><code>{{BASE}}/charset/header-wins</code></li><li><code>{{BASE}}/charset/http-equiv</code></li><li><code>{{BASE}}/charset/shift-jis</code></li><li><code>{{BASE}}/charset/utf8-bom</code></li><li><code>{{BASE}}/charset/windows-1252</code></li><li>and 9 more</li></ul>
+<table><caption>Evidence for DESCRIPTION_MISSING</caption>
+<thead><tr><th scope="col">URL</th><th scope="col">Source</th><th scope="col">Field</th><th scope="col">Value</th></tr></thead><tbody>
+<tr><td><code>{{BASE}}/charset/header-wins</code></td><td>raw</td><td>meta_description</td><td><code>(none)</code></td></tr>
+<tr><td><code>{{BASE}}/charset/http-equiv</code></td><td>raw</td><td>meta_description</td><td><code>(none)</code></td></tr>
+<tr><td><code>{{BASE}}/charset/shift-jis</code></td><td>raw</td><td>meta_description</td><td><code>(none)</code></td></tr>
+<tr><td><code>{{BASE}}/charset/utf8-bom</code></td><td>raw</td><td>meta_description</td><td><code>(none)</code></td></tr>
+<tr><td><code>{{BASE}}/charset/windows-1252</code></td><td>raw</td><td>meta_description</td><td><code>(none)</code></td></tr>
+</tbody></table>
+<p><strong>URLs by path pattern</strong> (Proposed): <code>{{BASE}}/charset/*</code> (5), <code>{{BASE}}/malformed/*</code> (3), <code>{{BASE}}/js/*</code> (2), <code>{{BASE}}/large/*</code> (2), <code>{{BASE}}/onpage/*</code> (2).</p>
+</div>
+<div class="finding sev-notice">
+<h4 id="rule-DESCRIPTION_TOO_LONG">DESCRIPTION_TOO_LONG: Meta description is longer than the configured maximum</h4>
+<dl class="meta">
+<dt>Severity</dt><dd>notice</dd>
+<dt>Counts toward</dt><dd>technical finding (not in the score)</dd>
+<dt>Effort and impact</dt><dd>effort low, impact low</dd>
+<dt>URLs affected</dt><dd>1</dd>
+<dt>Threshold</dt><dd>max_chars = 160 characters (a configurable default)</dd>
+<dt>What we found</dt><dd><code>The meta description has 287 characters (maximum 160).</code></dd>
+<dt>Why it matters</dt><dd>Snippets are truncated in search results as needed, so the end of a long description may not be shown.</dd>
+<dt>Fix</dt><dd>Put the most useful part of the description first and cut what is not needed.</dd>
+<dt>How to confirm</dt><dd>Re-crawl: the meta description has no more characters than max_chars.</dd>
+<dt>Based on</dt><dd><a href="https://developers.google.com/search/docs/appearance/snippet">Google Search Central: Control your snippets in search results</a></dd>
+</dl>
+<p><strong>Example URLs</strong></p>
+<ul><li><code>{{BASE}}/onpage/long-description</code></li></ul>
+<table><caption>Evidence for DESCRIPTION_TOO_LONG</caption>
+<thead><tr><th scope="col">URL</th><th scope="col">Source</th><th scope="col">Field</th><th scope="col">Value</th></tr></thead><tbody>
+<tr><td><code>{{BASE}}/onpage/long-description</code></td><td>raw</td><td>meta_description</td><td><code>This meta description runs on for far too long. This meta description runs on for far too long. This meta description runs on for far too long. This meta description runs on for far too long. This meta description runs on for far too long. This meta description runs on for far too long.</code></td></tr>
+</tbody></table>
+
+</div>
+<div class="finding sev-notice">
+<h4 id="rule-H1_MISSING">H1_MISSING: Page has no H1 heading</h4>
+<dl class="meta">
+<dt>Severity</dt><dd>notice</dd>
+<dt>Counts toward</dt><dd>AI Readiness score, Content extractability</dd>
+<dt>Effort and impact</dt><dd>effort low, impact medium</dd>
+<dt>URLs affected</dt><dd>6</dd>
+
+<dt>What we found</dt><dd><code>Page has no H1 heading (6 URLs)</code></dd>
+<dt>Why it matters</dt><dd>The W3C accessibility tutorial uses a rank 1 heading (&lt;h1&gt;) as the page&#39;s main heading, which helps screen reader users find the main content. Google&#39;s SEO Starter Guide recommends headings to help users navigate, and says the number and order of headings do not matter to Google Search.</dd>
+<dt>Fix</dt><dd>Mark up the page&#39;s main heading as &lt;h1&gt; with text that describes the page.</dd>
+<dt>How to confirm</dt><dd>Re-crawl: the page has an &lt;h1&gt; with text in the raw HTML.</dd>
+<dt>Based on</dt><dd><a href="https://www.w3.org/WAI/tutorials/page-structure/headings/">W3C WAI Tutorials: Headings</a>; <a href="https://developers.google.com/search/docs/fundamentals/seo-starter-guide">Google Search Central: SEO Starter Guide</a></dd>
+</dl>
+<p><strong>Example URLs</strong></p>
+<ul><li><code>{{BASE}}/js/app</code></li><li><code>{{BASE}}/js/framework-root</code></li><li><code>{{BASE}}/onpage/empty-h1</code></li><li><code>{{BASE}}/onpage/no-h1</code></li><li><code>{{BASE}}/redirect/js</code></li><li>and 1 more</li></ul>
+<table><caption>Evidence for H1_MISSING</caption>
+<thead><tr><th scope="col">URL</th><th scope="col">Source</th><th scope="col">Field</th><th scope="col">Value</th></tr></thead><tbody>
+<tr><td><code>{{BASE}}/js/app</code></td><td>raw</td><td>h1</td><td><code>(none)</code></td></tr>
+<tr><td><code>{{BASE}}/js/framework-root</code></td><td>raw</td><td>h1</td><td><code>(none)</code></td></tr>
+<tr><td><code>{{BASE}}/onpage/empty-h1</code></td><td>raw</td><td>h1</td><td><code>&#34;&#34;</code></td></tr>
+<tr><td><code>{{BASE}}/onpage/no-h1</code></td><td>raw</td><td>h1</td><td><code>(none)</code></td></tr>
+<tr><td><code>{{BASE}}/redirect/js</code></td><td>raw</td><td>h1</td><td><code>(none)</code></td></tr>
+</tbody></table>
+<p><strong>URLs by path pattern</strong> (Proposed): <code>{{BASE}}/js/*</code> (2), <code>{{BASE}}/onpage/*</code> (2), <code>{{BASE}}/redirect/*</code> (2).</p>
+</div>
+<div class="finding sev-notice">
+<h4 id="rule-H1_MULTIPLE">H1_MULTIPLE: Page has more than one H1 heading</h4>
+<dl class="meta">
+<dt>Severity</dt><dd>notice</dd>
+<dt>Counts toward</dt><dd>technical finding (not in the score)</dd>
+<dt>Effort and impact</dt><dd>effort low, impact low</dd>
+<dt>URLs affected</dt><dd>1</dd>
+
+<dt>What we found</dt><dd><code>The page has 3 &lt;h1&gt; elements.</code></dd>
+<dt>Why it matters</dt><dd>Several rank 1 headings make the main heading of the page unclear to screen reader users, who navigate by heading rank (W3C accessibility tutorial). Google&#39;s SEO Starter Guide says the number and order of headings do not matter to Google Search, so this is a structure check, not a ranking one.</dd>
+<dt>Fix</dt><dd>Keep one &lt;h1&gt; for the page&#39;s main heading and make the others lower-rank headings that nest under it.</dd>
+<dt>How to confirm</dt><dd>Re-crawl: the page has exactly one &lt;h1&gt;.</dd>
+<dt>Based on</dt><dd><a href="https://www.w3.org/WAI/tutorials/page-structure/headings/">W3C WAI Tutorials: Headings</a>; <a href="https://developers.google.com/search/docs/fundamentals/seo-starter-guide">Google Search Central: SEO Starter Guide</a></dd>
+</dl>
+<p><strong>Example URLs</strong></p>
+<ul><li><code>{{BASE}}/onpage/multiple-h1</code></li></ul>
+<table><caption>Evidence for H1_MULTIPLE</caption>
+<thead><tr><th scope="col">URL</th><th scope="col">Source</th><th scope="col">Field</th><th scope="col">Value</th></tr></thead><tbody>
+<tr><td><code>{{BASE}}/onpage/multiple-h1</code></td><td>raw</td><td>h1</td><td><code>First</code></td></tr>
+<tr><td><code>{{BASE}}/onpage/multiple-h1</code></td><td>raw</td><td>h1</td><td><code>Second</code></td></tr>
+<tr><td><code>{{BASE}}/onpage/multiple-h1</code></td><td>raw</td><td>h1</td><td><code>Third</code></td></tr>
+</tbody></table>
+
+</div>
+<div class="finding sev-notice">
+<h4 id="rule-HTML_LANG_MISSING">HTML_LANG_MISSING: Page does not declare its language</h4>
+<dl class="meta">
+<dt>Severity</dt><dd>notice</dd>
+<dt>Counts toward</dt><dd>AI Readiness score, Content extractability</dd>
+<dt>Effort and impact</dt><dd>effort low, impact medium</dd>
+<dt>URLs affected</dt><dd>11</dd>
+
+<dt>What we found</dt><dd><code>Page does not declare its language (11 URLs)</code></dd>
+<dt>Why it matters</dt><dd>The html element has no lang attribute (or an empty one) in the raw HTML or, when the page was rendered, in the rendered DOM, so the page&#39;s language cannot be programmatically determined. WCAG 2.2 success criterion 3.1.1 asks for it; screen readers, translation tools and software that processes the text use it to read the content correctly.</dd>
+<dt>Fix</dt><dd>Add the page&#39;s main language to the html element, for example &lt;html lang=&#34;en&#34;&gt;.</dd>
+<dt>How to confirm</dt><dd>Re-crawl: the page&#39;s html element has a non-empty lang attribute.</dd>
+<dt>Based on</dt><dd><a href="https://www.w3.org/WAI/WCAG22/Understanding/language-of-page.html">W3C WCAG 2.2: Understanding Success Criterion 3.1.1 Language of Page</a></dd>
+</dl>
+<p><strong>Example URLs</strong></p>
+<ul><li><code>{{BASE}}/charset/header-wins</code></li><li><code>{{BASE}}/charset/http-equiv</code></li><li><code>{{BASE}}/charset/utf8-bom</code></li><li><code>{{BASE}}/charset/windows-1252</code></li><li><code>{{BASE}}/large/chunked</code></li><li>and 6 more</li></ul>
+<table><caption>Evidence for HTML_LANG_MISSING</caption>
+<thead><tr><th scope="col">URL</th><th scope="col">Source</th><th scope="col">Field</th><th scope="col">Value</th></tr></thead><tbody>
+<tr><td><code>{{BASE}}/charset/header-wins</code></td><td>raw</td><td>html lang</td><td><code>absent</code></td></tr>
+<tr><td><code>{{BASE}}/charset/http-equiv</code></td><td>raw</td><td>html lang</td><td><code>absent</code></td></tr>
+<tr><td><code>{{BASE}}/charset/utf8-bom</code></td><td>raw</td><td>html lang</td><td><code>absent</code></td></tr>
+<tr><td><code>{{BASE}}/charset/windows-1252</code></td><td>raw</td><td>html lang</td><td><code>absent</code></td></tr>
+<tr><td><code>{{BASE}}/large/chunked</code></td><td>raw</td><td>html lang</td><td><code>absent</code></td></tr>
+</tbody></table>
+<p><strong>URLs by path pattern</strong> (Proposed): <code>{{BASE}}/malformed/*</code> (5), <code>{{BASE}}/charset/*</code> (4), <code>{{BASE}}/large/*</code> (2).</p>
+</div>
+<div class="finding sev-notice">
+<h4 id="rule-LOW_WORD_COUNT">LOW_WORD_COUNT: Page has fewer words than the configured minimum</h4>
+<dl class="meta">
+<dt>Severity</dt><dd>notice</dd>
+<dt>Counts toward</dt><dd>technical finding (not in the score)</dd>
+<dt>Effort and impact</dt><dd>effort high, impact medium</dd>
+<dt>URLs affected</dt><dd>91</dd>
+<dt>Threshold</dt><dd>min_words = 200 words (a configurable default)</dd>
+<dt>What we found</dt><dd><code>Page has fewer words than the configured minimum (91 URLs)</code></dd>
+<dt>Why it matters</dt><dd>Google states it has no preferred word count; its guidance asks whether content provides substantial, complete information. A page with very little text may not, so it is listed for review.</dd>
+<dt>Fix</dt><dd>Check whether the page fully serves its purpose; add the information a visitor needs, merge it with a related page, or keep it if it is complete as it is.</dd>
+<dt>How to confirm</dt><dd>Re-crawl: the page has at least min_words words of visible text, or a person has confirmed it is complete.</dd>
+<dt>Based on</dt><dd><a href="https://developers.google.com/search/docs/fundamentals/creating-helpful-content">Google Search Central: Creating helpful, reliable, people-first content</a></dd>
+</dl>
+<p><strong>Example URLs</strong></p>
+<ul><li><code>{{BASE}}/a11y/controls</code></li><li><code>{{BASE}}/about</code></li><li><code>{{BASE}}/about?utm_source=newsletter&amp;utm_medium=email</code></li><li><code>{{BASE}}/ai/content-usage</code></li><li><code>{{BASE}}/ai/content-usage-invalid</code></li><li>and 86 more</li></ul>
+<table><caption>Evidence for LOW_WORD_COUNT</caption>
+<thead><tr><th scope="col">URL</th><th scope="col">Source</th><th scope="col">Field</th><th scope="col">Value</th></tr></thead><tbody>
+<tr><td><code>{{BASE}}/a11y/controls</code></td><td>raw</td><td>word_count</td><td><code>136</code></td></tr>
+<tr><td><code>{{BASE}}/about</code></td><td>raw</td><td>word_count</td><td><code>196</code></td></tr>
+<tr><td><code>{{BASE}}/about?utm_source=newsletter&amp;utm_medium=email</code></td><td>raw</td><td>word_count</td><td><code>196</code></td></tr>
+<tr><td><code>{{BASE}}/ai/content-usage</code></td><td>raw</td><td>word_count</td><td><code>161</code></td></tr>
+<tr><td><code>{{BASE}}/ai/content-usage-invalid</code></td><td>raw</td><td>word_count</td><td><code>161</code></td></tr>
+</tbody></table>
+<p><strong>URLs by path pattern</strong> (Proposed): <code>{{BASE}}/onpage/*</code> (15), <code>{{BASE}}/js/*</code> (9), <code>{{BASE}}/gen/*</code> (7), <code>{{BASE}}/intl/*</code> (7), <code>{{BASE}}/blog/*</code> (6), <code>{{BASE}}/charset/*</code> (6), <code>{{BASE}}/malformed/*</code> (6), <code>{{BASE}}/structured/*</code> (6), <code>{{BASE}}/canonical/*</code> (5), <code>{{BASE}}/ai/*</code> (2), 18 more patterns.</p>
+</div>
+<div class="finding sev-notice">
+<h4 id="rule-TITLE_TOO_LONG">TITLE_TOO_LONG: Title is longer than the configured maximum</h4>
+<dl class="meta">
+<dt>Severity</dt><dd>notice</dd>
+<dt>Counts toward</dt><dd>technical finding (not in the score)</dd>
+<dt>Effort and impact</dt><dd>effort low, impact low</dd>
+<dt>URLs affected</dt><dd>1</dd>
+<dt>Threshold</dt><dd>max_chars = 60 characters (a configurable default)</dd>
+<dt>What we found</dt><dd><code>The title has 95 characters (maximum 60).</code></dd>
+<dt>Why it matters</dt><dd>Google advises against unnecessarily long or verbose titles; long titles are truncated in search results, so the end of the title may not be seen.</dd>
+<dt>Fix</dt><dd>Shorten the title to the words that describe the page, putting the most distinctive part first.</dd>
+<dt>How to confirm</dt><dd>Re-crawl: the title has no more characters than max_chars.</dd>
+<dt>Based on</dt><dd><a href="https://developers.google.com/search/docs/appearance/title-link">Google Search Central: Influencing title links in Google Search</a></dd>
+</dl>
+<p><strong>Example URLs</strong></p>
+<ul><li><code>{{BASE}}/onpage/long-title</code></li></ul>
+<table><caption>Evidence for TITLE_TOO_LONG</caption>
+<thead><tr><th scope="col">URL</th><th scope="col">Source</th><th scope="col">Field</th><th scope="col">Value</th></tr></thead><tbody>
+<tr><td><code>{{BASE}}/onpage/long-title</code></td><td>raw</td><td>title</td><td><code>An extremely long page title that keeps going well past any reasonable display width in results</code></td></tr>
+</tbody></table>
+
+</div>
+<div class="finding sev-notice">
+<h4 id="rule-TITLE_TOO_SHORT">TITLE_TOO_SHORT: Title is shorter than the configured minimum</h4>
+<dl class="meta">
+<dt>Severity</dt><dd>notice</dd>
+<dt>Counts toward</dt><dd>technical finding (not in the score)</dd>
+<dt>Effort and impact</dt><dd>effort low, impact low</dd>
+<dt>URLs affected</dt><dd>14</dd>
+<dt>Threshold</dt><dd>min_chars = 10 characters (a configurable default)</dd>
+<dt>What we found</dt><dd><code>Title is shorter than the configured minimum (14 URLs)</code></dd>
+<dt>Why it matters</dt><dd>Google asks for descriptive titles and gives vague descriptors such as &#34;Home&#34; as an example to avoid; a very short title rarely describes the page.</dd>
+<dt>Fix</dt><dd>Write a title that says what this page is about, so it can be told apart from other pages in search results.</dd>
+<dt>How to confirm</dt><dd>Re-crawl: the title has at least min_chars characters.</dd>
+<dt>Based on</dt><dd><a href="https://developers.google.com/search/docs/appearance/title-link">Google Search Central: Influencing title links in Google Search</a></dd>
+</dl>
+<p><strong>Example URLs</strong></p>
+<ul><li><code>{{BASE}}/blog/</code></li><li><code>{{BASE}}/caf%C3%A9</code></li><li><code>{{BASE}}/charset/shift-jis</code></li><li><code>{{BASE}}/malformed/nul-bytes</code></li><li><code>{{BASE}}/markdown/html-only</code></li><li>and 9 more</li></ul>
+<table><caption>Evidence for TITLE_TOO_SHORT</caption>
+<thead><tr><th scope="col">URL</th><th scope="col">Source</th><th scope="col">Field</th><th scope="col">Value</th></tr></thead><tbody>
+<tr><td><code>{{BASE}}/blog/</code></td><td>raw</td><td>title</td><td><code>Blog</code></td></tr>
+<tr><td><code>{{BASE}}/caf%C3%A9</code></td><td>raw</td><td>title</td><td><code>Café page</code></td></tr>
+<tr><td><code>{{BASE}}/charset/shift-jis</code></td><td>raw</td><td>title</td><td><code>日本語</code></td></tr>
+<tr><td><code>{{BASE}}/malformed/nul-bytes</code></td><td>raw</td><td>title</td><td><code>NUL�bytes</code></td></tr>
+<tr><td><code>{{BASE}}/markdown/html-only</code></td><td>raw</td><td>title</td><td><code>HTML only</code></td></tr>
+</tbody></table>
+<p><strong>URLs by path pattern</strong> (Proposed): <code>{{BASE}}/onpage/*</code> (3), <code>{{BASE}}/products/*</code> (2), <code>{{BASE}}/blog/</code> (1), <code>{{BASE}}/caf%C3%A9</code> (1), <code>{{BASE}}/charset/*</code> (1), <code>{{BASE}}/malformed/*</code> (1), <code>{{BASE}}/markdown/*</code> (1), <code>{{BASE}}/products/</code> (1), <code>{{BASE}}/redirects/</code> (1), <code>{{BASE}}/search?*</code> (1), 1 more patterns.</p>
+</div>
+<h3>Canonicals and international</h3>
+<div class="finding sev-warning">
+<h4 id="rule-HREFLANG_INVALID_LANG">HREFLANG_INVALID_LANG: hreflang value is not a language code Google supports</h4>
+<dl class="meta">
+<dt>Severity</dt><dd>warning</dd>
+<dt>Counts toward</dt><dd>technical finding (not in the score)</dd>
+<dt>Effort and impact</dt><dd>effort low, impact medium</dd>
+<dt>URLs affected</dt><dd>1</dd>
+
+<dt>What we found</dt><dd><code>3 hreflang value(s) are not language codes Google supports, first: english {{BASE}}/intl/en/.</code></dd>
+<dt>Why it matters</dt><dd>Google supports a language code in ISO 639-1 format, optionally with an ISO 15924 script (zh-Hant) and an officially assigned ISO 3166-1 Alpha 2 region (en-GB), or x-default. Other codes, such as es-419 or a country code alone, are not supported, and reserved region codes such as UK, EU or UN have no effect.</dd>
+<dt>Fix</dt><dd>Correct the value, for example en, en-GB, zh-Hant or x-default.</dd>
+<dt>How to confirm</dt><dd>Re-crawl: every hreflang value of the page is a language code Google supports, or x-default.</dd>
+<dt>Based on</dt><dd><a href="https://developers.google.com/search/docs/specialty/international/localized-versions">Google Search Central: Tell Google about localized versions of your page</a>; <a href="https://www.rfc-editor.org/rfc/rfc5646.html">RFC 5646 Tags for Identifying Languages (BCP 47)</a></dd>
+</dl>
+<p><strong>Example URLs</strong></p>
+<ul><li><code>{{BASE}}/intl/invalid</code></li></ul>
+<table><caption>Evidence for HREFLANG_INVALID_LANG</caption>
+<thead><tr><th scope="col">URL</th><th scope="col">Source</th><th scope="col">Field</th><th scope="col">Value</th></tr></thead><tbody>
+<tr><td><code>{{BASE}}/intl/invalid</code></td><td>raw</td><td>hreflang</td><td><code>english {{BASE}}/intl/en/</code></td></tr>
+<tr><td><code>{{BASE}}/intl/invalid</code></td><td>raw</td><td>hreflang</td><td><code>en-UK {{BASE}}/intl/en/</code></td></tr>
+<tr><td><code>{{BASE}}/intl/invalid</code></td><td>raw</td><td>hreflang</td><td><code>xx {{BASE}}/intl/fr/</code></td></tr>
+</tbody></table>
+
+</div>
+<div class="finding sev-warning">
+<h4 id="rule-HREFLANG_NO_RETURN">HREFLANG_NO_RETURN: hreflang annotation has no return link</h4>
+<dl class="meta">
+<dt>Severity</dt><dd>warning</dd>
+<dt>Counts toward</dt><dd>technical finding (not in the score)</dd>
+<dt>Effort and impact</dt><dd>effort medium, impact medium</dd>
+<dt>URLs affected</dt><dd>3</dd>
+
+<dt>What we found</dt><dd><code>hreflang annotation has no return link (3 URLs)</code></dd>
+<dt>Why it matters</dt><dd>Google ignores hreflang annotations that are not confirmed by the other page: if page A names page B as an alternate, B must name A in return.</dd>
+<dt>Fix</dt><dd>Add the missing return annotation on the alternate page, so each language version lists all the others.</dd>
+<dt>How to confirm</dt><dd>Re-crawl: every alternate named by the page names the page in return.</dd>
+<dt>Based on</dt><dd><a href="https://developers.google.com/search/docs/specialty/international/localized-versions">Google Search Central: Tell Google about localized versions of your page</a></dd>
+</dl>
+<p><strong>Example URLs</strong></p>
+<ul><li><code>{{BASE}}/intl/de/</code></li><li><code>{{BASE}}/intl/header</code></li><li><code>{{BASE}}/intl/invalid</code></li></ul>
+<table><caption>Evidence for HREFLANG_NO_RETURN</caption>
+<thead><tr><th scope="col">URL</th><th scope="col">Source</th><th scope="col">Field</th><th scope="col">Value</th></tr></thead><tbody>
+<tr><td><code>{{BASE}}/intl/de/</code></td><td>raw</td><td>hreflang</td><td><code>en {{BASE}}/intl/en/</code></td></tr>
+<tr><td><code>{{BASE}}/intl/header</code></td><td>header</td><td>hreflang</td><td><code>en {{BASE}}/intl/en/</code></td></tr>
+<tr><td><code>{{BASE}}/intl/invalid</code></td><td>raw</td><td>hreflang</td><td><code>english {{BASE}}/intl/en/</code></td></tr>
+<tr><td><code>{{BASE}}/intl/invalid</code></td><td>raw</td><td>hreflang</td><td><code>en-UK {{BASE}}/intl/en/</code></td></tr>
+<tr><td><code>{{BASE}}/intl/invalid</code></td><td>raw</td><td>hreflang</td><td><code>xx {{BASE}}/intl/fr/</code></td></tr>
+<tr><td><code>{{BASE}}/intl/invalid</code></td><td>raw</td><td>hreflang</td><td><code>es {{BASE}}/status/404</code></td></tr>
+</tbody></table>
+<p><strong>URLs by path pattern</strong> (Proposed): <code>{{BASE}}/intl/*</code> (3).</p>
+</div>
+<div class="finding sev-notice">
+<h4 id="rule-CANONICAL_CHAIN">CANONICAL_CHAIN: Canonical URL names yet another canonical URL</h4>
+<dl class="meta">
+<dt>Severity</dt><dd>notice</dd>
+<dt>Counts toward</dt><dd>AI Readiness score, Internal discoverability</dd>
+<dt>Effort and impact</dt><dd>effort low, impact medium</dd>
+<dt>URLs affected</dt><dd>1</dd>
+
+<dt>What we found</dt><dd><code>The canonical URL names another canonical URL: {{BASE}}/canonical/chain-a -&gt; {{BASE}}/canonical/chain-b -&gt; {{BASE}}/canonical/target.</code></dd>
+<dt>Why it matters</dt><dd>The page names a canonical URL whose own canonical names a different URL (or leads back in a loop), so the page does not point at the preferred URL directly. Google treats rel=&#34;canonical&#34; as a strong signal that the named URL should become canonical; Google&#39;s documentation does not address chains, and this tool reports them because the named URL itself points elsewhere.</dd>
+<dt>Fix</dt><dd>Point every page&#39;s canonical directly at the final preferred URL, which should name itself as canonical.</dd>
+<dt>How to confirm</dt><dd>Re-crawl: the canonical URL of the page names itself as canonical.</dd>
+<dt>Based on</dt><dd><a href="https://developers.google.com/search/docs/crawling-indexing/consolidate-duplicate-urls">Google Search Central: How to specify a canonical URL with rel=&#34;canonical&#34; and other methods</a></dd>
+</dl>
+<p><strong>Example URLs</strong></p>
+<ul><li><code>{{BASE}}/canonical/chain-a</code></li></ul>
+<table><caption>Evidence for CANONICAL_CHAIN</caption>
+<thead><tr><th scope="col">URL</th><th scope="col">Source</th><th scope="col">Field</th><th scope="col">Value</th></tr></thead><tbody>
+<tr><td><code>{{BASE}}/canonical/chain-a</code></td><td>raw</td><td>canonical_path</td><td><code>{{BASE}}/canonical/chain-a -&gt; {{BASE}}/canonical/chain-b -&gt; {{BASE}}/canonical/target</code></td></tr>
+</tbody></table>
+
+</div>
+<div class="finding sev-notice">
+<h4 id="rule-HREFLANG_MISSING_SELF">HREFLANG_MISSING_SELF: hreflang annotations do not include the page itself</h4>
+<dl class="meta">
+<dt>Severity</dt><dd>notice</dd>
+<dt>Counts toward</dt><dd>technical finding (not in the score)</dd>
+<dt>Effort and impact</dt><dd>effort low, impact low</dd>
+<dt>URLs affected</dt><dd>1</dd>
+
+<dt>What we found</dt><dd><code>The page&#39;s hreflang annotations (raw) do not include the page itself.</code></dd>
+<dt>Why it matters</dt><dd>Google&#39;s guidelines say each language version must list itself as well as all other language versions.</dd>
+<dt>Fix</dt><dd>Add an hreflang annotation for the page&#39;s own URL and language, using the same method (HTML, HTTP header or sitemap) as the others.</dd>
+<dt>How to confirm</dt><dd>Re-crawl: the page&#39;s hreflang annotations include its own URL.</dd>
+<dt>Based on</dt><dd><a href="https://developers.google.com/search/docs/specialty/international/localized-versions">Google Search Central: Tell Google about localized versions of your page</a></dd>
+</dl>
+<p><strong>Example URLs</strong></p>
+<ul><li><code>{{BASE}}/intl/invalid</code></li></ul>
+<table><caption>Evidence for HREFLANG_MISSING_SELF</caption>
+<thead><tr><th scope="col">URL</th><th scope="col">Source</th><th scope="col">Field</th><th scope="col">Value</th></tr></thead><tbody>
+<tr><td><code>{{BASE}}/intl/invalid</code></td><td>raw</td><td>hreflang</td><td><code>english {{BASE}}/intl/en/</code></td></tr>
+</tbody></table>
+
+</div>
+<h3>Images</h3>
+<div class="finding sev-warning">
+<h4 id="rule-IMAGE_MISSING_ALT">IMAGE_MISSING_ALT: Image has no alt attribute</h4>
+<dl class="meta">
+<dt>Severity</dt><dd>warning</dd>
+<dt>Counts toward</dt><dd>technical finding (not in the score)</dd>
+<dt>Effort and impact</dt><dd>effort medium, impact medium</dd>
+<dt>URLs affected</dt><dd>1</dd>
+
+<dt>What we found</dt><dd><code>2 image(s) on the page have no alt attribute.</code></dd>
+<dt>Why it matters</dt><dd>The HTML standard requires an alt attribute on images, with narrow exceptions such as an image captioned by its figure (empty for purely decorative ones). Google uses alt text to understand the image&#39;s subject, and it serves people using screen readers.</dd>
+<dt>Fix</dt><dd>Add an alt attribute to each image: a short description of what the image shows, or alt=&#34;&#34; if it is purely decorative.</dd>
+<dt>How to confirm</dt><dd>Re-crawl: every &lt;img&gt; on the page has an alt attribute.</dd>
+<dt>Based on</dt><dd><a href="https://html.spec.whatwg.org/multipage/images.html#alt">WHATWG HTML Standard: Requirements for providing text to act as an alternative for images</a>; <a href="https://developers.google.com/search/docs/appearance/google-images">Google Search Central: Google image SEO best practices</a></dd>
+</dl>
+<p><strong>Example URLs</strong></p>
+<ul><li><code>{{BASE}}/images/gallery</code></li></ul>
+<table><caption>Evidence for IMAGE_MISSING_ALT</caption>
+<thead><tr><th scope="col">URL</th><th scope="col">Source</th><th scope="col">Field</th><th scope="col">Value</th></tr></thead><tbody>
+<tr><td><code>{{BASE}}/images/gallery</code></td><td>raw</td><td>img_src</td><td><code>{{BASE}}/static/img/photo.png</code></td></tr>
+<tr><td><code>{{BASE}}/images/gallery</code></td><td>raw</td><td>img_src</td><td><code>{{BASE}}/static/img/logo.png</code></td></tr>
+</tbody></table>
+
+</div>
+<h3>Sitemaps</h3>
+<div class="finding sev-warning">
+<h4 id="rule-ORPHAN_PAGE">ORPHAN_PAGE: Page is not linked from any crawled page</h4>
+<dl class="meta">
+<dt>Severity</dt><dd>warning</dd>
+<dt>Counts toward</dt><dd>AI Readiness score, Internal discoverability</dd>
+<dt>Effort and impact</dt><dd>effort medium, impact high</dd>
+<dt>URLs affected</dt><dd>3</dd>
+
+<dt>What we found</dt><dd><code>Page is not linked from any crawled page (3 URLs)</code></dd>
+<dt>Why it matters</dt><dd>Google finds pages mainly through links and asks that every page you care about has a link from at least one other page on the site. This page was found only another way (a sitemap, a canonical or hreflang reference).</dd>
+<dt>Fix</dt><dd>Link to the page from a relevant page or from the site navigation, or remove it if it is no longer needed.</dd>
+<dt>How to confirm</dt><dd>Re-crawl: at least one crawled page links to this page.</dd>
+<dt>Based on</dt><dd><a href="https://developers.google.com/search/docs/crawling-indexing/links-crawlable">Google Search Central: Link best practices for Google</a>; <a href="https://developers.google.com/search/docs/crawling-indexing/sitemaps/overview">Google Search Central: Learn about sitemaps</a></dd>
+</dl>
+<p><strong>Example URLs</strong></p>
+<ul><li><code>{{BASE}}/canonical/chain-b</code></li><li><code>{{BASE}}/canonical/target</code></li><li><code>{{BASE}}/markdown/negotiated.md</code></li></ul>
+<table><caption>Evidence for ORPHAN_PAGE</caption>
+<thead><tr><th scope="col">URL</th><th scope="col">Source</th><th scope="col">Field</th><th scope="col">Value</th></tr></thead><tbody>
+<tr><td><code>{{BASE}}/canonical/chain-b</code></td><td>raw</td><td>inlinks</td><td><code>0</code></td></tr>
+<tr><td><code>{{BASE}}/canonical/target</code></td><td>raw</td><td>inlinks</td><td><code>0</code></td></tr>
+<tr><td><code>{{BASE}}/markdown/negotiated.md</code></td><td>raw</td><td>inlinks</td><td><code>0</code></td></tr>
+</tbody></table>
+<p><strong>URLs by path pattern</strong> (Proposed): <code>{{BASE}}/canonical/*</code> (2), <code>{{BASE}}/markdown/*</code> (1).</p>
+</div>
+<div class="finding sev-warning">
+<h4 id="rule-SITEMAP_NON_200">SITEMAP_NON_200: Sitemap lists a URL that does not answer 200</h4>
+<dl class="meta">
+<dt>Severity</dt><dd>warning</dd>
+<dt>Counts toward</dt><dd>AI Readiness score, Internal discoverability</dd>
+<dt>Effort and impact</dt><dd>effort low, impact medium</dd>
+<dt>URLs affected</dt><dd>2</dd>
+
+<dt>What we found</dt><dd><code>Sitemap lists a URL that does not answer 200 (2 URLs)</code></dd>
+<dt>Why it matters</dt><dd>Google asks to include in a sitemap the URLs you want to see in search results; a listed URL that redirects, answers with an error or cannot be fetched is not one of them.</dd>
+<dt>Fix</dt><dd>Remove the URL from the sitemap, or list its final working URL instead.</dd>
+<dt>How to confirm</dt><dd>Re-crawl: every URL the sitemaps list answers 200.</dd>
+<dt>Based on</dt><dd><a href="https://developers.google.com/search/docs/crawling-indexing/sitemaps/build-sitemap">Google Search Central: Build and submit a sitemap</a>; <a href="https://developers.google.com/crawling/docs/troubleshooting/http-status-codes">Google Crawling Infrastructure: How HTTP status codes, and network and DNS errors affect Google Search</a></dd>
+</dl>
+<p><strong>Example URLs</strong></p>
+<ul><li><code>{{BASE}}/redirect/301</code></li><li><code>{{BASE}}/status/404</code></li></ul>
+<table><caption>Evidence for SITEMAP_NON_200</caption>
+<thead><tr><th scope="col">URL</th><th scope="col">Source</th><th scope="col">Field</th><th scope="col">Value</th></tr></thead><tbody>
+<tr><td><code>{{BASE}}/redirect/301</code></td><td>sitemap</td><td>status</td><td><code>301</code></td></tr>
+<tr><td><code>{{BASE}}/status/404</code></td><td>sitemap</td><td>status</td><td><code>404</code></td></tr>
+</tbody></table>
+<p><strong>URLs by path pattern</strong> (Proposed): <code>{{BASE}}/redirect/*</code> (1), <code>{{BASE}}/status/*</code> (1).</p>
+</div>
+<div class="finding sev-warning">
+<h4 id="rule-SITEMAP_NON_INDEXABLE">SITEMAP_NON_INDEXABLE: Sitemap lists a URL that is noindex or canonicalised</h4>
+<dl class="meta">
+<dt>Severity</dt><dd>warning</dd>
+<dt>Counts toward</dt><dd>AI Readiness score, Internal discoverability</dd>
+<dt>Effort and impact</dt><dd>effort low, impact medium</dd>
+<dt>URLs affected</dt><dd>2</dd>
+
+<dt>What we found</dt><dd><code>Sitemap lists a URL that is noindex or canonicalised (2 URLs)</code></dd>
+<dt>Why it matters</dt><dd>A sitemap should list the canonical URLs you want shown in search results. A listed URL with a noindex rule, or one that names another URL as canonical, sends a conflicting signal.</dd>
+<dt>Fix</dt><dd>List only canonical, indexable URLs: remove this URL from the sitemap or list its canonical URL instead.</dd>
+<dt>How to confirm</dt><dd>Re-crawl: every URL the sitemaps list is indexable.</dd>
+<dt>Based on</dt><dd><a href="https://developers.google.com/search/docs/crawling-indexing/sitemaps/build-sitemap">Google Search Central: Build and submit a sitemap</a>; <a href="https://developers.google.com/search/docs/crawling-indexing/consolidate-duplicate-urls">Google Search Central: How to specify a canonical URL with rel=&#34;canonical&#34; and other methods</a></dd>
+</dl>
+<p><strong>Example URLs</strong></p>
+<ul><li><code>{{BASE}}/canonical/to-target</code></li><li><code>{{BASE}}/noindex/meta</code></li></ul>
+<table><caption>Evidence for SITEMAP_NON_INDEXABLE</caption>
+<thead><tr><th scope="col">URL</th><th scope="col">Source</th><th scope="col">Field</th><th scope="col">Value</th></tr></thead><tbody>
+<tr><td><code>{{BASE}}/canonical/to-target</code></td><td>sitemap</td><td>indexability</td><td><code>canonicalised</code></td></tr>
+<tr><td><code>{{BASE}}/noindex/meta</code></td><td>sitemap</td><td>indexability</td><td><code>noindex</code></td></tr>
+</tbody></table>
+<p><strong>URLs by path pattern</strong> (Proposed): <code>{{BASE}}/canonical/*</code> (1), <code>{{BASE}}/noindex/*</code> (1).</p>
+</div>
+<div class="finding sev-notice">
+<h4 id="rule-NOT_IN_SITEMAP">NOT_IN_SITEMAP: Indexable page is missing from the sitemaps</h4>
+<dl class="meta">
+<dt>Severity</dt><dd>notice</dd>
+<dt>Counts toward</dt><dd>AI Readiness score, Internal discoverability</dd>
+<dt>Effort and impact</dt><dd>effort low, impact medium</dd>
+<dt>URLs affected</dt><dd>99</dd>
+
+<dt>What we found</dt><dd><code>Indexable page is missing from the sitemaps (99 URLs)</code></dd>
+<dt>Why it matters</dt><dd>The site has sitemaps, but this indexable page is not in any of them. A sitemap tells search engines which pages you think are important and helps them discover URLs; it does not guarantee crawling or indexing.</dd>
+<dt>Fix</dt><dd>Add the page&#39;s canonical URL to a sitemap, or make it non-indexable if it should not be in search.</dd>
+<dt>How to confirm</dt><dd>Re-crawl: the page is listed in a sitemap.</dd>
+<dt>Based on</dt><dd><a href="https://developers.google.com/search/docs/crawling-indexing/sitemaps/overview">Google Search Central: Learn about sitemaps</a>; <a href="https://developers.google.com/search/docs/crawling-indexing/sitemaps/build-sitemap">Google Search Central: Build and submit a sitemap</a></dd>
+</dl>
+<p><strong>Example URLs</strong></p>
+<ul><li><code>{{BASE}}/a11y/controls</code></li><li><code>{{BASE}}/about?utm_source=newsletter&amp;utm_medium=email</code></li><li><code>{{BASE}}/ai/content-usage</code></li><li><code>{{BASE}}/ai/content-usage-invalid</code></li><li><code>{{BASE}}/blog/?page=2</code></li><li>and 94 more</li></ul>
+<table><caption>Evidence for NOT_IN_SITEMAP</caption>
+<thead><tr><th scope="col">URL</th><th scope="col">Source</th><th scope="col">Field</th><th scope="col">Value</th></tr></thead><tbody>
+<tr><td><code>{{BASE}}/a11y/controls</code></td><td>sitemap</td><td>in_sitemap</td><td><code>false</code></td></tr>
+<tr><td><code>{{BASE}}/about?utm_source=newsletter&amp;utm_medium=email</code></td><td>sitemap</td><td>in_sitemap</td><td><code>false</code></td></tr>
+<tr><td><code>{{BASE}}/ai/content-usage</code></td><td>sitemap</td><td>in_sitemap</td><td><code>false</code></td></tr>
+<tr><td><code>{{BASE}}/ai/content-usage-invalid</code></td><td>sitemap</td><td>in_sitemap</td><td><code>false</code></td></tr>
+<tr><td><code>{{BASE}}/blog/?page=2</code></td><td>sitemap</td><td>in_sitemap</td><td><code>false</code></td></tr>
+</tbody></table>
+<p><strong>URLs by path pattern</strong> (Proposed): <code>{{BASE}}/onpage/*</code> (15), <code>{{BASE}}/js/*</code> (9), <code>{{BASE}}/structured/*</code> (8), <code>{{BASE}}/malformed/*</code> (7), <code>{{BASE}}/charset/*</code> (6), <code>{{BASE}}/dup/*</code> (6), <code>{{BASE}}/canonical/*</code> (5), <code>{{BASE}}/intl/*</code> (5), <code>{{BASE}}/markdown/*</code> (5), <code>{{BASE}}/blog/*</code> (3), 24 more patterns.</p>
+</div>
+<h3>Structured data</h3>
+<div class="finding sev-warning">
+<h4 id="rule-STRUCTURED_DATA_PARSE_ERROR">STRUCTURED_DATA_PARSE_ERROR: Structured data block cannot be parsed</h4>
+<dl class="meta">
+<dt>Severity</dt><dd>warning</dd>
+<dt>Counts toward</dt><dd>AI Readiness score, Structured data</dd>
+<dt>Effort and impact</dt><dd>effort low, impact medium</dd>
+<dt>URLs affected</dt><dd>1</dd>
+
+<dt>What we found</dt><dd><code>1 structured data block(s) fail to parse, first: json-ld: invalid character &#39;}&#39; looking for beginning of object key string.</code></dd>
+<dt>Why it matters</dt><dd>A JSON-LD, microdata or RDFa block is malformed (for JSON-LD, the script is not valid JSON). Google uses structured data only when the markup is valid.</dd>
+<dt>Fix</dt><dd>Fix the syntax of the block and check it with a structured data validator.</dd>
+<dt>How to confirm</dt><dd>Re-crawl: every structured data block on the page parses.</dd>
+<dt>Based on</dt><dd><a href="https://developers.google.com/search/docs/appearance/structured-data/intro-structured-data">Google Search Central: Introduction to structured data markup in Google Search</a>; <a href="https://www.w3.org/TR/json-ld11/">W3C JSON-LD 1.1</a></dd>
+</dl>
+<p><strong>Example URLs</strong></p>
+<ul><li><code>{{BASE}}/structured/invalid-json</code></li></ul>
+<table><caption>Evidence for STRUCTURED_DATA_PARSE_ERROR</caption>
+<thead><tr><th scope="col">URL</th><th scope="col">Source</th><th scope="col">Field</th><th scope="col">Value</th></tr></thead><tbody>
+<tr><td><code>{{BASE}}/structured/invalid-json</code></td><td>raw</td><td>structured_data</td><td><code>json-ld: invalid character &#39;}&#39; looking for beginning of object key string</code></td></tr>
+</tbody></table>
+
+</div>
+<div class="finding sev-notice">
+<h4 id="rule-STRUCTURED_DATA_MISSING">STRUCTURED_DATA_MISSING: Indexable page has no structured data</h4>
+<dl class="meta">
+<dt>Severity</dt><dd>notice</dd>
+<dt>Counts toward</dt><dd>AI Readiness score, Structured data</dd>
+<dt>Effort and impact</dt><dd>effort medium, impact medium</dd>
+<dt>URLs affected</dt><dd>108</dd>
+
+<dt>What we found</dt><dd><code>Indexable page has no structured data (108 URLs)</code></dd>
+<dt>Why it matters</dt><dd>Neither the raw HTML nor the rendered DOM has a JSON-LD, microdata or RDFa block. Google uses structured data it finds to understand the content of a page and to make it eligible for rich results; structured data is optional and its absence is not an error, but a page without it gives search engines and other machines no explicit description of what it is about.</dd>
+<dt>Fix</dt><dd>Where a structured data type fits the page (for example Article, Product, Organization or BreadcrumbList), add it as JSON-LD that describes content visible on the page.</dd>
+<dt>How to confirm</dt><dd>Re-crawl: the page has at least one structured data block that parses.</dd>
+<dt>Based on</dt><dd><a href="https://developers.google.com/search/docs/appearance/structured-data/intro-structured-data">Google Search Central: Introduction to structured data markup in Google Search</a></dd>
+</dl>
+<p><strong>Example URLs</strong></p>
+<ul><li><code>{{BASE}}/</code></li><li><code>{{BASE}}/a11y/controls</code></li><li><code>{{BASE}}/about</code></li><li><code>{{BASE}}/about?utm_source=newsletter&amp;utm_medium=email</code></li><li><code>{{BASE}}/ai/content-usage</code></li><li>and 103 more</li></ul>
+<table><caption>Evidence for STRUCTURED_DATA_MISSING</caption>
+<thead><tr><th scope="col">URL</th><th scope="col">Source</th><th scope="col">Field</th><th scope="col">Value</th></tr></thead><tbody>
+<tr><td><code>{{BASE}}/</code></td><td>raw</td><td>structured_data</td><td><code>0 blocks in the raw HTML</code></td></tr>
+<tr><td><code>{{BASE}}/a11y/controls</code></td><td>raw</td><td>structured_data</td><td><code>0 blocks in the raw HTML</code></td></tr>
+<tr><td><code>{{BASE}}/about</code></td><td>raw</td><td>structured_data</td><td><code>0 blocks in the raw HTML</code></td></tr>
+<tr><td><code>{{BASE}}/about?utm_source=newsletter&amp;utm_medium=email</code></td><td>raw</td><td>structured_data</td><td><code>0 blocks in the raw HTML</code></td></tr>
+<tr><td><code>{{BASE}}/ai/content-usage</code></td><td>raw</td><td>structured_data</td><td><code>0 blocks in the raw HTML</code></td></tr>
+</tbody></table>
+<p><strong>URLs by path pattern</strong> (Proposed): <code>{{BASE}}/onpage/*</code> (15), <code>{{BASE}}/js/*</code> (9), <code>{{BASE}}/gen/*</code> (7), <code>{{BASE}}/intl/*</code> (7), <code>{{BASE}}/blog/*</code> (6), <code>{{BASE}}/charset/*</code> (6), <code>{{BASE}}/dup/*</code> (6), <code>{{BASE}}/malformed/*</code> (6), <code>{{BASE}}/canonical/*</code> (5), <code>{{BASE}}/markdown/*</code> (4), 29 more patterns.</p>
+</div>
+<h3>AI access</h3>
+<div class="finding sev-warning">
+<h4 id="rule-AI_SEARCH_BLOCKED_TRAINING_ALLOWED">AI_SEARCH_BLOCKED_TRAINING_ALLOWED: robots.txt blocks a vendor&#39;s AI search crawler but allows its training crawler</h4>
+<dl class="meta">
+<dt>Severity</dt><dd>warning</dd>
+<dt>Counts toward</dt><dd>AI Readiness score, AI crawler access</dd>
+<dt>Effort and impact</dt><dd>effort low, impact high</dd>
+<dt>URLs affected</dt><dd>1</dd>
+
+<dt>What we found</dt><dd><code>robots.txt disallows Anthropic&#39;s AI search crawler Claude-SearchBot at the site root (/) but allows its model-training crawler ClaudeBot there; this may be unintended, so check that it is what you want</code></dd>
+<dt>Why it matters</dt><dd>Vendors document separate user agents for model training and for AI search, and say each robots.txt setting is independent. This robots.txt disallows a vendor&#39;s AI search crawler at the site root (/) while allowing the same vendor&#39;s training crawler there; that combination is easy to produce by mixing up the tokens, so it may be unintended. Whether a crawler honours robots.txt is up to its operator.</dd>
+<dt>Fix</dt><dd>Decide per purpose which crawlers may fetch the site, then give each user agent the group you intend (for example allow the AI search crawler and disallow the training crawler).</dd>
+<dt>How to confirm</dt><dd>Re-crawl: the AI access matrix shows each vendor&#39;s crawlers with the access you intended.</dd>
+<dt>Based on</dt><dd><a href="https://www.rfc-editor.org/rfc/rfc9309.html">RFC 9309 Robots Exclusion Protocol</a>; <a href="https://developers.openai.com/api/docs/bots">OpenAI: Overview of OpenAI crawlers</a>; <a href="https://support.claude.com/en/articles/8896518-does-anthropic-crawl-data-from-the-web-and-how-can-site-owners-block-the-crawler">Anthropic: Does Anthropic crawl data from the web, and how can site owners block the crawler?</a></dd>
+</dl>
+<p><strong>Example URLs</strong></p>
+<ul><li><code>{{BASE}}/</code></li></ul>
+<table><caption>Evidence for AI_SEARCH_BLOCKED_TRAINING_ALLOWED</caption>
+<thead><tr><th scope="col">URL</th><th scope="col">Source</th><th scope="col">Field</th><th scope="col">Value</th></tr></thead><tbody>
+<tr><td><code>{{BASE}}/</code></td><td>robots</td><td>{{BASE}}/robots.txt</td><td><code>Claude-SearchBot: line 40: Disallow: /</code></td></tr>
+<tr><td><code>{{BASE}}/</code></td><td>robots</td><td>{{BASE}}/robots.txt</td><td><code>ClaudeBot: line 37: Allow: /</code></td></tr>
+<tr><td><code>{{BASE}}/</code></td><td>robots</td><td>user_agent_list</td><td><code>list embedded, checked 2026-11-22</code></td></tr>
+</tbody></table>
+
+</div>
+<div class="finding sev-warning">
+<h4 id="rule-MARKDOWN_NO_VARY">MARKDOWN_NO_VARY: Markdown served by content negotiation without Vary: Accept</h4>
+<dl class="meta">
+<dt>Severity</dt><dd>warning</dd>
+<dt>Counts toward</dt><dd>AI Readiness score, Content extractability</dd>
+<dt>Effort and impact</dt><dd>effort low, impact medium</dd>
+<dt>URLs affected</dt><dd>1</dd>
+
+<dt>What we found</dt><dd><code>The page answers Accept: text/markdown with Markdown but the response has no Vary: Accept.</code></dd>
+<dt>Why it matters</dt><dd>The URL returns Markdown for Accept: text/markdown and HTML otherwise, but the response does not list Accept in Vary. RFC 9110 asks origin servers to send Vary on cacheable responses chosen by request headers, and caches use it to tell the representations apart (RFC 9111 section 4.1); without it a shared cache can serve the Markdown to browsers or the HTML to agents. The check does not judge whether the response is cacheable; a response marked no-store needs no Vary.</dd>
+<dt>Fix</dt><dd>Send Vary: Accept on every response of the URL, HTML and Markdown alike.</dd>
+<dt>How to confirm</dt><dd>Re-crawl: the Markdown response of the page lists Accept in Vary.</dd>
+<dt>Based on</dt><dd><a href="https://www.rfc-editor.org/rfc/rfc9110.html#section-12.5.5">RFC 9110 HTTP Semantics, section 12.5.5 Vary</a>; <a href="https://www.rfc-editor.org/rfc/rfc9111.html#section-4.1">RFC 9111 HTTP Caching, section 4.1 Calculating Cache Keys with the Vary Header Field</a></dd>
+</dl>
+<p><strong>Example URLs</strong></p>
+<ul><li><code>{{BASE}}/markdown/no-vary</code></li></ul>
+<table><caption>Evidence for MARKDOWN_NO_VARY</caption>
+<thead><tr><th scope="col">URL</th><th scope="col">Source</th><th scope="col">Field</th><th scope="col">Value</th></tr></thead><tbody>
+<tr><td><code>{{BASE}}/markdown/no-vary</code></td><td>header</td><td>content-type (Accept: text/markdown)</td><td><code>text/markdown; charset=utf-8</code></td></tr>
+<tr><td><code>{{BASE}}/markdown/no-vary</code></td><td>header</td><td>vary</td><td><code>(no Accept)</code></td></tr>
+</tbody></table>
+
+</div>
+<div class="finding sev-warning">
+<h4 id="rule-MARKDOWN_PARITY_GAP">MARKDOWN_PARITY_GAP: Served Markdown leaves out content of the HTML page</h4>
+<dl class="meta">
+<dt>Severity</dt><dd>warning</dd>
+<dt>Counts toward</dt><dd>AI Readiness score, Content extractability</dd>
+<dt>Effort and impact</dt><dd>effort medium, impact medium</dd>
+<dt>URLs affected</dt><dd>1</dd>
+<dt>Threshold</dt><dd>min_coverage = 0.8 share of phrases (a configurable default)</dd>
+<dt>What we found</dt><dd><code>The Markdown served for the page (negotiated) contains 0% of the main content&#39;s phrases and lacks the section(s) Details, Usage.</code></dd>
+<dt>Why it matters</dt><dd>The Markdown the site serves for this page (negotiated, declared or as a .md twin) lacks sections or much of the text of the HTML page&#39;s main content. RFC 9110 describes negotiated responses as representations of one resource, and llmstxt.org proposes the Markdown file as a clean version of the page; agents that read it see less than people do.</dd>
+<dt>Fix</dt><dd>Generate the Markdown version from the same source as the HTML so both carry the same main content.</dd>
+<dt>How to confirm</dt><dd>Re-crawl: the served Markdown covers the main content at or above the threshold and lacks no section.</dd>
+<dt>Based on</dt><dd><a href="https://www.rfc-editor.org/rfc/rfc9110.html#section-12">RFC 9110 HTTP Semantics, section 12 Content Negotiation</a>; <a href="https://llmstxt.org/">llmstxt.org: The /llms.txt file</a></dd>
+</dl>
+<p><strong>Example URLs</strong></p>
+<ul><li><code>{{BASE}}/markdown/mismatch</code></li></ul>
+<table><caption>Evidence for MARKDOWN_PARITY_GAP</caption>
+<thead><tr><th scope="col">URL</th><th scope="col">Source</th><th scope="col">Field</th><th scope="col">Value</th></tr></thead><tbody>
+<tr><td><code>{{BASE}}/markdown/mismatch</code></td><td>response</td><td>coverage</td><td><code>0.00</code></td></tr>
+<tr><td><code>{{BASE}}/markdown/mismatch</code></td><td>raw</td><td>missing section</td><td><code>Details</code></td></tr>
+<tr><td><code>{{BASE}}/markdown/mismatch</code></td><td>raw</td><td>missing section</td><td><code>Usage</code></td></tr>
+</tbody></table>
+
+</div>
+<div class="finding sev-warning">
+<h4 id="rule-USAGE_PREF_HEADER_UNRECOGNISED">USAGE_PREF_HEADER_UNRECOGNISED: Page sends usage-preference headers that are not recognised</h4>
+<dl class="meta">
+<dt>Severity</dt><dd>warning</dd>
+<dt>Counts toward</dt><dd>AI Readiness score, AI crawler access</dd>
+<dt>Effort and impact</dt><dd>effort low, impact medium</dd>
+<dt>URLs affected</dt><dd>1</dd>
+
+<dt>What we found</dt><dd><code>2 usage-preference response header(s) have values that are not recognised.</code></dd>
+<dt>Why it matters</dt><dd>The Content-Usage response header is not a valid Structured Fields dictionary or gives one of the labels train-ai, ai-use and search a value other than y or n, or a Content-Signal header (a Cloudflare convention) uses keys or values other than search, ai-input, ai-train and yes or no. The AI Preferences vocabulary treats such preferences as unknown; labels outside the vocabulary are ignored and not reported.</dd>
+<dt>Fix</dt><dd>Send a valid value, for example &#34;Content-Usage: train-ai=n&#34;, or remove the header.</dd>
+<dt>How to confirm</dt><dd>Re-crawl: the page&#39;s usage-preference headers are recognised.</dd>
+<dt>Based on</dt><dd><a href="https://www.ietf.org/archive/id/draft-ietf-aipref-attach-05.txt">IETF Internet-Draft draft-ietf-aipref-attach-05: Associating AI Usage Preferences with Content in HTTP</a>; <a href="https://www.ietf.org/archive/id/draft-ietf-aipref-vocab-08.txt">IETF Internet-Draft draft-ietf-aipref-vocab-08: A Vocabulary For Expressing AI Usage Preferences</a>; <a href="https://blog.cloudflare.com/content-signals-policy/">Cloudflare: Giving users choice with Cloudflare&#39;s new Content Signals Policy</a></dd>
+</dl>
+<p><strong>Example URLs</strong></p>
+<ul><li><code>{{BASE}}/ai/content-usage-invalid</code></li></ul>
+<table><caption>Evidence for USAGE_PREF_HEADER_UNRECOGNISED</caption>
+<thead><tr><th scope="col">URL</th><th scope="col">Source</th><th scope="col">Field</th><th scope="col">Value</th></tr></thead><tbody>
+<tr><td><code>{{BASE}}/ai/content-usage-invalid</code></td><td>header</td><td>content-usage</td><td><code>train-ai=maybe (train-ai=maybe: the value must be the token y or n; the preference is unknown)</code></td></tr>
+<tr><td><code>{{BASE}}/ai/content-usage-invalid</code></td><td>header</td><td>content-signal</td><td><code>ai-train=perhaps (ai-train=perhaps: the value must be yes or no)</code></td></tr>
+</tbody></table>
+
+</div>
+<div class="finding sev-warning">
+<h4 id="rule-USAGE_PREF_UNRECOGNISED">USAGE_PREF_UNRECOGNISED: robots.txt has usage preferences that are not recognised</h4>
+<dl class="meta">
+<dt>Severity</dt><dd>warning</dd>
+<dt>Counts toward</dt><dd>AI Readiness score, AI crawler access</dd>
+<dt>Effort and impact</dt><dd>effort low, impact medium</dd>
+<dt>URLs affected</dt><dd>1</dd>
+
+<dt>What we found</dt><dd><code>robots.txt has 1 usage-preference line(s) with values that are not recognised.</code></dd>
+<dt>Why it matters</dt><dd>A Content-Signal line uses a key other than search, ai-input or ai-train, or a value other than yes or no, or a Content-Usage line is not a valid Structured Fields dictionary or gives one of the vocabulary&#39;s labels (train-ai, ai-use, search) a value other than y or n, or the line sits outside any user-agent group. Such a preference is absent or unknown to a crawler that reads these lines, so it expresses nothing. Labels outside the vocabulary are ignored, as the draft asks, and not reported.</dd>
+<dt>Fix</dt><dd>Correct the line, for example &#34;Content-Signal: search=yes, ai-train=no&#34; or &#34;Content-Usage: train-ai=n&#34;, inside the user-agent group it is meant for.</dd>
+<dt>How to confirm</dt><dd>Re-crawl: every usage-preference line in robots.txt is recognised.</dd>
+<dt>Based on</dt><dd><a href="https://blog.cloudflare.com/content-signals-policy/">Cloudflare: Giving users choice with Cloudflare&#39;s new Content Signals Policy</a>; <a href="https://www.ietf.org/archive/id/draft-ietf-aipref-attach-05.txt">IETF Internet-Draft draft-ietf-aipref-attach-05: Associating AI Usage Preferences with Content in HTTP</a>; <a href="https://www.ietf.org/archive/id/draft-ietf-aipref-vocab-08.txt">IETF Internet-Draft draft-ietf-aipref-vocab-08: A Vocabulary For Expressing AI Usage Preferences</a></dd>
+</dl>
+<p><strong>Example URLs</strong></p>
+<ul><li><code>{{BASE}}/</code></li></ul>
+<table><caption>Evidence for USAGE_PREF_UNRECOGNISED</caption>
+<thead><tr><th scope="col">URL</th><th scope="col">Source</th><th scope="col">Field</th><th scope="col">Value</th></tr></thead><tbody>
+<tr><td><code>{{BASE}}/</code></td><td>robots</td><td>{{BASE}}/robots.txt</td><td><code>line 49: content-signal: ai-train=maybe (ai-train=maybe: the value must be yes or no)</code></td></tr>
+</tbody></table>
+
+</div>
+<div class="finding sev-notice">
+<h4 id="rule-LLMS_TXT_LINK_ERROR">LLMS_TXT_LINK_ERROR: llms.txt lists a URL that does not answer 200</h4>
+<dl class="meta">
+<dt>Severity</dt><dd>notice</dd>
+<dt>Counts toward</dt><dd>technical finding (not in the score)</dd>
+<dt>Effort and impact</dt><dd>effort low, impact low</dd>
+<dt>URLs affected</dt><dd>2</dd>
+
+<dt>What we found</dt><dd><code>llms.txt lists a URL that does not answer 200 (2 URLs)</code></dd>
+<dt>Why it matters</dt><dd>An agent following llms.txt reaches an error, a redirect or nothing at this URL. Evidence that llms.txt affects how any system uses a site is weak, so this is a notice.</dd>
+<dt>Fix</dt><dd>List the final URL of each page, restore missing pages, or remove the entry.</dd>
+<dt>How to confirm</dt><dd>Re-crawl: every URL listed in llms.txt answers 200.</dd>
+<dt>Based on</dt><dd><a href="https://llmstxt.org/">llmstxt.org: The /llms.txt file</a>; <a href="https://developers.google.com/crawling/docs/troubleshooting/http-status-codes">Google Crawling Infrastructure: How HTTP status codes, and network and DNS errors affect Google Search</a></dd>
+</dl>
+<p><strong>Example URLs</strong></p>
+<ul><li><code>{{BASE}}/redirect/301</code></li><li><code>{{BASE}}/status/404</code></li></ul>
+<table><caption>Evidence for LLMS_TXT_LINK_ERROR</caption>
+<thead><tr><th scope="col">URL</th><th scope="col">Source</th><th scope="col">Field</th><th scope="col">Value</th></tr></thead><tbody>
+<tr><td><code>{{BASE}}/redirect/301</code></td><td>response</td><td>status</td><td><code>301</code></td></tr>
+<tr><td><code>{{BASE}}/redirect/301</code></td><td>response</td><td>{{BASE}}/llms.txt</td><td><code>listed as [Redirected page]({{BASE}}/redirect/301)</code></td></tr>
+<tr><td><code>{{BASE}}/status/404</code></td><td>response</td><td>status</td><td><code>404</code></td></tr>
+<tr><td><code>{{BASE}}/status/404</code></td><td>response</td><td>{{BASE}}/llms.txt</td><td><code>listed as [Missing page]({{BASE}}/status/404)</code></td></tr>
+</tbody></table>
+<p><strong>URLs by path pattern</strong> (Proposed): <code>{{BASE}}/redirect/*</code> (1), <code>{{BASE}}/status/*</code> (1).</p>
+</div>
+<div class="finding sev-notice">
+<h4 id="rule-LLMS_TXT_LINK_NOT_INDEXABLE">LLMS_TXT_LINK_NOT_INDEXABLE: llms.txt lists a URL that is not indexable</h4>
+<dl class="meta">
+<dt>Severity</dt><dd>notice</dd>
+<dt>Counts toward</dt><dd>technical finding (not in the score)</dd>
+<dt>Effort and impact</dt><dd>effort low, impact low</dd>
+<dt>URLs affected</dt><dd>1</dd>
+
+<dt>What we found</dt><dd><code>The URL listed in llms.txt answers 200 but is not indexable (noindex).</code></dd>
+<dt>Why it matters</dt><dd>The listed page answers 200 but has a noindex rule or names another URL as canonical, so the file points agents at a page the site itself keeps out of search or treats as a duplicate.</dd>
+<dt>Fix</dt><dd>List the canonical, indexable version of the page, or remove the entry.</dd>
+<dt>How to confirm</dt><dd>Re-crawl: every URL listed in llms.txt answers 200 and is indexable.</dd>
+<dt>Based on</dt><dd><a href="https://llmstxt.org/">llmstxt.org: The /llms.txt file</a>; <a href="https://developers.google.com/search/docs/crawling-indexing/block-indexing">Google Search Central: Block search indexing with noindex</a>; <a href="https://developers.google.com/search/docs/crawling-indexing/consolidate-duplicate-urls">Google Search Central: How to specify a canonical URL with rel=&#34;canonical&#34; and other methods</a></dd>
+</dl>
+<p><strong>Example URLs</strong></p>
+<ul><li><code>{{BASE}}/noindex/meta</code></li></ul>
+<table><caption>Evidence for LLMS_TXT_LINK_NOT_INDEXABLE</caption>
+<thead><tr><th scope="col">URL</th><th scope="col">Source</th><th scope="col">Field</th><th scope="col">Value</th></tr></thead><tbody>
+<tr><td><code>{{BASE}}/noindex/meta</code></td><td>response</td><td>indexability</td><td><code>noindex</code></td></tr>
+<tr><td><code>{{BASE}}/noindex/meta</code></td><td>response</td><td>{{BASE}}/llms.txt</td><td><code>listed as [Noindex page]({{BASE}}/noindex/meta)</code></td></tr>
+</tbody></table>
+
+</div>
+<div class="finding sev-notice">
+<h4 id="rule-USAGE_PREF_CONFLICT">USAGE_PREF_CONFLICT: robots.txt usage preferences contradict each other or have no effect</h4>
+<dl class="meta">
+<dt>Severity</dt><dd>notice</dd>
+<dt>Counts toward</dt><dd>AI Readiness score, AI crawler access</dd>
+<dt>Effort and impact</dt><dd>effort low, impact medium</dd>
+<dt>URLs affected</dt><dd>1</dd>
+
+<dt>What we found</dt><dd><code>robots.txt has 1 contradictory or ineffective usage preference(s).</code></dd>
+<dt>Why it matters</dt><dd>One group gives the same preference two different values, or a preference applies only to paths the same group disallows. The AI Preferences attachment draft says usage preferences apply only to what may be crawled, so a preference on a disallowed path has no effect, and conflicting Content-Usage values combine as disallowed.</dd>
+<dt>Fix</dt><dd>Keep one value per preference in each group and attach preferences only to paths the group allows.</dd>
+<dt>How to confirm</dt><dd>Re-crawl: the usage-preference lines of each group agree and apply to crawlable paths.</dd>
+<dt>Based on</dt><dd><a href="https://www.ietf.org/archive/id/draft-ietf-aipref-attach-05.txt">IETF Internet-Draft draft-ietf-aipref-attach-05: Associating AI Usage Preferences with Content in HTTP</a>; <a href="https://www.ietf.org/archive/id/draft-ietf-aipref-vocab-08.txt">IETF Internet-Draft draft-ietf-aipref-vocab-08: A Vocabulary For Expressing AI Usage Preferences</a>; <a href="https://blog.cloudflare.com/content-signals-policy/">Cloudflare: Giving users choice with Cloudflare&#39;s new Content Signals Policy</a></dd>
+</dl>
+<p><strong>Example URLs</strong></p>
+<ul><li><code>{{BASE}}/</code></li></ul>
+<table><caption>Evidence for USAGE_PREF_CONFLICT</caption>
+<thead><tr><th scope="col">URL</th><th scope="col">Source</th><th scope="col">Field</th><th scope="col">Value</th></tr></thead><tbody>
+<tr><td><code>{{BASE}}/</code></td><td>robots</td><td>{{BASE}}/robots.txt lines 44, 45</td><td><code>line 45 gives a usage preference for the whole site, but the same group disallows it (line 44: Disallow: /); usage preferences apply only to what may be crawled, so this line has no effect</code></td></tr>
+</tbody></table>
+
+</div>
+
+</section>
+
+<section aria-labelledby="inferred">
+<h2 id="inferred">5. Inferred assessments</h2>
+<p>Not enabled. Inferred (LLM) assessments are optional, off by default and need the operator's own API key; none was configured for this report, so no page content was sent to any LLM provider. They never change the score.</p>
+</section>
+
+<section aria-labelledby="actions">
+<h2 id="actions">6. Prioritised action list</h2>
+<table><caption>Every finding, most urgent first</caption>
+<thead><tr><th scope="col">#</th><th scope="col">Priority</th><th scope="col">Finding</th><th scope="col">URLs</th><th scope="col">Estimated score gain</th><th scope="col">Effort</th><th scope="col">Impact</th></tr></thead>
+<tbody>
+<tr><td>1</td><td>blocker</td><td>SERVER_ERROR_5XX: Internal URL answers with a 5xx server error or 429</td><td>4</td><td>about &#43;0.2 points</td><td>high</td><td>high</td></tr>
+<tr><td>2</td><td>blocker</td><td>BROKEN_INTERNAL_LINK: Page links to an internal URL that answers with an error</td><td>2</td><td>about &#43;0.1 points</td><td>low</td><td>high</td></tr>
+<tr><td>3</td><td>blocker</td><td>REDIRECT_LOOP: Internal URL is caught in a redirect loop</td><td>3</td><td>about &#43;0.1 points</td><td>low</td><td>high</td></tr>
+<tr><td>4</td><td>blocker</td><td>REDIRECT_TO_ERROR: Internal URL redirects to a URL that does not answer 2xx</td><td>3</td><td>about &#43;0.1 points</td><td>low</td><td>high</td></tr>
+<tr><td>5</td><td>blocker</td><td>CLIENT_ERROR_4XX: Internal URL answers with a 4xx client error</td><td>3</td><td>about &#43;0.1 points</td><td>medium</td><td>high</td></tr>
+<tr><td>6</td><td>quick win</td><td>AI_SEARCH_BLOCKED_TRAINING_ALLOWED: robots.txt blocks a vendor&#39;s AI search crawler but allows its training crawler</td><td>1</td><td>about &#43;7.1 points</td><td>low</td><td>high</td></tr>
+<tr><td>7</td><td>quick win</td><td>TITLE_MISSING: Page has no title or an empty title</td><td>4</td><td>about &#43;0.2 points</td><td>low</td><td>high</td></tr>
+<tr><td>8</td><td>other</td><td>STRUCTURED_DATA_MISSING: Indexable page has no structured data</td><td>108</td><td>about &#43;7.1 points</td><td>medium</td><td>medium</td></tr>
+<tr><td>9</td><td>other</td><td>USAGE_PREF_UNRECOGNISED: robots.txt has usage preferences that are not recognised</td><td>1</td><td>about &#43;2.9 points</td><td>low</td><td>medium</td></tr>
+<tr><td>10</td><td>other</td><td>MARKDOWN_PARITY_GAP: Served Markdown leaves out content of the HTML page</td><td>1</td><td>about &#43;2.5 points</td><td>medium</td><td>medium</td></tr>
+<tr><td>11</td><td>other</td><td>USAGE_PREF_CONFLICT: robots.txt usage preferences contradict each other or have no effect</td><td>1</td><td>about &#43;1.4 points</td><td>low</td><td>medium</td></tr>
+<tr><td>12</td><td>other</td><td>MARKDOWN_NO_VARY: Markdown served by content negotiation without Vary: Accept</td><td>1</td><td>about &#43;1.3 points</td><td>low</td><td>medium</td></tr>
+<tr><td>13</td><td>other</td><td>NOT_IN_SITEMAP: Indexable page is missing from the sitemaps</td><td>99</td><td>about &#43;1.2 points</td><td>low</td><td>medium</td></tr>
+<tr><td>14</td><td>other</td><td>HTML_LANG_MISSING: Page does not declare its language</td><td>11</td><td>about &#43;0.3 points</td><td>low</td><td>medium</td></tr>
+<tr><td>15</td><td>other</td><td>H1_MISSING: Page has no H1 heading</td><td>6</td><td>about &#43;0.2 points</td><td>low</td><td>medium</td></tr>
+<tr><td>16</td><td>other</td><td>ORPHAN_PAGE: Page is not linked from any crawled page</td><td>3</td><td>about &#43;0.1 points</td><td>medium</td><td>high</td></tr>
+<tr><td>17</td><td>other</td><td>STRUCTURED_DATA_PARSE_ERROR: Structured data block cannot be parsed</td><td>1</td><td>about &#43;0.1 points</td><td>low</td><td>medium</td></tr>
+<tr><td>18</td><td>other</td><td>REDIRECT_CHAIN: Internal URL redirects through a chain of redirects</td><td>4</td><td>under 0.1 points</td><td>low</td><td>medium</td></tr>
+<tr><td>19</td><td>other</td><td>CANONICAL_TO_NON_200: Canonical URL does not answer 200</td><td>2</td><td>under 0.1 points</td><td>low</td><td>medium</td></tr>
+<tr><td>20</td><td>other</td><td>SITEMAP_NON_200: Sitemap lists a URL that does not answer 200</td><td>2</td><td>under 0.1 points</td><td>low</td><td>medium</td></tr>
+<tr><td>21</td><td>other</td><td>SITEMAP_NON_INDEXABLE: Sitemap lists a URL that is noindex or canonicalised</td><td>2</td><td>under 0.1 points</td><td>low</td><td>medium</td></tr>
+<tr><td>22</td><td>other</td><td>USAGE_PREF_HEADER_UNRECOGNISED: Page sends usage-preference headers that are not recognised</td><td>1</td><td>under 0.1 points</td><td>low</td><td>medium</td></tr>
+<tr><td>23</td><td>other</td><td>CANONICAL_CHAIN: Canonical URL names yet another canonical URL</td><td>1</td><td>under 0.1 points</td><td>low</td><td>medium</td></tr>
+<tr><td>24</td><td>other</td><td>CONFLICTING_CANONICALS: Page names more than one canonical URL</td><td>2</td><td>technical (not in the score)</td><td>low</td><td>medium</td></tr>
+<tr><td>25</td><td>other</td><td>HREFLANG_INVALID_LANG: hreflang value is not a language code Google supports</td><td>1</td><td>technical (not in the score)</td><td>low</td><td>medium</td></tr>
+<tr><td>26</td><td>other</td><td>CANONICALISED: Page names another URL as canonical</td><td>9</td><td>technical (not in the score)</td><td>low</td><td>medium</td></tr>
+<tr><td>27</td><td>other</td><td>NOINDEX: Page has a noindex rule</td><td>9</td><td>technical (not in the score)</td><td>low</td><td>medium</td></tr>
+<tr><td>28</td><td>other</td><td>BLOCKED_BY_ROBOTS: Internal URL is disallowed by robots.txt</td><td>6</td><td>technical (not in the score)</td><td>low</td><td>medium</td></tr>
+<tr><td>29</td><td>other</td><td>CONTENT_DUPLICATE: Several indexable pages have exactly the same content</td><td>12</td><td>technical (not in the score)</td><td>medium</td><td>medium</td></tr>
+<tr><td>30</td><td>other</td><td>TITLE_DUPLICATE: Several indexable pages share the same title</td><td>11</td><td>technical (not in the score)</td><td>medium</td><td>medium</td></tr>
+<tr><td>31</td><td>other</td><td>HREFLANG_NO_RETURN: hreflang annotation has no return link</td><td>3</td><td>technical (not in the score)</td><td>medium</td><td>medium</td></tr>
+<tr><td>32</td><td>other</td><td>IMAGE_MISSING_ALT: Image has no alt attribute</td><td>1</td><td>technical (not in the score)</td><td>medium</td><td>medium</td></tr>
+<tr><td>33</td><td>other</td><td>LOW_WORD_COUNT: Page has fewer words than the configured minimum</td><td>91</td><td>technical (not in the score)</td><td>high</td><td>medium</td></tr>
+<tr><td>34</td><td>other</td><td>BROKEN_EXTERNAL_LINK: Page links to an external URL that answers with an error</td><td>1</td><td>technical (not in the score)</td><td>low</td><td>low</td></tr>
+<tr><td>35</td><td>other</td><td>DESCRIPTION_MISSING: Page has no meta description</td><td>14</td><td>technical (not in the score)</td><td>low</td><td>low</td></tr>
+<tr><td>36</td><td>other</td><td>TITLE_TOO_SHORT: Title is shorter than the configured minimum</td><td>14</td><td>technical (not in the score)</td><td>low</td><td>low</td></tr>
+<tr><td>37</td><td>other</td><td>LLMS_TXT_LINK_ERROR: llms.txt lists a URL that does not answer 200</td><td>2</td><td>technical (not in the score)</td><td>low</td><td>low</td></tr>
+<tr><td>38</td><td>other</td><td>DESCRIPTION_TOO_LONG: Meta description is longer than the configured maximum</td><td>1</td><td>technical (not in the score)</td><td>low</td><td>low</td></tr>
+<tr><td>39</td><td>other</td><td>H1_MULTIPLE: Page has more than one H1 heading</td><td>1</td><td>technical (not in the score)</td><td>low</td><td>low</td></tr>
+<tr><td>40</td><td>other</td><td>HREFLANG_MISSING_SELF: hreflang annotations do not include the page itself</td><td>1</td><td>technical (not in the score)</td><td>low</td><td>low</td></tr>
+<tr><td>41</td><td>other</td><td>LLMS_TXT_LINK_NOT_INDEXABLE: llms.txt lists a URL that is not indexable</td><td>1</td><td>technical (not in the score)</td><td>low</td><td>low</td></tr>
+<tr><td>42</td><td>other</td><td>TITLE_TOO_LONG: Title is longer than the configured maximum</td><td>1</td><td>technical (not in the score)</td><td>low</td><td>low</td></tr>
+<tr><td>43</td><td>other</td><td>DESCRIPTION_DUPLICATE: Several indexable pages share the same meta description</td><td>9</td><td>technical (not in the score)</td><td>medium</td><td>low</td></tr>
+</tbody></table>
+
+</section>
+
+<section aria-labelledby="method">
+<h2 id="method">7. Methodology and limitations</h2>
+<h3>How the score works</h3>
+<ul><li>The AI Readiness score is this tool&#39;s own diagnostic framework. It summarises deterministic checks of the crawl; it does not predict search rankings, AI citations or how any AI system will use the site, and no robots.txt setting guarantees inclusion, exclusion, training behaviour or citation.</li><li>Only deterministic findings count. Inferred (LLM) assessments, when enabled, are reported separately and never change the score.</li><li>Each rubric check is one rule. A site check earns all its points when its rule has no finding and none when it has one. A share check earns its points times the share of its page population that the rule&#39;s finding does not name (for example 10 points, 3 of 30 HTML pages affected: 9 points).</li><li>A check that could not run is not assessed, never failed: for example rendering was off, robots.txt was unreachable, no sitemap was read, the site serves no Markdown, the crawl did not finish, or the rule was turned off. Not-assessed checks are listed with the reason and left out of both the earned and the possible points.</li><li>A category&#39;s score is 100 times its earned points divided by its assessed points, rounded to a whole number. It is shown only when at least 30% of the category&#39;s points could be assessed.</li><li>The overall score is the weighted mean of the shown categories&#39; scores, rounded to a whole number. It is shown only when at least 50% of all rubric points, weighted by category, could be assessed (the coverage), and never when the stored findings are incomplete.</li><li>Findings of rules outside the rubric (titles, descriptions, images, hreflang, duplicates and other technical checks) are counted beside the score, not in it. Rules whose finding may well be intended (NOINDEX, BLOCKED_BY_ROBOTS, CANONICALISED) and the llms.txt notices (evidence that llms.txt affects any system is weak) are technical findings.</li><li>The same crawl file and rubric always give the same score: nothing depends on the clock, the network or the order of storage.</li></ul>
+<h3>Rubric and results for this crawl</h3>
+<h4>AI crawler access (weight 30): 61</h4>
+<p>Access is the precondition for everything else: content an AI crawler is not allowed to fetch, or that answers with a server error, cannot be extracted or discovered. It shares the highest weight with extractability. A deliberate block lowers this category by design: the score measures readiness for AI crawlers, not whether the site owner&#39;s choice is right, and no robots.txt setting guarantees inclusion, exclusion, training behaviour or citation.</p>
+<table><caption>AI crawler access: checks</caption>
+<thead><tr><th scope="col">Check</th><th scope="col">Points</th><th scope="col">Earned</th><th scope="col">Result</th><th scope="col">Note</th></tr></thead>
+<tbody>
+<tr><td>AI_BOT_BLOCKED_BY_WILDCARD</td><td>25</td><td>25</td><td>passed</td><td></td></tr>
+<tr><td>AI_SEARCH_BLOCKED_TRAINING_ALLOWED</td><td>25</td><td>0</td><td>failed</td><td>1 URL affected</td></tr>
+<tr><td>AI_SEARCH_BLOCKED_SEARCH_ALLOWED</td><td>15</td><td>15</td><td>passed</td><td></td></tr>
+<tr><td>SERVER_ERROR_5XX</td><td>20</td><td>19.49</td><td>partly passed</td><td>4 of 158 pages affected</td></tr>
+<tr><td>USAGE_PREF_UNRECOGNISED</td><td>10</td><td>0</td><td>failed</td><td>1 URL affected</td></tr>
+<tr><td>USAGE_PREF_CONFLICT</td><td>5</td><td>0</td><td>failed</td><td>1 URL affected</td></tr>
+<tr><td>USAGE_PREF_HEADER_UNRECOGNISED</td><td>5</td><td>4.96</td><td>partly passed</td><td>1 of 132 pages affected</td></tr>
+</tbody></table>
+<h4>Content extractability (weight 30): 85</h4>
+<p>Once a page is fetched, what an agent can use is what it can extract; many AI fetchers do not run JavaScript, and agents that browse act through the accessibility tree. Equal to access because an accessible page that yields no usable text is worth as little to an agent as a blocked one.</p>
+<table><caption>Content extractability: checks</caption>
+<thead><tr><th scope="col">Check</th><th scope="col">Points</th><th scope="col">Earned</th><th scope="col">Result</th><th scope="col">Note</th></tr></thead>
+<tbody>
+<tr><td>TITLE_MISSING</td><td>10</td><td>9.7</td><td>partly passed</td><td>4 of 132 pages affected</td></tr>
+<tr><td>H1_MISSING</td><td>5</td><td>4.77</td><td>partly passed</td><td>6 of 132 pages affected</td></tr>
+<tr><td>HTML_LANG_MISSING</td><td>5</td><td>4.58</td><td>partly passed</td><td>11 of 132 pages affected</td></tr>
+<tr><td>MIXED_CONTENT</td><td>5</td><td>0</td><td>not assessed</td><td>no HTML page was fetched over https (mixed content applies to https pages only)</td></tr>
+<tr><td>BLOCKED_RESOURCES</td><td>10</td><td>0</td><td>not assessed</td><td>no page was rendered (rendering off or failed)</td></tr>
+<tr><td>TITLE_CHANGED_BY_JS</td><td>5</td><td>0</td><td>not assessed</td><td>no page was rendered (rendering off or failed)</td></tr>
+<tr><td>H1_CHANGED_BY_JS</td><td>5</td><td>0</td><td>not assessed</td><td>no page was rendered (rendering off or failed)</td></tr>
+<tr><td>CANONICAL_CHANGED_BY_JS</td><td>5</td><td>0</td><td>not assessed</td><td>no page was rendered (rendering off or failed)</td></tr>
+<tr><td>ROBOTS_CHANGED_BY_JS</td><td>5</td><td>0</td><td>not assessed</td><td>no page was rendered (rendering off or failed)</td></tr>
+<tr><td>MARKDOWN_PARITY_GAP</td><td>10</td><td>6.67</td><td>partly passed</td><td>1 of 3 pages affected</td></tr>
+<tr><td>MARKDOWN_ALTERNATE_BROKEN</td><td>5</td><td>5</td><td>passed</td><td>0 of 3 pages affected</td></tr>
+<tr><td>MARKDOWN_NO_VARY</td><td>5</td><td>3.33</td><td>partly passed</td><td>1 of 3 pages affected</td></tr>
+<tr><td>AX_UNNAMED_CONTROL</td><td>5</td><td>0</td><td>not assessed</td><td>no accessibility tree was checked (needs rendering)</td></tr>
+<tr><td>AX_UNLABELLED_FIELD</td><td>5</td><td>0</td><td>not assessed</td><td>no accessibility tree was checked (needs rendering)</td></tr>
+<tr><td>AX_CLICK_NON_INTERACTIVE</td><td>3</td><td>0</td><td>not assessed</td><td>no accessibility tree was checked (needs rendering)</td></tr>
+</tbody></table>
+<h4>Structured data (weight 15): 52</h4>
+<p>Structured data gives machines an explicit description of a page, but it is optional (Google uses it to understand content and for rich results; nothing requires it) and v1 checks only presence and parsing, not schema validity. The lowest weight reflects that thinner, optional signal.</p>
+<table><caption>Structured data: checks</caption>
+<thead><tr><th scope="col">Check</th><th scope="col">Points</th><th scope="col">Earned</th><th scope="col">Result</th><th scope="col">Note</th></tr></thead>
+<tbody>
+<tr><td>STRUCTURED_DATA_PARSE_ERROR</td><td>50</td><td>49.62</td><td>partly passed</td><td>1 of 132 pages affected</td></tr>
+<tr><td>STRUCTURED_DATA_MISSING</td><td>50</td><td>2.63</td><td>partly passed</td><td>108 of 114 pages affected</td></tr>
+</tbody></table>
+<h4>Internal discoverability (weight 25): 93</h4>
+<p>Pages a crawler cannot reach through links or sitemaps are rarely fetched at all. Slightly below access and extractability because search engines and agents also find URLs from outside the site (external links, user prompts), but broken internal paths and orphans still hide content from every crawler.</p>
+<table><caption>Internal discoverability: checks</caption>
+<thead><tr><th scope="col">Check</th><th scope="col">Points</th><th scope="col">Earned</th><th scope="col">Result</th><th scope="col">Note</th></tr></thead>
+<tbody>
+<tr><td>BROKEN_INTERNAL_LINK</td><td>20</td><td>19.7</td><td>partly passed</td><td>2 of 132 pages affected</td></tr>
+<tr><td>CLIENT_ERROR_4XX</td><td>10</td><td>9.81</td><td>partly passed</td><td>3 of 158 pages affected</td></tr>
+<tr><td>REDIRECT_LOOP</td><td>10</td><td>9.81</td><td>partly passed</td><td>3 of 158 pages affected</td></tr>
+<tr><td>REDIRECT_TO_ERROR</td><td>10</td><td>9.81</td><td>partly passed</td><td>3 of 158 pages affected</td></tr>
+<tr><td>REDIRECT_CHAIN</td><td>5</td><td>4.87</td><td>partly passed</td><td>4 of 158 pages affected</td></tr>
+<tr><td>ORPHAN_PAGE</td><td>10</td><td>9.77</td><td>partly passed</td><td>3 of 132 pages affected</td></tr>
+<tr><td>LINKS_ONLY_AFTER_JS</td><td>10</td><td>0</td><td>not assessed</td><td>no page was rendered (rendering off or failed)</td></tr>
+<tr><td>CANONICAL_TO_NON_200</td><td>5</td><td>4.92</td><td>partly passed</td><td>2 of 132 pages affected</td></tr>
+<tr><td>CANONICAL_CHAIN</td><td>3</td><td>2.98</td><td>partly passed</td><td>1 of 132 pages affected</td></tr>
+<tr><td>NOT_IN_SITEMAP</td><td>5</td><td>0.66</td><td>partly passed</td><td>99 of 114 pages affected</td></tr>
+<tr><td>SITEMAP_NON_200</td><td>5</td><td>4.94</td><td>partly passed</td><td>2 of 158 pages affected</td></tr>
+<tr><td>SITEMAP_NON_INDEXABLE</td><td>5</td><td>4.94</td><td>partly passed</td><td>2 of 158 pages affected</td></tr>
+</tbody></table>
+
+<h3>Prioritisation</h3>
+<ul><li>Blockers are findings of severity error: they keep the URLs they name from being crawled, indexed or extracted (broken internal links, 4xx and 5xx answers, redirect loops and redirects to errors).</li><li>Quick wins are the other findings whose rule is graded low effort and high impact in the rule catalogue (docs/RULES.md). The grades are this tool&#39;s editorial judgement, not facts.</li><li>The prioritised action list orders every deterministic finding by tier (blockers, then quick wins, then the rest), then by the estimated score points a fix would regain, then by impact (higher first), effort (lower first), severity (higher first), number of URLs (more first) and rule id. The order is deterministic.</li><li>The estimated gain of a score check is its lost points divided by its category&#39;s assessed points, times 100, times the category&#39;s share of the shown weights. It is an estimate: fixing several findings, or checks becoming assessable, moves the score differently.</li><li>Proposed (PRD F12). A finding&#39;s URLs are grouped by shared path pattern: the host and the first path segment, with any deeper path shown as /*, a numeric segment as {n} and a query as ?*. Groups are listed largest first; at most 5000 URLs of a finding, in URL order, are read for grouping, and the report says when a finding has more.</li></ul>
+<h3>Crawl configuration</h3>
+<table><caption>Crawl configuration</caption><thead><tr><th scope="col">Setting</th><th scope="col">Value</th></tr></thead><tbody>
+<tr><th scope="row">Start URL</th><td><code>{{BASE}}/</code></td></tr>
+<tr><th scope="row">Mode</th><td><code>spider</code></td></tr>
+<tr><th scope="row">Scope</th><td><code>host</code></td></tr>
+<tr><th scope="row">Crawl state</th><td><code>complete</code></td></tr>
+<tr><th scope="row">robots.txt</th><td><code>respected</code></td></tr>
+<tr><th scope="row">robots.txt of the start site</th><td><code>available</code></td></tr>
+<tr><th scope="row">JavaScript rendering</th><td><code>off</code></td></tr>
+<tr><th scope="row">User agent</th><td><code>Mozilla/5.0 (compatible; Sitewise/dev; &#43;https://sitewise.tools/bot)</code></td></tr>
+<tr><th scope="row">Network policy</th><td><code>local</code></td></tr>
+<tr><th scope="row">URL limit</th><td><code>none</code></td></tr>
+<tr><th scope="row">Depth limit</th><td><code>3</code></td></tr>
+<tr><th scope="row">Markdown negotiation probe</th><td><code>on</code></td></tr>
+<tr><th scope="row">llms.txt check</th><td><code>on</code></td></tr>
+<tr><th scope="row">Image checks</th><td><code>off</code></td></tr>
+<tr><th scope="row">External link checks</th><td><code>on</code></td></tr>
+<tr><th scope="row">Sitemap URLs read</th><td><code>39</code></td></tr>
+<tr><th scope="row">Pages fetched</th><td><code>158</code></td></tr>
+<tr><th scope="row">HTML pages (2xx)</th><td><code>132</code></td></tr>
+<tr><th scope="row">Pages rendered</th><td><code>0</code></td></tr>
+<tr><th scope="row">URLs failed</th><td><code>0</code></td></tr>
+<tr><th scope="row">URLs skipped</th><td><code>16</code></td></tr>
+<tr><th scope="row">Rules turned off</th><td><code>(none)</code></td></tr>
+<tr><th scope="row">Threshold overrides</th><td><code>(none)</code></td></tr>
+</tbody></table>
+<h3>Tool version and timestamps</h3>
+<table><caption>Tool version and timestamps</caption><thead><tr><th scope="col">Item</th><th scope="col">Value</th></tr></thead><tbody>
+<tr><th scope="row">Report generated by</th><td>Sitewise Crawler dev</td></tr>
+<tr><th scope="row">Report generated at</th><td>{{TIME}}</td></tr>
+<tr><th scope="row">Crawled by</th><td>Sitewise Crawler dev</td></tr>
+<tr><th scope="row">Crawl file created</th><td>{{TIME}}</td></tr>
+<tr><th scope="row">Crawl started</th><td>{{TIME}}</td></tr>
+<tr><th scope="row">Crawl ended</th><td>{{TIME}}</td></tr>
+<tr><th scope="row">Rubric</th><td>rubric version 1 (embedded), Proposed, pending owner approval</td></tr>
+</tbody></table>
+<h3>robots.txt</h3>
+<p>robots.txt was respected: the crawler did not fetch URLs that robots.txt disallows for its user agent.</p>
+<h3>LLM use</h3>
+<p>No page content was sent to any LLM provider: inferred assessments were not enabled for this report, and no part of it comes from an LLM.</p>
+<h3>Limitations</h3>
+<ul><li>The audit is this tool&#39;s own diagnostic framework. It reports what a crawl observed and does not predict search rankings, AI citations or how any AI system will use the site.</li><li>No robots.txt setting or usage-preference signal guarantees inclusion, exclusion, training behaviour or citation; whether a crawler honours them is up to its operator.</li><li>Findings describe what this crawler received from the site at crawl time. Sites can answer automated clients differently from browsers, and pages change.</li><li>Thresholds (title length, word count and others) are configurable defaults, not facts. Effort and impact grades are editorial judgements.</li><li>Structured data is checked for presence and parsing only, not against schema.org types or search-feature requirements.</li><li>JavaScript rendering was off: checks of rendered content, the accessibility tree and links added by JavaScript were not assessed.</li><li>Image files were not requested (image checks off), so image size and broken image checks did not run.</li></ul>
+</section>
+</main>
+<footer><p class="note">Generated by Sitewise Crawler from the crawl file. The audit is this tool's own diagnostic framework and predicts neither search rankings nor AI citations.</p></footer>
+</body>
+</html>
+
+

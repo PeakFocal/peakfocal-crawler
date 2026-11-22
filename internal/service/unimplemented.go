@@ -100,6 +100,11 @@ func (Unimplemented) Export(context.Context, CrawlID, ExportRequest) (ExportResu
 	return ExportResult{}, notYet("export")
 }
 
+// Report implements Reports.
+func (Unimplemented) Report(context.Context, CrawlID, ReportRequest) (ReportResult, error) {
+	return ReportResult{}, notYet("report")
+}
+
 // AIAccess implements AgentQueries.
 func (Unimplemented) AIAccess(context.Context, CrawlID, AIAccessRequest) (AIAccessReport, error) {
 	return AIAccessReport{}, notYet("ai access")

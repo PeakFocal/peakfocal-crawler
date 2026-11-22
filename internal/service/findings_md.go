@@ -13,16 +13,15 @@ import (
 	"github.com/cnu/sitewise/internal/brand"
 	"github.com/cnu/sitewise/internal/export"
 	"github.com/cnu/sitewise/internal/query"
+	"github.com/cnu/sitewise/internal/report"
 )
 
 // Markdown output (F10, Proposed): a findings list to paste into a ticket
 // or pull request. Crawled text is untrusted, so it is escaped.
 
-var mdEscaper = strings.NewReplacer("\\", "\\\\", "`", "\\`", "*", "\\*", "_", "\\_", "[", "\\[", "]", "\\]",
-	"<", "&lt;", ">", "&gt;", "|", "\\|", "#", "\\#", "\n", " ", "\r", " ")
-
-// MarkdownText escapes crawled text for Markdown prose.
-func MarkdownText(s string) string { return mdEscaper.Replace(s) }
+// MarkdownText escapes crawled text for Markdown prose (the report's
+// escaper, so findings and reports escape alike).
+func MarkdownText(s string) string { return report.MarkdownText(s) }
 
 func mdText(s string) string { return MarkdownText(s) }
 

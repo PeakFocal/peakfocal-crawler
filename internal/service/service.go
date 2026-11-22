@@ -9,7 +9,7 @@
 // query.MaxLimit) and every method takes a context. Implementations arrive
 // phase by phase: lifecycle, Rows and CSV/NDJSON exports in Phase 1, Page
 // representations, findings, XLSX and the browser in Phase 2, Markdown and
-// the agent views in Phase 3, reports in Phase 4. Unimplemented is a
+// the agent views in Phase 3, the score and reports in Phase 4. Unimplemented is a
 // stand-in that interface code can build and test against meanwhile.
 package service
 
@@ -30,6 +30,16 @@ type Service interface {
 	Browsers
 	Profiles
 	AgentQueries
+	Reports
+}
+
+// Reports build the AI Readiness Audit (handoff section 10): the score
+// and the Markdown and HTML reports, from the crawl file alone.
+type Reports interface {
+	// Report computes the AI Readiness score and writes the report files
+	// the request names (none computes the score only). The same crawl
+	// file and options give the same score and byte-identical files.
+	Report(ctx context.Context, id CrawlID, req ReportRequest) (ReportResult, error)
 }
 
 // AgentQueries read the site-level agent-native checks (handoff section

@@ -43,6 +43,8 @@ func TestUnimplemented(t *testing.T) {
 	var s Service = Unimplemented{}
 	_, err := s.Start(ctx, StartRequest{})
 	require.ErrorIs(t, err, ErrNotImplemented)
+	_, err = s.Report(ctx, "x", ReportRequest{})
+	require.ErrorIs(t, err, ErrNotImplemented)
 	_, err = s.InstallBrowser(ctx, InstallRequest{})
 	require.ErrorIs(t, err, ErrConsent, "consent is checked before anything else")
 	require.Equal(t, config.Default(), s.DefaultConfig(ctx))

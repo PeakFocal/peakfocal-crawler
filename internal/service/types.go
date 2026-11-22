@@ -430,6 +430,8 @@ type ExportRequest struct {
 	Path string `json:"path"`
 	// Overwrite allows replacing an existing file.
 	Overwrite bool `json:"overwrite,omitempty"`
+	// Report shapes the report formats (report_markdown, report_html).
+	Report ReportOptions `json:"report,omitzero"`
 }
 
 // ExportResult says what was written.
@@ -438,6 +440,8 @@ type ExportResult struct {
 	Format ExportFormat `json:"format"`
 	Items  int64        `json:"items"`
 	Bytes  int64        `json:"bytes"`
+	// Score is the AI Readiness score, for the report formats.
+	Score *ScoreResult `json:"score,omitempty"`
 }
 
 // BrowserSource says how a browser was found (handoff section 8).

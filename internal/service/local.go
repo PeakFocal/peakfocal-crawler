@@ -796,8 +796,8 @@ func (l *Local) Rows(ctx context.Context, id CrawlID, req query.Request) (query.
 	return res, nil
 }
 
-// Export implements Exports for CSV, NDJSON and XLSX; later phases add
-// the other formats.
+// Export implements Exports: CSV, NDJSON, XLSX, the Markdown corpus,
+// page records, the findings Markdown and the AI Readiness report.
 func (l *Local) Export(ctx context.Context, id CrawlID, req ExportRequest) (ExportResult, error) {
 	h, err := l.get(id)
 	if err != nil {
@@ -815,6 +815,8 @@ func (l *Local) Export(ctx context.Context, id CrawlID, req ExportRequest) (Expo
 		return l.exportAgent(ctx, h, req)
 	case ExportFindingsMarkdown:
 		return l.exportFindingsMarkdown(ctx, h, req)
+	case ExportReportMarkdown, ExportReportHTML:
+		return l.exportReport(ctx, h, req)
 	default:
 		return ExportResult{}, fmt.Errorf("export %s: %w", req.Format, ErrNotImplemented)
 	}
