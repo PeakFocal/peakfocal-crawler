@@ -300,7 +300,7 @@ func (l *Local) buildReport(ctx context.Context, h *handle, opts ReportOptions) 
 			CrawledBy: strings.TrimSpace(meta[store.MetaToolName] + " " + meta[store.MetaToolVersion]),
 			CreatedAt: msTime(meta[store.MetaCreatedAt]), StartedAt: msTime(meta[store.MetaStartedAt]), EndedAt: msTime(meta[store.MetaEndedAt]),
 			RobotsMode: string(cfg.Robots), RobotsIgnored: cfg.Robots == config.RobotsIgnoreReport, RobotsTxt: robotsTxt,
-			RenderMode: string(cfg.Render.Mode), UserAgent: cfg.UserAgent(), NetworkPolicy: string(cfg.Network),
+			RenderMode: string(cfg.Render.Mode), UserAgent: userAgentText(cfg), NetworkPolicy: string(cfg.Network),
 			MaxURLs: cfg.Limits.MaxURLs, MaxDepth: cfg.Limits.MaxDepth,
 			MarkdownProbe: cfg.Agent.MarkdownProbe, LLMsTxt: cfg.Agent.LLMsTxt,
 			CheckImages: cfg.Filters.CheckImages, CheckExternal: cfg.Filters.CheckExternal,
@@ -367,4 +367,16 @@ func reportFindings(ctx context.Context, st *store.Store, cat *rules.Catalogue, 
 		}
 	}
 	return out, counted, nil
+}
+
+// userAgentText names the crawl's user agent without the reporting
+// build's version: the preset, or the custom string the file stores.
+func userAgentText(cfg config.CrawlConfig) string {
+	if cfg.Request.UserAgent == "custom" {
+		return "custom: " + cfg.Request.CustomUserAgent
+	}
+	if cfg.Request.UserAgent == "" {
+		return "default"
+	}
+	return cfg.Request.UserAgent + " preset"
 }

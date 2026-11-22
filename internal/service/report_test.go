@@ -14,6 +14,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
+	"github.com/cnu/sitewise/internal/aiaccess"
 	"github.com/cnu/sitewise/internal/config"
 	"github.com/cnu/sitewise/internal/fixturesite"
 	"github.com/cnu/sitewise/internal/render"
@@ -21,9 +22,25 @@ import (
 
 var fixedTime = time.Date(2026, 11, 22, 12, 0, 0, 0, time.UTC)
 
+// hermetic keeps the machine's own settings out of a crawl: the AI
+// user-agent list comes from the embedded copy, never from the
+// environment or the user's configuration directory.
+func hermetic(t *testing.T) {
+	t.Helper()
+	dir := t.TempDir()
+	for _, k := range []string{aiaccess.EnvAgentsFile, "XDG_CONFIG_HOME", "HOME", "AppData"} {
+		v := dir
+		if k == aiaccess.EnvAgentsFile {
+			v = ""
+		}
+		t.Setenv(k, v)
+	}
+}
+
 // crawlForReport runs the bounded golden crawl of the fixture site.
 func crawlForReport(t *testing.T, mutate func(*config.CrawlConfig)) (*Local, CrawlID, *fixturesite.Site) {
 	t.Helper()
+	hermetic(t)
 	site := fixtureSite(t)
 	l := newLocal(t)
 	cfg := goldenConfig(site)
@@ -182,6 +199,7 @@ func TestReportPathsChecked(t *testing.T) {
 // robots.txt checks are assessed although the start URL is written with
 // an upper-case scheme and the default port is absent.
 func TestReportHTTPS(t *testing.T) {
+	hermetic(t)
 	site := fixtureSite(t)
 	secure := fixturesite.NewTLSServer(t, site.URL)
 	l := New(Options{DataDir: t.TempDir(), ProfileDir: t.TempDir(), TLSRootCAs: secure.CertPool()})
@@ -224,6 +242,8 @@ func TestReportNotAssessed(t *testing.T) {
 	for _, rule := range []string{"BLOCKED_RESOURCES", "AX_UNNAMED_CONTROL", "MARKDOWN_PARITY_GAP", "LINKS_ONLY_AFTER_JS", "TITLE_MISSING", "MIXED_CONTENT"} {
 		assert.Contains(t, reasons, rule)
 	}
+	robotsCk, _ := res.Score.Check("AI_BOT_BLOCKED_BY_WILDCARD")
+	assert.Equal(t, "passed", robotsCk.Status, "robots.txt is still fetched and evaluated when ignored: %s", robotsCk.Reason)
 	md := readFile(t, filepath.Join(dir, "r.md"))
 	assert.Contains(t, md, "robots.txt was IGNORED for this crawl")
 	assert.Contains(t, md, "The Markdown negotiation probe was off")
@@ -239,6 +259,7 @@ func TestReportNotAssessed(t *testing.T) {
 // assessed against the rendered population (the stub renders /about and
 // fails /contact), and a changed title is scored.
 func TestReportRendered(t *testing.T) {
+	hermetic(t)
 	site := fixtureSite(t)
 	l := New(Options{DataDir: t.TempDir(), ProfileDir: t.TempDir(),
 		NewRenderer: func(context.Context, render.Options) (render.Renderer, error) { return stubRenderer{}, nil }})
@@ -261,4 +282,6 @@ func TestReportRendered(t *testing.T) {
 	assert.Equal(t, "passed", ax.Status, ax.Reason)
 	orphan, _ := res.Score.Check("ORPHAN_PAGE")
 	assert.Equal(t, "not_assessed", orphan.Status, "list mode follows no links")
+	robotsCk, _ := res.Score.Check("AI_BOT_BLOCKED_BY_WILDCARD")
+	assert.Equal(t, "passed", robotsCk.Status, "list mode: the first URL's origin finds its robots.txt: %s", robotsCk.Reason)
 }

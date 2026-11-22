@@ -70,9 +70,12 @@ func (r *Report) SummaryText() []string {
 	c := r.Crawl
 	total := len(r.Findings)
 	out := []string{
-		fmt.Sprintf("This crawl fetched %d internal URLs, %d of them HTML pages that answered successfully. It produced %d findings: %d errors, %d warnings and %d notices.",
-			c.Pages, c.HTMLPages, total, r.Severities[rules.SeverityError], r.Severities[rules.SeverityWarning], r.Severities[rules.SeverityNotice]),
-		fmt.Sprintf("The AI Readiness score summarises four areas: whether AI crawlers may fetch the site, whether its content can be extracted as text, whether it carries structured data, and whether its pages can be found through internal links and sitemaps. %d technical findings (titles, descriptions, images, hreflang and similar) are counted beside the score and do not change it.", r.Score.Technical.Findings),
+		fmt.Sprintf("This crawl fetched %s, %d of them HTML pages that answered successfully. It produced %s: %s, %s and %s.",
+			plural(c.Pages, "internal URL", "internal URLs"), c.HTMLPages, plural(int64(total), "finding", "findings"),
+			plural(int64(r.Severities[rules.SeverityError]), "error", "errors"), plural(int64(r.Severities[rules.SeverityWarning]), "warning", "warnings"),
+			plural(int64(r.Severities[rules.SeverityNotice]), "notice", "notices")),
+		fmt.Sprintf("The AI Readiness score summarises four areas: whether AI crawlers may fetch the site, whether its content can be extracted as text, whether it carries structured data, and whether its pages can be found through internal links and sitemaps. %s (titles, descriptions, images, hreflang and similar) %s counted beside the score and do not change it.",
+			plural(int64(r.Score.Technical.Findings), "technical finding", "technical findings"), map[bool]string{true: "is", false: "are"}[r.Score.Technical.Findings == 1]),
 		"Start with the blockers (section 3), then the quick wins (section 2). Every finding says why it matters, how to fix it and how to confirm the fix with a new crawl.",
 		"The score is this tool's own diagnostic framework. It predicts neither search rankings nor AI citations.",
 	}
@@ -230,6 +233,14 @@ func (r *Report) LLMRecord() []string {
 		out = append(out, "No page content was sent.")
 	}
 	return out
+}
+
+// plural writes a count with the singular or plural noun.
+func plural(n int64, one, many string) string {
+	if n == 1 {
+		return "1 " + one
+	}
+	return strconv.FormatInt(n, 10) + " " + many
 }
 
 func orNone(s string) string {

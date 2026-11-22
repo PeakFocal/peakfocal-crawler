@@ -1611,7 +1611,7 @@ Pages a crawler cannot reach through links or sitemaps are rarely fetched at all
 | robots.txt | `respected` |
 | robots.txt of the start site | `available` |
 | JavaScript rendering | `off` |
-| User agent | `Mozilla/5.0 (compatible; Sitewise/dev; +https://sitewise.tools/bot)` |
+| User agent | `default preset` |
 | Network policy | `local` |
 | URL limit | `none` |
 | Depth limit | `3` |
