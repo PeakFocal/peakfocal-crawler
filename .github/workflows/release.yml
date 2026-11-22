@@ -1,0 +1,336 @@
+# Release (handoff section 14, "Packaging and release"; ROADMAP Phase 6).
+# Pushing a tag v* builds the CLI archives and the desktop installers and
+# publishes them, with one SHA-256 checksums file, to a GitHub release.
+#
+# Versions pinned per handoff section 6: checkout v7, setup-go v7,
+# setup-node v7, pnpm/action-setup v6, upload-artifact v7,
+# download-artifact v8, softprops/action-gh-release v3; Go 1.27.4,
+# Node 26.13.1, pnpm 12.21.0 (frontend/package.json), Wails CLI v3.1.0.
+#
+# Signing (handoff section 4: certificates not yet bought) is wired in but
+# runs only when its secrets exist, so unsigned builds work today:
+#   macOS:   MACOS_CERTIFICATE_P12 (base64 .p12 with a Developer ID
+#            Application certificate), MACOS_CERTIFICATE_PASSWORD,
+#            MACOS_SIGNING_IDENTITY ("Developer ID Application: ...");
+#            notarisation also needs APPLE_API_KEY_P8 (base64 App Store
+#            Connect API key), APPLE_API_KEY_ID, APPLE_API_ISSUER_ID.
+#   Windows: WINDOWS_CERTIFICATE_PFX (base64 .pfx), WINDOWS_CERTIFICATE_PASSWORD.
+# Secrets are not readable in "if:" conditions, so each job maps them to
+# environment variables and the steps test those.
+#
+# Network: GitHub (actions, this repository's release, linuxdeploy and the
+# AppImage runtime that Wails downloads), the Go module proxy and the npm
+# registry; also the runners' apt mirrors (Linux build dependencies), the
+# Chocolatey community feed only if a Windows runner lacks NSIS, and,
+# only when signing secrets exist, Apple's notary service and the
+# certificate authority's timestamp server (docs/DECISIONS.md, Phase 6).
+name: release
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: read
+
+env:
+  GO_VERSION: "1.27.4"
+  NODE_VERSION: "26.13.1"
+  WAILS_VERSION: "v3.1.0"
+  PKG: github.com/cnu/sitewise
+
+jobs:
+  prepare:
+    name: check the version
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.v.outputs.version }}
+      ldflags: ${{ steps.v.outputs.ldflags }}
+      prerelease: ${{ steps.v.outputs.prerelease }}
+    steps:
+      - uses: actions/checkout@v7
+      - id: v
+        name: Tag, packaging metadata and linker flags
+        shell: bash
+        run: |
+          tag="${GITHUB_REF_NAME}"
+          version="${tag#v}"
+          base="${version%%-*}"
+          # The installers' metadata carries the version too
+          # (build/config.yml feeds Info.plist and the NSIS script; nfpm.yaml
+          # the Linux packages). Bump them before tagging (CONTRIBUTING.md).
+          grep -q "^  version: \"${base}\"" build/config.yml || { echo "build/config.yml info.version is not ${base}"; exit 1; }
+          grep -q "^version: \"${base}\"" build/linux/nfpm/nfpm.yaml || { echo "build/linux/nfpm/nfpm.yaml version is not ${base}"; exit 1; }
+          date="$(TZ=UTC git log -1 --format=%cd --date=format-local:%Y-%m-%dT%H:%M:%SZ)"
+          commit="$(git rev-parse --short HEAD)"
+          update="https://api.github.com/repos/${GITHUB_REPOSITORY}/releases/latest"
+          {
+            echo "version=${version}"
+            echo "ldflags=-X ${PKG}/internal/brand.Version=${tag} -X ${PKG}/internal/brand.Commit=${commit} -X ${PKG}/internal/brand.Date=${date} -X ${PKG}/internal/brand.UpdateURL=${update}"
+            if [ "${version}" != "${base}" ]; then echo "prerelease=true"; else echo "prerelease=false"; fi
+          } >> "$GITHUB_OUTPUT"
+
+  cli:
+    name: CLI archives
+    needs: prepare
+    runs-on: ubuntu-latest
+    env:
+      CGO_ENABLED: "0"
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version: ${{ env.GO_VERSION }}
+      - name: Build, archive and checksum six targets
+        run: scripts/release-cli.sh "${GITHUB_REF_NAME}" dist/release
+      - name: The Linux amd64 binary reports the tag
+        run: |
+          mkdir -p "${RUNNER_TEMP}/x"
+          tar -xzf "dist/release/sitewise_${{ needs.prepare.outputs.version }}_linux_amd64.tar.gz" -C "${RUNNER_TEMP}/x"
+          "${RUNNER_TEMP}"/x/*/sitewise version | tee /dev/stderr | grep -F "${GITHUB_REF_NAME}"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: cli
+          path: |
+            dist/release/*.tar.gz
+            dist/release/*.zip
+          if-no-files-found: error
+
+  linux:
+    name: desktop (linux ${{ matrix.arch }})
+    needs: prepare
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { arch: amd64, runner: ubuntu-24.04 }
+          - { arch: arm64, runner: ubuntu-24.04-arm }
+    runs-on: ${{ matrix.runner }}
+    env:
+      CGO_ENABLED: "1" # the Wails webview needs cgo on Linux
+      # linuxdeploy is itself an AppImage; runners have no FUSE.
+      APPIMAGE_EXTRACT_AND_RUN: "1"
+      PACKAGE_MAINTAINER: "Sitewise maintainers <${{ github.repository_owner }}@users.noreply.github.com>"
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version: ${{ env.GO_VERSION }}
+      - uses: pnpm/action-setup@v6
+        with:
+          package_json_file: frontend/package.json
+      - uses: actions/setup-node@v7
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: pnpm
+          cache-dependency-path: frontend/pnpm-lock.yaml
+      # Wails v3.1.0 builds Linux against GTK 4 and WebKitGTK 6.0 by
+      # default; the packages depend on the same (build/linux/nfpm).
+      - name: GTK 4 and WebKitGTK 6.0 development files
+        run: sudo apt-get update && sudo apt-get install -y build-essential pkg-config libgtk-4-dev libwebkitgtk-6.0-dev file
+      - name: Wails CLI
+        run: go install "github.com/wailsapp/wails/v3/cmd/wails3@${WAILS_VERSION}"
+      - run: wails3 doctor
+      - name: Build the AppImage, .deb and .rpm
+        run: wails3 task linux:package EXTRA_TAGS=desktop LDFLAGS_X="${{ needs.prepare.outputs.ldflags }}"
+      - name: Name the packages
+        shell: bash
+        run: |
+          v="${{ needs.prepare.outputs.version }}"
+          mkdir -p out
+          mv bin/sitewise-desktop-*.AppImage "out/Sitewise_${v}_linux_${{ matrix.arch }}.AppImage"
+          mv bin/sitewise-desktop.deb "out/Sitewise_${v}_linux_${{ matrix.arch }}.deb"
+          mv bin/sitewise-desktop.rpm "out/Sitewise_${v}_linux_${{ matrix.arch }}.rpm"
+          ls -l out
+      - name: Installer sizes against the 40 MB bar (reported, not enforced)
+        run: |
+          for f in out/*; do
+            s=$(stat -c %s "$f")
+            echo "$(basename "$f"): $s bytes"
+            if [ "$s" -gt 41943040 ]; then echo "::warning file=$f::over 40 MB"; fi
+          done
+      - uses: actions/upload-artifact@v7
+        with:
+          name: desktop-linux-${{ matrix.arch }}
+          path: out/*
+          if-no-files-found: error
+
+  macos:
+    name: desktop (macOS universal)
+    needs: prepare
+    runs-on: macos-latest
+    env:
+      CGO_ENABLED: "1"
+      MACOS_CERTIFICATE_P12: ${{ secrets.MACOS_CERTIFICATE_P12 }}
+      MACOS_CERTIFICATE_PASSWORD: ${{ secrets.MACOS_CERTIFICATE_PASSWORD }}
+      MACOS_SIGNING_IDENTITY: ${{ secrets.MACOS_SIGNING_IDENTITY }}
+      APPLE_API_KEY_P8: ${{ secrets.APPLE_API_KEY_P8 }}
+      APPLE_API_KEY_ID: ${{ secrets.APPLE_API_KEY_ID }}
+      APPLE_API_ISSUER_ID: ${{ secrets.APPLE_API_ISSUER_ID }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version: ${{ env.GO_VERSION }}
+      - uses: pnpm/action-setup@v6
+        with:
+          package_json_file: frontend/package.json
+      - uses: actions/setup-node@v7
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: pnpm
+          cache-dependency-path: frontend/pnpm-lock.yaml
+      - name: Wails CLI
+        run: go install "github.com/wailsapp/wails/v3/cmd/wails3@${WAILS_VERSION}"
+      - run: wails3 doctor
+      # package:universal builds arm64 and amd64, joins them with lipo and
+      # makes the .app (ad-hoc signed). The single-arch package and
+      # package:dmg tasks would rebuild the .app for one architecture, so
+      # the disk image is made with create:dmg from the universal bundle.
+      # build/darwin/Taskfile.yml has this DMG task (wails3 tool package
+      # --format dmg), so create-dmg is not needed.
+      - name: Universal .app
+        run: wails3 task darwin:package:universal EXTRA_TAGS=desktop LDFLAGS_X="${{ needs.prepare.outputs.ldflags }}"
+      - name: Import the signing certificate
+        if: env.MACOS_CERTIFICATE_P12 != ''
+        run: |
+          kc="${RUNNER_TEMP}/signing.keychain-db"
+          kcpw="$(uuidgen)"
+          echo "$MACOS_CERTIFICATE_P12" | base64 --decode > "${RUNNER_TEMP}/cert.p12"
+          security create-keychain -p "$kcpw" "$kc"
+          security set-keychain-settings -lut 21600 "$kc"
+          security unlock-keychain -p "$kcpw" "$kc"
+          security import "${RUNNER_TEMP}/cert.p12" -k "$kc" -P "$MACOS_CERTIFICATE_PASSWORD" -T /usr/bin/codesign
+          security set-key-partition-list -S apple-tool:,apple: -s -k "$kcpw" "$kc"
+          security list-keychains -d user -s "$kc" $(security list-keychains -d user | tr -d '"')
+          rm -f "${RUNNER_TEMP}/cert.p12"
+      - name: Sign the .app (Developer ID, hardened runtime)
+        if: env.MACOS_CERTIFICATE_P12 != ''
+        run: wails3 tool sign -input bin/sitewise-desktop.app -identity "$MACOS_SIGNING_IDENTITY" -hardened-runtime
+      - name: Disk image
+        run: wails3 task darwin:create:dmg
+      - name: Sign the disk image
+        if: env.MACOS_CERTIFICATE_P12 != '' && env.APPLE_API_KEY_ID == ''
+        run: wails3 tool sign -input bin/*.dmg -identity "$MACOS_SIGNING_IDENTITY"
+      - name: Sign, notarise and staple the disk image
+        if: env.MACOS_CERTIFICATE_P12 != '' && env.APPLE_API_KEY_ID != ''
+        run: |
+          echo "$APPLE_API_KEY_P8" | base64 --decode > "${RUNNER_TEMP}/notary.p8"
+          wails3 tool sign -input bin/*.dmg -identity "$MACOS_SIGNING_IDENTITY" -notarize \
+            -notary-key "${RUNNER_TEMP}/notary.p8" -notary-key-id "$APPLE_API_KEY_ID" -notary-issuer-id "$APPLE_API_ISSUER_ID"
+          rm -f "${RUNNER_TEMP}/notary.p8"
+      - name: Name the disk image and report its size
+        run: |
+          mkdir -p out
+          mv bin/*.dmg "out/Sitewise_${{ needs.prepare.outputs.version }}_macos_universal.dmg"
+          ls -l out
+      - uses: actions/upload-artifact@v7
+        with:
+          name: desktop-macos
+          path: out/*
+          if-no-files-found: error
+
+  windows:
+    name: desktop (windows ${{ matrix.arch }})
+    needs: prepare
+    strategy:
+      fail-fast: false
+      matrix:
+        arch: [amd64, arm64]
+    runs-on: windows-latest
+    env:
+      CGO_ENABLED: "0" # Wails on Windows needs no cgo
+      WINDOWS_CERTIFICATE_PFX: ${{ secrets.WINDOWS_CERTIFICATE_PFX }}
+      WINDOWS_CERTIFICATE_PASSWORD: ${{ secrets.WINDOWS_CERTIFICATE_PASSWORD }}
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version: ${{ env.GO_VERSION }}
+      - uses: pnpm/action-setup@v6
+        with:
+          package_json_file: frontend/package.json
+      - uses: actions/setup-node@v7
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: pnpm
+          cache-dependency-path: frontend/pnpm-lock.yaml
+      - name: Wails CLI
+        run: go install "github.com/wailsapp/wails/v3/cmd/wails3@${WAILS_VERSION}"
+      - run: wails3 doctor
+      - name: NSIS
+        run: |
+          if ! command -v makensis >/dev/null; then
+            if [ -x "/c/Program Files (x86)/NSIS/makensis.exe" ]; then
+              echo "/c/Program Files (x86)/NSIS" >> "$GITHUB_PATH"
+            else
+              choco install nsis -y --no-progress
+              echo "/c/Program Files (x86)/NSIS" >> "$GITHUB_PATH"
+            fi
+          fi
+      - name: Build sitewise-desktop.exe
+        run: wails3 task windows:build ARCH=${{ matrix.arch }} EXTRA_TAGS=desktop LDFLAGS_X="${{ needs.prepare.outputs.ldflags }}"
+      - name: Write the signing certificate
+        if: env.WINDOWS_CERTIFICATE_PFX != ''
+        run: echo "$WINDOWS_CERTIFICATE_PFX" | base64 --decode > "${RUNNER_TEMP}/cert.pfx"
+      - name: Sign the application
+        if: env.WINDOWS_CERTIFICATE_PFX != ''
+        run: wails3 tool sign -input bin/sitewise-desktop.exe -certificate "${RUNNER_TEMP}/cert.pfx" -password "$WINDOWS_CERTIFICATE_PASSWORD" -timestamp http://timestamp.digicert.com
+      # The same commands as the Taskfile's create:nsis:installer, run
+      # directly so the signed executable is not rebuilt. The WebView2
+      # bootstrapper is embedded in the Wails CLI (no download here); the
+      # installer runs it only when the WebView2 runtime is missing.
+      - name: NSIS installer with the WebView2 bootstrapper
+        working-directory: build/windows/nsis
+        run: |
+          wails3 generate webview2bootstrapper -dir .
+          flag=AMD64; [ "${{ matrix.arch }}" = arm64 ] && flag=ARM64
+          makensis -DARG_WAILS_${flag}_BINARY="${GITHUB_WORKSPACE}/bin/sitewise-desktop.exe" project.nsi
+      - name: Sign the installer
+        if: env.WINDOWS_CERTIFICATE_PFX != ''
+        run: |
+          for f in bin/*-installer.exe; do
+            wails3 tool sign -input "$f" -certificate "${RUNNER_TEMP}/cert.pfx" -password "$WINDOWS_CERTIFICATE_PASSWORD" -timestamp http://timestamp.digicert.com
+          done
+          rm -f "${RUNNER_TEMP}/cert.pfx"
+      - name: Name the installer and report its size
+        run: |
+          mkdir -p out
+          mv bin/*-installer.exe "out/Sitewise_${{ needs.prepare.outputs.version }}_windows_${{ matrix.arch }}_setup.exe"
+          ls -l out
+      - uses: actions/upload-artifact@v7
+        with:
+          name: desktop-windows-${{ matrix.arch }}
+          path: out/*
+          if-no-files-found: error
+
+  publish:
+    name: publish the release
+    needs: [prepare, cli, linux, macos, windows]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write # create the release and upload its files
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          path: release
+          merge-multiple: true
+      - name: One SHA-256 checksums file for every file
+        run: |
+          cd release
+          sha256sum -- * > "sitewise_${{ needs.prepare.outputs.version }}_checksums.txt"
+          cat "sitewise_${{ needs.prepare.outputs.version }}_checksums.txt"
+      - uses: softprops/action-gh-release@v3
+        with:
+          name: Sitewise ${{ github.ref_name }}
+          draft: false
+          prerelease: ${{ needs.prepare.outputs.prerelease == 'true' }}
+          body: |
+            See [CHANGELOG.md](https://github.com/${{ github.repository }}/blob/${{ github.ref_name }}/CHANGELOG.md) and the install guide in docs/user/install.md.
+            Verify downloads with the checksums file: `sha256sum -c --ignore-missing sitewise_${{ needs.prepare.outputs.version }}_checksums.txt`.
+          files: release/*
+          fail_on_unmatched_files: true

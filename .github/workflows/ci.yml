@@ -1,4 +1,7 @@
-# Continuous integration (handoff sections 6, 13 and 14).
+# Continuous integration (handoff sections 6, 13 and 14). Releases are
+# built by release.yml when a v* tag is pushed; the archive script and the
+# Linux packaging also run here so they break on a pull request, not at
+# release time.
 # Versions pinned per handoff section 6: checkout v7, setup-go v7,
 # setup-node v7, pnpm/action-setup v6, upload-artifact v7,
 # golangci-lint-action v9 running golangci-lint v2.15.0. Node 26.13.1 and
@@ -145,6 +148,19 @@ jobs:
           path: dist/
           retention-days: 7
 
+  release-archives:
+    name: CLI release archives (dry run)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version: ${{ env.GO_VERSION }}
+      - name: The release workflow's archive script
+        run: |
+          scripts/release-cli.sh "ci-${GITHUB_SHA::7}" dist/release
+          cd dist/release && sha256sum -c ./*_checksums.txt
+
   frontend:
     name: front end
     runs-on: ubuntu-latest
@@ -190,12 +206,19 @@ jobs:
           cache: pnpm
           cache-dependency-path: frontend/pnpm-lock.yaml
       - name: GTK 4 and WebKitGTK 6.0 development files
-        run: sudo apt-get update && sudo apt-get install -y build-essential pkg-config libgtk-4-dev libwebkitgtk-6.0-dev
+        run: sudo apt-get update && sudo apt-get install -y build-essential pkg-config libgtk-4-dev libwebkitgtk-6.0-dev file
       - name: Wails CLI
         run: go install github.com/wailsapp/wails/v3/cmd/wails3@v3.1.0
       - run: wails3 doctor
       - name: Build the desktop app
         run: wails3 build
+      - name: Package the desktop app (AppImage, .deb, .rpm) as the release does
+        env:
+          APPIMAGE_EXTRACT_AND_RUN: "1"
+          PACKAGE_MAINTAINER: "Sitewise maintainers <${{ github.repository_owner }}@users.noreply.github.com>"
+        run: |
+          wails3 task linux:package EXTRA_TAGS=desktop
+          ls -l bin/
       - name: Committed bindings are current
         run: git diff --exit-code -- frontend/bindings
       - name: Lint the desktop-tagged files
