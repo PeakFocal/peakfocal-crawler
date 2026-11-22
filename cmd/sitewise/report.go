@@ -58,7 +58,7 @@ func newReportCmd(opts *globalOptions) *cobra.Command {
 		Short: "Write the AI Readiness Audit of a crawl file (Markdown and HTML)",
 		Long: "Compute the AI Readiness score of a crawl file and write the audit report as Markdown, as one\n" +
 			"self-contained HTML file, or both. The score uses deterministic findings only; checks that could\n" +
-			"not run are listed as not assessed. The rubric is proposed, pending owner approval (docs/RUBRIC.md).\n" +
+			"not run are listed as not assessed. The rubric was approved by the owner (docs/RUBRIC.md).\n" +
 			"The same file gives the same report; --generated-at (or SOURCE_DATE_EPOCH) fixes the one timestamp\n" +
 			"that is not read from the file. --json prints the score summary and the files written.\n" +
 			"--include-assessments adds the inferred (LLM) assessments stored by 'assess' to section 5, with the page\n" +

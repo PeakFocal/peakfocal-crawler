@@ -55,7 +55,7 @@ func TestReportCommand(t *testing.T) {
 	assert.Len(t, res.Score.Categories, 4)
 	require.Len(t, res.Files, 1)
 	assert.Equal(t, service.ExportReportMarkdown, res.Files[0].Format)
-	assert.Equal(t, "proposed", res.Score.RubricStatus)
+	assert.Equal(t, "approved", res.Score.RubricStatus)
 
 	// Usage errors.
 	for _, args := range [][]string{

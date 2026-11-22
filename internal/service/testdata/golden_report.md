@@ -6,7 +6,7 @@ Site: `{{BASE}}/`. Generated at {{TIME}} by Sitewise Crawler dev.
 
 **AI Readiness score: 75 / 100**
 
-Coverage: 81% of the rubric's weighted checks could be assessed. Scored with rubric version 1 (embedded), Proposed, pending owner approval.
+Coverage: 81% of the rubric's weighted checks could be assessed. Scored with rubric version 1 (embedded), Approved by the owner, 22 Nov 2026.
 
 This crawl fetched 158 internal URLs, 132 of them HTML pages that answered successfully. It produced 43 findings: 5 errors, 19 warnings and 19 notices.
 
@@ -1638,7 +1638,7 @@ Pages a crawler cannot reach through links or sitemaps are rarely fetched at all
 | Crawl file created | `{{TIME}}` |
 | Crawl started | `{{TIME}}` |
 | Crawl ended | `{{TIME}}` |
-| Rubric | `rubric version 1 (embedded), Proposed, pending owner approval` |
+| Rubric | `rubric version 1 (embedded), Approved by the owner, 22 Nov 2026` |
 
 ### robots.txt
 

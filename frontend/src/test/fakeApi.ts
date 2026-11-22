@@ -56,7 +56,7 @@ export function makeReport(over: Partial<ReportPreview> = {}): ReportPreview {
   return {
     score: {
       rubric_version: "0.1",
-      rubric_status: "Proposed, pending owner approval",
+      rubric_status: "Approved by the owner, 22 Nov 2026",
       rubric_source: "embedded",
       score: 72,
       coverage: 0.9,

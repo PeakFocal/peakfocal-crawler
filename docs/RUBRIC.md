@@ -2,7 +2,7 @@
 
 Generated from internal/score/rubric.json by `go generate ./internal/score` (or `make rubric-doc`). Do not edit by hand.
 
-**Status: Proposed, pending owner approval.** Rubric version 1 (2026-11-22). The weights and points below are proposed by the implementation, with the rationale given for each category; the owner has not approved them yet (handoff section 4). They live in a data file, so they can change without a code change; every report records the rubric version it used.
+**Status: Approved by the owner, 22 Nov 2026.** Rubric version 1 (2026-11-22). The weights and points below were proposed by the implementation, with the rationale given for each category, and approved by the owner on 22 Nov 2026 (handoff section 4). They live in a data file, so they can change without a code change; every report records the rubric version it used.
 
 ## How the score works
 

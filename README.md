@@ -56,7 +56,7 @@ The repository started as a documents pack for Claude Code; code was added phase
 | `docs/PHASES.md` | Each finished phase's checklist with pass, fail or not verifiable, and evidence. |
 | `docs/DECISIONS.md` | Running log of decisions taken while building. |
 | `docs/RULES.md` | Rule documentation generated from the rule catalogue. |
-| `docs/RUBRIC.md` | The AI Readiness score rubric (Proposed, pending owner approval), generated from `internal/score/rubric.json`. |
+| `docs/RUBRIC.md` | The AI Readiness score rubric (approved by the owner, 22 Nov 2026), generated from `internal/score/rubric.json`. |
 | `docs/MCP.md` | The MCP server: flags, client configuration, the six tools, limits and safety. |
 | `docs/adr/` | Architecture decision records: 15 from the settled decisions, 6 added in Phase 0. |
 | `docs/mockups/` | Five desktop-app mockups and a README describing them and what is missing. |

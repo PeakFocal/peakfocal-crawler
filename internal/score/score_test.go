@@ -287,5 +287,5 @@ func TestRubricDoc(t *testing.T) {
 	have, err := os.ReadFile(path)
 	require.NoError(t, err)
 	require.Equal(t, string(have), b.String(), "docs/RUBRIC.md is stale; run go generate ./internal/score")
-	assert.Contains(t, b.String(), "Proposed, pending owner approval")
+	assert.Contains(t, b.String(), "Approved by the owner, 22 Nov 2026")
 }

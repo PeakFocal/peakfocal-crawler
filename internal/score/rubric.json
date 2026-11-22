@@ -1,8 +1,8 @@
 {
   "version": "1",
   "date": "2026-11-22",
-  "status": "proposed",
-  "status_note": "Proposed, pending owner approval",
+  "status": "approved",
+  "status_note": "Approved by the owner, 22 Nov 2026",
   "min_coverage": 0.5,
   "min_category_coverage": 0.2,
   "categories": [

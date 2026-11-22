@@ -127,7 +127,7 @@ func TestReportGolden(t *testing.T) {
 	}
 	for _, s := range []string{"## 1. Summary and score", "## 2. Quick wins", "## 3. Blockers", "## 4. Findings by category",
 		"## 5. Inferred assessments", "## 6. Prioritised action list", "## 7. Methodology and limitations",
-		"Proposed, pending owner approval", "predicts neither search rankings nor AI citations", "robots.txt was respected",
+		"Approved by the owner, 22 Nov 2026", "predicts neither search rankings nor AI citations", "robots.txt was respected",
 		"No page content was sent to any LLM provider", "### Checks not assessed", "JavaScript rendering was off"} {
 		assert.Contains(t, md, s)
 	}

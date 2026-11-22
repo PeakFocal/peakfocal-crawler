@@ -102,5 +102,5 @@ Measured on the machine above on 22 Nov 2026. The bar (handoff section 14) is un
 | Linux `.deb` (amd64) | 11.3 MB | Built here with `-tags gtk3` (WebKitGTK 4.1); release builds use GTK 4 |
 | Linux `.rpm` (amd64) | 11.5 MB | As above |
 | Arch Linux package (amd64) | 11.1 MB | Made by the same Wails task; not a release artefact |
-| Linux AppImage (x86_64) | 112.7 MB | Over the bar: it bundles GTK and WebKitGTK |
+| Linux AppImage (x86_64) | 112.7 MB | Larger than 40 MB by design (bundles GTK and WebKitGTK); the owner waived the bar for the AppImage |
 | macOS `.dmg`, Windows NSIS installers | not measured | CI only |

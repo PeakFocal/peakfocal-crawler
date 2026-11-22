@@ -33,7 +33,7 @@ Version 0.1.0 does not do custom extraction, structured-data validation against 
 
 - Rendering needs Chrome, Chromium or Edge, or the downloaded `chrome-headless-shell`; Linux on arm64 has no published `chrome-headless-shell`, so install Chromium there.
 - Token counts are estimates, labelled as such.
-- The AI Readiness rubric's weights are proposed, pending the owner's approval.
+- The AI Readiness rubric's weights were approved by the owner on 22 Nov 2026 (rubric version 1).
 - The desktop builds for macOS and Windows are unsigned until certificates exist (see [install](install.md)).
 - The Linux AppImage is about 113 MB because it carries GTK and WebKitGTK; the `.deb` and `.rpm` are about 11 MB.
 

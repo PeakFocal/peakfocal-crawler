@@ -159,6 +159,7 @@ jobs:
           for f in out/*; do
             s=$(stat -c %s "$f")
             echo "$(basename "$f"): $s bytes"
+            case "$f" in *.AppImage) continue ;; esac  # self-contained: the bar does not apply
             if [ "$s" -gt 41943040 ]; then echo "::warning file=$f::over 40 MB"; fi
           done
       - uses: actions/upload-artifact@v7
