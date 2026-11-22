@@ -14,10 +14,11 @@
 // after load, with a hard timeout), a mobile or desktop viewport, and
 // request interception through the Fetch domain. Every request the page
 // makes passes the resource-type filter (images, fonts and media are
-// skipped by default), the network policy and robots.txt; under the
-// strict policy the browser also connects only through a local proxy
-// that dials through the policy, so a host name resolving to an internal
-// address cannot be reached either. The page's own document is served
+// skipped by default), the network policy and robots.txt. The browser
+// connects only through a local proxy that dials through the policy and
+// accepts only hosts of requests interception let through, so the browser
+// makes no connection of its own and, under the strict policy, a host
+// name resolving to an internal address cannot be reached either. The page's own document is served
 // from the bytes the crawler already fetched.
 //
 // Process lifetime, per operating system. The browser is driven over its

@@ -45,6 +45,8 @@ func TestPolicyProxy(t *testing.T) {
 	_, err = httpGet(t, client, "https://update.example.test/")
 	require.Error(t, err)
 	assert.Empty(t, seen.list(), "no lookup for an unapproved host")
+	assert.True(t, px.wasUnapproved("public.test:"+port), "the refusal is remembered so the page's report can say why")
+	assert.False(t, px.wasRefused("public.test:"+port), "not a policy refusal")
 
 	for _, h := range []string{"public.test", "internal.test", "127.0.0.1", "localhost"} {
 		px.approve(h + ":" + port)

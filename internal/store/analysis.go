@@ -135,8 +135,8 @@ func (AnalyzeRedirectChains) apply(ctx context.Context, tx *sql.Tx) error {
 	_, err := tx.ExecContext(ctx, `INSERT INTO chains(kind, url_id, length, final_url, final_url_id, final_status, is_loop, path)
 		SELECT 'redirect', u.id, u.redirect_count, u.final_url, u.redirect_target_id, t.status_code,
 			COALESCE(u.error LIKE '%redirect loop%', 0),
-			(SELECT json_group_array(x) FROM (SELECT u.url AS x, 0 AS o UNION ALL
-				SELECT h.to_url, h.hop FROM redirect_hops h WHERE h.url_id = u.id ORDER BY o))
+			(SELECT json_group_array(x ORDER BY o) FROM (SELECT u.url AS x, 0 AS o UNION ALL
+				SELECT h.to_url, h.hop FROM redirect_hops h WHERE h.url_id = u.id))
 		FROM urls u LEFT JOIN urls t ON t.id = u.redirect_target_id
 		WHERE u.redirect_count >= 2 OR (u.redirect_count >= 1 AND u.error LIKE '%redirect loop%')`)
 	if err != nil {

@@ -50,9 +50,12 @@ type Pool struct {
 	browserCancel context.CancelFunc
 	profile       string
 	version       string
-	proxy         *policyProxy
-	closed        bool
-	starts        []time.Time
+	// proxy is set by Start and never changed, so event handlers may
+	// read it without the lock; closeProxy closes it once.
+	proxy      *policyProxy
+	closeProxy sync.Once
+	closed     bool
+	starts     []time.Time
 }
 
 var _ Renderer = (*Pool)(nil)
@@ -84,7 +87,7 @@ func Start(ctx context.Context, opts Options) (*Pool, error) {
 	}
 	p.proxy = px
 	p.mu.Lock()
-	err = p.launchLocked()
+	err = p.launchLocked(false)
 	p.mu.Unlock()
 	if err != nil {
 		_ = p.Close()
@@ -132,19 +135,23 @@ func (p *Pool) execOptions(profile string) []chromedp.ExecAllocatorOption {
 	return opts
 }
 
-func (p *Pool) launchLocked() error {
-	now := time.Now()
-	recent := p.starts[:0]
-	for _, s := range p.starts {
-		if now.Sub(s) < startWindow {
-			recent = append(recent, s)
+// launchLocked starts the browser; restart marks a start after a crash,
+// which counts toward maxStarts.
+func (p *Pool) launchLocked(restart bool) error {
+	if restart {
+		now := time.Now()
+		recent := p.starts[:0]
+		for _, s := range p.starts {
+			if now.Sub(s) < startWindow {
+				recent = append(recent, s)
+			}
 		}
+		p.starts = recent
+		if len(p.starts) >= maxStarts {
+			return fmt.Errorf("render: the browser stopped %d times within %s", maxStarts+1, startWindow)
+		}
+		p.starts = append(p.starts, now)
 	}
-	p.starts = recent
-	if len(p.starts) >= maxStarts {
-		return fmt.Errorf("render: the browser stopped %d times within %s", maxStarts, startWindow)
-	}
-	p.starts = append(p.starts, now)
 	profile, err := newProfileDir(p.opts.TempDir)
 	if err != nil {
 		return err
@@ -202,7 +209,7 @@ func (p *Pool) browser() (context.Context, string, error) {
 	}
 	p.shutdownLocked()
 	p.opts.Logger.Warn("browser stopped unexpectedly; starting it again")
-	if err := p.launchLocked(); err != nil {
+	if err := p.launchLocked(true); err != nil {
 		return nil, "", err
 	}
 	return p.browserCtx, p.version, nil
@@ -214,13 +221,12 @@ func (p *Pool) Close() error {
 	p.mu.Lock()
 	p.closed = true
 	p.shutdownLocked()
-	px := p.proxy
-	p.proxy = nil
 	p.mu.Unlock()
-	if px != nil {
-		return px.Close()
+	var err error
+	if p.proxy != nil {
+		p.closeProxy.Do(func() { err = p.proxy.Close() })
 	}
-	return nil
+	return err
 }
 
 // BrowserVersion returns the product string of the running browser.
@@ -365,8 +371,14 @@ func (p *Pool) onEvent(tabCtx context.Context, st *pageState, req Request, ev an
 		u := st.urls[e.RequestID]
 		entry := RequestEntry{URL: u, Type: string(e.Type), Outcome: OutcomeFailed, Reason: e.ErrorText}
 		if p.proxy != nil && u != "" {
-			if pu, err := url.Parse(u); err == nil && p.proxy.wasRefused(withPort(pu.Host, pu.Scheme)) {
-				entry.Outcome, entry.Reason = OutcomeBlocked, ReasonNetworkPolicy+": address refused by the strict policy"
+			if pu, err := url.Parse(u); err == nil {
+				hp := withPort(pu.Host, pu.Scheme)
+				switch {
+				case p.proxy.wasRefused(hp):
+					entry.Outcome, entry.Reason = OutcomeBlocked, ReasonNetworkPolicy+": address refused by the strict policy"
+				case p.proxy.wasUnapproved(hp):
+					entry.Outcome, entry.Reason = OutcomeBlocked, ReasonNotIntercepted
+				}
 			}
 		}
 		st.addRequest(entry)
@@ -445,6 +457,12 @@ func (p *Pool) paused(ctx context.Context, st *pageState, ev *fetch.EventRequest
 		}
 		st.mu.Unlock()
 		if serve {
+			// The crawler fetched this document under the policy, so
+			// the page's own host is approved for what the page loads
+			// outside interception (a WebSocket to the same host).
+			if pu, err := url.Parse(req.URL); err == nil && p.proxy != nil {
+				p.proxy.approve(withPort(pu.Host, pu.Scheme))
+			}
 			status := req.Status
 			if status == 0 {
 				status = http.StatusOK
@@ -639,6 +657,11 @@ func (p *Pool) setup(ctx context.Context) error {
 		return err
 	}
 	if _, err := chromedp.Call(ctx, page.Enable, page.EnableParams{}); err != nil {
+		return err
+	}
+	// Service workers fetch from their own target, out of reach of the
+	// page's interception: bypass them so every request is checked.
+	if _, err := chromedp.Call(ctx, network.SetBypassServiceWorker, network.SetBypassServiceWorkerParams{Bypass: true}); err != nil {
 		return err
 	}
 	if _, err := chromedp.Call(ctx, emulation.SetDeviceMetricsOverride, emulation.SetDeviceMetricsOverrideParams{

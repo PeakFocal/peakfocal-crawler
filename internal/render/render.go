@@ -36,6 +36,10 @@ const (
 	ReasonNetworkPolicy = "network_policy"
 	ReasonRobots        = "robots_txt"
 	ReasonResourceType  = "resource_type"
+	// ReasonNotIntercepted: the browser tried a connection that request
+	// interception never saw (a WebSocket, a worker's request to a host
+	// the page did not use), which the proxy refuses.
+	ReasonNotIntercepted = "not_intercepted"
 )
 
 // Viewport is the emulated screen (handoff section 8: mobile 412 by 732

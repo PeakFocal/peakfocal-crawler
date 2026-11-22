@@ -28,9 +28,12 @@ import (
 //     interception (see Pool) checks URLs first, and the proxy is the check
 //     that a host name resolving to a private address cannot pass;
 //   - the browser makes no connection of its own (component updates,
-//     account and search services): only hosts of requests that request
-//     interception let through are approved, so traffic the page did not
-//     ask for is refused (no calls home).
+//     account and search services) to a host the crawl did not touch:
+//     only hosts of the page's own document and of requests that request
+//     interception let through are approved, for the pool's life, so a
+//     connection to any other host is refused before its name is
+//     resolved (no calls home). A later connection to an approved host
+//     is not checked again.
 type policyProxy struct {
 	ln      net.Listener
 	srv     *http.Server
@@ -41,7 +44,9 @@ type policyProxy struct {
 	// approved holds the "host:port" of requests interception let
 	// through; other connections are refused.
 	approved sync.Map
-	wg       sync.WaitGroup
+	// unapprovedHosts holds hosts refused for want of approval.
+	unapprovedHosts sync.Map
+	wg              sync.WaitGroup
 }
 
 func startProxy(policy *netpolicy.Policy, log *slog.Logger) (*policyProxy, error) {
@@ -91,8 +96,16 @@ func (p *policyProxy) isApproved(hostport string) bool {
 }
 
 func (p *policyProxy) unapproved(w http.ResponseWriter, hostport string) {
+	p.unapprovedHosts.Store(strings.ToLower(hostport), struct{}{})
 	p.log.Debug("render proxy refused a connection the page did not request", "host", hostport)
 	http.Error(w, "not requested by the page", http.StatusForbidden)
+}
+
+// wasUnapproved reports whether a connection to hostport was refused
+// because interception had not approved it.
+func (p *policyProxy) wasUnapproved(hostport string) bool {
+	_, ok := p.unapprovedHosts.Load(strings.ToLower(hostport))
+	return ok
 }
 
 // wasRefused reports whether the policy refused a connection to hostport.
