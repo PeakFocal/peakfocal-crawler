@@ -12,8 +12,8 @@ priority: "extra"
 maintainer: ${GIT_COMMITTER_NAME} <${GIT_COMMITTER_EMAIL}>
 description: "SEO and AI-readiness crawler"
 vendor: "Sitewise"
-homepage: "https://wails.io"
-license: "MIT"
+homepage: "https://sitewise.tools"
+license: "Apache-2.0"
 release: "1"
 
 contents:
@@ -23,6 +23,9 @@ contents:
     dst: "/usr/share/icons/hicolor/128x128/apps/sitewise-desktop.png"
   - src: "./build/linux/sitewise-desktop.desktop"
     dst: "/usr/share/applications/sitewise-desktop.desktop"
+  # The crawl-file type (file association).
+  - src: "./build/linux/mime/sitewise-desktop.xml"
+    dst: "/usr/share/mime/packages/sitewise-desktop.xml"
 
 # Default dependencies for the GTK4 + WebKitGTK 6.0 stack (Ubuntu 24.04+ / Debian 13+)
 depends:

@@ -72,6 +72,15 @@ dev_mode:
 # File Associations
 # More information at: https://v3.wails.io/noit/done/yet
 fileAssociations:
+  # Crawl files (brand.FileExt; the extension is spelled here because
+  # packaging metadata cannot read Go constants). main.go passes the same
+  # extension to application.Options.FileAssociations.
+  - ext: sitewise
+    name: Sitewise crawl
+    description: Sitewise crawl file
+    iconName: appicon
+    role: Editor
+    mimeType: application/x-sitewise-crawl
 #  - ext: wails
 #    name: Wails
 #    description: Wails Application File

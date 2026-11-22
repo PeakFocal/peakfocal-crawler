@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- SPDX-License-Identifier: Apache-2.0 -->
+<!-- The crawl-file type for the shared MIME database (freedesktop.org
+     shared-mime-info). The desktop file declares the app opens it;
+     postinstall.sh runs update-mime-database. -->
+<mime-info xmlns="http://www.freedesktop.org/standards/shared-mime-info">
+  <mime-type type="application/x-sitewise-crawl">
+    <comment>Sitewise crawl file</comment>
+    <sub-class-of type="application/vnd.sqlite3"/>
+    <glob pattern="*.sitewise"/>
+  </mime-type>
+</mime-info>
