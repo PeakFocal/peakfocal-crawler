@@ -285,7 +285,7 @@ func catalogue() []Rule {
 		page(Meta{ID: "IMAGE_MISSING_ALT", Title: "Image has no alt attribute",
 			Category: CategoryImages, Severity: SeverityWarning,
 			Rationale: links(linkHTMLAlt, linkImages),
-			Why:       "The HTML standard requires an alt attribute on images (empty for purely decorative ones). Google uses alt text to understand the image's subject, and it serves people using screen readers.",
+			Why:       "The HTML standard requires an alt attribute on images, with narrow exceptions such as an image captioned by its figure (empty for purely decorative ones). Google uses alt text to understand the image's subject, and it serves people using screen readers.",
 			Fix:       "Add an alt attribute to each image: a short description of what the image shows, or alt=\"\" if it is purely decorative.",
 			Validate:  "Re-crawl: every <img> on the page has an alt attribute."}, checkImageMissingAlt),
 		site(Meta{ID: "IMAGE_OVERSIZED", Title: "Image file is larger than the configured maximum",

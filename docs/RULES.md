@@ -374,7 +374,7 @@ Image has no alt attribute.
 - Severity: warning
 - Kind: deterministic
 - Scope: page
-- Why: The HTML standard requires an alt attribute on images (empty for purely decorative ones). Google uses alt text to understand the image's subject, and it serves people using screen readers.
+- Why: The HTML standard requires an alt attribute on images, with narrow exceptions such as an image captioned by its figure (empty for purely decorative ones). Google uses alt text to understand the image's subject, and it serves people using screen readers.
 - Fix: Add an alt attribute to each image: a short description of what the image shows, or alt="" if it is purely decorative.
 - Validate: Re-crawl: every &lt;img&gt; on the page has an alt attribute.
 - Rationale: [WHATWG HTML Standard: Requirements for providing text to act as an alternative for images](https://html.spec.whatwg.org/multipage/images.html#alt) [Google Search Central: Google image SEO best practices](https://developers.google.com/search/docs/appearance/google-images)

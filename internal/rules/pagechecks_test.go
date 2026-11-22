@@ -102,6 +102,9 @@ func pageCases() map[string][]pageCase {
 			pos("header", with(func(r *store.Result) {
 				r.Indexable, r.IndexabilityReason, r.Raw.MetaRobots, r.Raw.XRobotsTag = p(false), p("noindex"), nil, p("noindex")
 			}), "noindex"),
+			pos("header quoted, not an unrelated meta tag", with(func(r *store.Result) {
+				r.Indexable, r.IndexabilityReason, r.Raw.MetaRobots, r.Raw.XRobotsTag = p(false), p("noindex"), p("max-snippet:50"), p("noindex")
+			}), "applies to Googlebot: noindex."),
 			neg("indexable", with(func(*store.Result) {})),
 			neg("canonicalised", with(func(r *store.Result) { r.IndexabilityReason = p("canonicalised") })),
 		},
@@ -216,6 +219,17 @@ func pageCases() map[string][]pageCase {
 			pos("bad JSON-LD", with(func(r *store.Result) {
 				r.Structured = append(r.Structured, store.StructuredDataRow{Source: store.SourceRaw, Format: "json-ld", ParseError: p("unexpected end of JSON input")})
 			}), "unexpected end"),
+			pos("counted past the evidence cap", with(func(r *store.Result) {
+				for i := range 12 {
+					r.Structured = append(r.Structured, store.StructuredDataRow{Source: store.SourceRaw, Format: "json-ld",
+						ParseError: p("error " + string(rune('a'+i)))})
+				}
+			}), "12 structured data block(s)"),
+			pos("rendered copy counts once", with(func(r *store.Result) {
+				for _, src := range []store.Source{store.SourceRaw, store.SourceRendered} {
+					r.Structured = append(r.Structured, store.StructuredDataRow{Source: src, Format: "json-ld", ParseError: p("bad")})
+				}
+			}), "1 structured data block(s)"),
 			neg("valid", with(func(*store.Result) {})),
 		},
 		"TITLE_CHANGED_BY_JS": {

@@ -98,7 +98,15 @@ func checkNoindex(in PageInput, _ Params) []Hit {
 	if len(ev) == 0 {
 		return nil
 	}
-	return one(in, "The page has a noindex rule that applies to Googlebot: "+ev[0].Value+".", ev...)
+	// Quote the value that holds the rule (meta tag or header).
+	quoted := ev[0]
+	for _, e := range ev {
+		if v := strings.ToLower(e.Value); strings.Contains(v, "noindex") || strings.Contains(v, "none") {
+			quoted = e
+			break
+		}
+	}
+	return one(in, "The page has a noindex rule that applies to Googlebot: "+quoted.Value+".", ev...)
 }
 
 func checkBlockedByRobots(in PageInput, _ Params) []Hit {
@@ -276,7 +284,7 @@ func checkTitleTooLong(in PageInput, p Params) []Hit {
 	if !in.IsHTML() {
 		return nil
 	}
-	t := deref(in.R.Raw.Title)
+	t := strings.TrimSpace(deref(in.R.Raw.Title))
 	n, limit := runes(t), int(p["max_chars"])
 	if n <= limit {
 		return nil
@@ -317,7 +325,7 @@ func checkDescriptionTooLong(in PageInput, p Params) []Hit {
 	if !in.IsHTML() {
 		return nil
 	}
-	d := deref(in.R.Raw.MetaDescription)
+	d := strings.TrimSpace(deref(in.R.Raw.MetaDescription))
 	n, limit := runes(d), int(p["max_chars"])
 	if n <= limit {
 		return nil
@@ -431,23 +439,25 @@ func checkStructuredParse(in PageInput, _ Params) []Hit {
 	}
 	var ev []Evidence
 	seen := map[string]bool{}
+	n := 0
 	for _, d := range in.R.Structured {
 		if d.ParseOK {
 			continue
 		}
 		v := d.Format + ": " + deref(d.ParseError)
 		if seen[v] && d.Source == store.SourceRendered {
-			continue
+			continue // the rendered copy of a raw block
 		}
 		seen[v] = true
+		n++
 		if len(ev) < maxEvidence {
 			ev = append(ev, Evidence{Source: string(d.Source), Field: "structured_data", Value: v})
 		}
 	}
-	if len(ev) == 0 {
+	if n == 0 {
 		return nil
 	}
-	return one(in, fmt.Sprintf("%d structured data block(s) fail to parse: %s.", len(ev), ev[0].Value), ev...)
+	return one(in, fmt.Sprintf("%d structured data block(s) fail to parse, first: %s.", n, ev[0].Value), ev...)
 }
 
 // diff returns the stored render diff of one field.

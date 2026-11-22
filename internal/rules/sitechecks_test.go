@@ -276,6 +276,50 @@ func TestSiteRules(t *testing.T) {
 	}
 }
 
+// TestGroupedFactsCountOnce: the rendered copy of a raw link, image or
+// hreflang annotation is not counted again, and counting goes on past
+// the evidence cap.
+func TestGroupedFactsCountOnce(t *testing.T) {
+	c, err := Default()
+	require.NoError(t, err)
+	run := func(id string, d fakeData) []Hit {
+		r, _ := c.Get(id)
+		sr, ok := r.(SiteRule)
+		require.True(t, ok)
+		var hits []Hit
+		require.NoError(t, sr.CheckSite(context.Background(), d, c.Params(id, nil), func(h Hit) error { hits = append(hits, h); return nil }))
+		return hits
+	}
+	raw, rend := link(1, u(5), true, store.StateDone, 404), link(1, u(5), true, store.StateDone, 404)
+	rend.Source = store.SourceRendered
+	hits := run("BROKEN_INTERNAL_LINK", fakeData{links: []store.LinkToError{raw, rend}})
+	require.Len(t, hits, 1)
+	assert.Contains(t, hits[0].Observed, "links to 1 URL(s)")
+	require.Len(t, hits[0].Evidence, 1)
+	assert.Equal(t, "raw", hits[0].Evidence[0].Source)
+
+	var many []store.LinkToError
+	for i := range 15 {
+		many = append(many, link(1, u(5)+string(rune('a'+i)), true, store.StateDone, 404))
+	}
+	hits = run("BROKEN_INTERNAL_LINK", fakeData{links: many})
+	require.Len(t, hits, 1)
+	assert.Contains(t, hits[0].Observed, "links to 15 URL(s)")
+	assert.Len(t, hits[0].Evidence, maxEvidence)
+
+	a, b := img(1, "http://h.test/m.png", store.StateDone, 404, 0), img(1, "http://h.test/m.png", store.StateDone, 404, 0)
+	b.Source = store.SourceRendered
+	hits = run("IMAGE_BROKEN", fakeData{images: []store.ImageFact{a, b}})
+	require.Len(t, hits, 1)
+	assert.Contains(t, hits[0].Observed, "1 image(s)")
+
+	h1 := hl(1, store.SourceRaw, "de", u(3), func(h *store.HreflangFact) { h.HasReturn = p(false) })
+	h2 := hl(1, store.SourceRendered, "de", u(3), func(h *store.HreflangFact) { h.HasReturn = p(false) })
+	hits = run("HREFLANG_NO_RETURN", fakeData{hreflang: []store.HreflangFact{h1, h2}})
+	require.Len(t, hits, 1)
+	assert.Contains(t, hits[0].Observed, "1 hreflang")
+}
+
 func TestSiteRuleErrorsStop(t *testing.T) {
 	c, err := Default()
 	require.NoError(t, err)

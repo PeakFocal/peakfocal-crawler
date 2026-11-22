@@ -32,29 +32,31 @@ func site(m Meta, check func(context.Context, SiteData, Params, func(Hit) error)
 	return siteRule{m: m, check: check}
 }
 
-// grouper collects consecutive facts of one URL into one hit.
+// grouper collects consecutive facts of one URL into one hit. Facts are
+// counted once per key (a link target, an image source, an hreflang
+// annotation), so the copy of a raw link or image that the rendered DOM
+// holds too is not counted twice; the store streams raw facts before
+// rendered ones, so the raw copy is the one shown.
 type grouper struct {
 	emit     func(Hit) error
 	cur      Hit
-	n        int
+	keys     map[string]bool
 	observed func(n int, first Evidence) string
 }
 
-func (g *grouper) add(id int64, url string, ev Evidence) error {
-	if g.n > 0 && id != g.cur.URLID {
+func (g *grouper) add(id int64, url, key string, ev Evidence) error {
+	if len(g.keys) > 0 && id != g.cur.URLID {
 		if err := g.flush(); err != nil {
 			return err
 		}
 	}
-	if g.n == 0 {
-		g.cur = Hit{URLID: id, URL: url}
+	if len(g.keys) == 0 {
+		g.cur, g.keys = Hit{URLID: id, URL: url}, map[string]bool{}
 	}
-	for _, e := range g.cur.Evidence {
-		if e == ev {
-			return nil
-		}
+	if g.keys[key] {
+		return nil
 	}
-	g.n++
+	g.keys[key] = true
 	if len(g.cur.Evidence) < maxEvidence {
 		g.cur.Evidence = append(g.cur.Evidence, ev)
 	}
@@ -62,11 +64,11 @@ func (g *grouper) add(id int64, url string, ev Evidence) error {
 }
 
 func (g *grouper) flush() error {
-	if g.n == 0 {
+	if len(g.keys) == 0 {
 		return nil
 	}
-	g.cur.Observed = g.observed(g.n, g.cur.Evidence[0])
-	g.n = 0
+	g.cur.Observed = g.observed(len(g.keys), g.cur.Evidence[0])
+	g.keys = nil
 	return g.emit(g.cur)
 }
 
@@ -92,7 +94,7 @@ func brokenLinks(internal bool) func(context.Context, SiteData, Params, func(Hit
 			if l.TargetState != store.StateFailed && (l.TargetStatus == nil || *l.TargetStatus < 400) {
 				return nil
 			}
-			return g.add(l.SourceID, l.SourceURL, Evidence{URL: l.SourceURL, Source: string(l.Source), Field: "link",
+			return g.add(l.SourceID, l.SourceURL, l.TargetURL, Evidence{URL: l.SourceURL, Source: string(l.Source), Field: "link",
 				Value: l.TargetURL + " (" + statusText(l.TargetState, l.TargetStatus, l.TargetError) + ")"})
 		})
 		if err != nil {
@@ -177,8 +179,12 @@ func checkCanonicalToNon200(ctx context.Context, data SiteData, _ Params, emit f
 		default:
 			return nil
 		}
+		src := EvidenceRaw
+		if e.FromHeader {
+			src = EvidenceHeader
+		}
 		return emit(Hit{URLID: e.URLID, URL: e.URL, Observed: "The canonical URL " + e.Target + " " + got + ".",
-			Evidence: []Evidence{{URL: e.URL, Source: EvidenceRaw, Field: "canonical", Value: e.Target + " (" + got + ")"}}})
+			Evidence: []Evidence{{URL: e.URL, Source: src, Field: "canonical", Value: e.Target + " (" + got + ")"}}})
 	})
 }
 
@@ -226,7 +232,7 @@ func checkHreflangNoReturn(ctx context.Context, data SiteData, _ Params, emit fu
 		if h.HasReturn == nil || *h.HasReturn {
 			return nil
 		}
-		return g.add(h.URLID, h.URL, hreflangEvidence(h))
+		return g.add(h.URLID, h.URL, h.Lang+" "+h.Href, hreflangEvidence(h))
 	}); err != nil {
 		return err
 	}
@@ -241,7 +247,7 @@ func checkHreflangInvalid(ctx context.Context, data SiteData, _ Params, emit fun
 		if h.LangValid {
 			return nil
 		}
-		return g.add(h.URLID, h.URL, hreflangEvidence(h))
+		return g.add(h.URLID, h.URL, h.Lang+" "+h.Href, hreflangEvidence(h))
 	}); err != nil {
 		return err
 	}
@@ -319,7 +325,7 @@ func checkImageOversized(ctx context.Context, data SiteData, p Params, emit func
 		if im.SrcState != store.StateDone || im.SrcBytes == nil || *im.SrcBytes <= limit {
 			return nil
 		}
-		return g.add(im.PageID, im.PageURL, Evidence{URL: im.PageURL, Source: string(im.Source), Field: "img_src",
+		return g.add(im.PageID, im.PageURL, im.Src, Evidence{URL: im.PageURL, Source: string(im.Source), Field: "img_src",
 			Value: fmt.Sprintf("%s (%d bytes)", im.Src, *im.SrcBytes)})
 	}); err != nil {
 		return err
@@ -335,7 +341,7 @@ func checkImageBroken(ctx context.Context, data SiteData, _ Params, emit func(Hi
 		if im.SrcState != store.StateFailed && (im.SrcStatus == nil || *im.SrcStatus < 400) {
 			return nil
 		}
-		return g.add(im.PageID, im.PageURL, Evidence{URL: im.PageURL, Source: string(im.Source), Field: "img_src",
+		return g.add(im.PageID, im.PageURL, im.Src, Evidence{URL: im.PageURL, Source: string(im.Source), Field: "img_src",
 			Value: im.Src + " (" + statusText(im.SrcState, im.SrcStatus, im.SrcError) + ")"})
 	}); err != nil {
 		return err

@@ -8,6 +8,7 @@ import (
 	"errors"
 	"fmt"
 	"math"
+	"slices"
 	"strings"
 
 	"github.com/cnu/sitewise/internal/config"
@@ -163,8 +164,9 @@ func (r *Runner) Site(ctx context.Context, data SiteData, w *store.Writer) error
 	}
 	for _, rule := range r.site {
 		id := rule.Meta().ID
+		// A URL emitted twice keeps its first hit (the store ignores the
+		// second), so no per-rule set of URLs is held in memory.
 		var batch []store.FindingHit
-		seen := map[int64]bool{}
 		flush := func() error {
 			if len(batch) == 0 {
 				return nil
@@ -174,10 +176,9 @@ func (r *Runner) Site(ctx context.Context, data SiteData, w *store.Writer) error
 			return err
 		}
 		err := rule.CheckSite(ctx, data, r.params[id], func(h Hit) error {
-			if !usable(h) || h.URLID <= 0 || seen[h.URLID] {
+			if !usable(h) || h.URLID <= 0 {
 				return nil
 			}
-			seen[h.URLID] = true
 			batch = append(batch, toStored(h.URLID, h))
 			if len(batch) >= siteBatch {
 				return flush()
@@ -191,17 +192,34 @@ func (r *Runner) Site(ctx context.Context, data SiteData, w *store.Writer) error
 			return fmt.Errorf("rule %s: %w", id, err)
 		}
 	}
-	if err := w.Exec(ctx, store.RefreshFindings{}); err != nil {
+	if err := w.Exec(ctx, store.RefreshFindings{Specs: r.allSpecs()}); err != nil {
 		return fmt.Errorf("rules: %w", err)
 	}
 	return nil
+}
+
+// allSpecs returns the finding data of every rule, in id order.
+func (r *Runner) allSpecs() []store.FindingSpec {
+	out := make([]store.FindingSpec, 0, len(r.specs))
+	for _, rule := range r.cat.Rules() {
+		out = append(out, r.specs[rule.Meta().ID])
+	}
+	return out
 }
 
 // Rerun runs every enabled rule again on a crawl file whose crawl has
 // ended: it deletes the deterministic findings, runs the page rules on
 // every stored URL, then the site rules. Running it twice gives the same
 // findings.
+//
+// While it runs, crawl_meta.rules_state is "running"; an interrupted
+// re-run leaves it so, and readers report the findings as incomplete
+// until a re-run finishes. Findings keep their ids when their rule fires
+// again.
 func (r *Runner) Rerun(ctx context.Context, st *store.Store, w *store.Writer) error {
+	if err := w.Exec(ctx, store.SetMeta{Key: store.MetaRulesState, Value: "running"}); err != nil {
+		return fmt.Errorf("rules: %w", err)
+	}
 	if err := w.Exec(ctx, store.ClearFindings{All: true}); err != nil {
 		return fmt.Errorf("rules: %w", err)
 	}
@@ -218,7 +236,13 @@ func (r *Runner) Rerun(ctx context.Context, st *store.Store, w *store.Writer) er
 	if err := w.Flush(ctx); err != nil {
 		return fmt.Errorf("rules: %w", err)
 	}
-	return r.Site(ctx, st, w)
+	if err := r.Site(ctx, st, w); err != nil {
+		return err
+	}
+	if err := w.Exec(ctx, store.SetMeta{Key: store.MetaRulesState, Value: "done"}); err != nil {
+		return fmt.Errorf("rules: %w", err)
+	}
+	return nil
 }
 
 // FromStored rebuilds a finding from its stored row and a sample of its
@@ -249,8 +273,15 @@ func FromStored(row store.FindingRow, sample []store.FindingURL) (Finding, error
 		}
 	}
 	if len(sample) == 0 && row.Evidence != "" {
+		// The stored sample: evidence of the first URLs in URL order;
+		// each item names its URL.
 		if err := json.Unmarshal([]byte(row.Evidence), &f.Evidence); err != nil {
 			return Finding{}, fmt.Errorf("finding %d: evidence: %w", row.ID, err)
+		}
+		for _, e := range f.Evidence {
+			if e.URL != "" && !slices.Contains(f.URLs, e.URL) && len(f.URLs) < MaxSampleURLs {
+				f.URLs = append(f.URLs, e.URL)
+			}
 		}
 	}
 	return f, nil
