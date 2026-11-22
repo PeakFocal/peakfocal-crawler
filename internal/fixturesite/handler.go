@@ -109,6 +109,7 @@ func (h *handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	case path == "/markdown/negotiated" || path == "/markdown/no-vary" || path == "/markdown/mismatch":
 		h.markdown(w, r)
+		return
 	case path == "/markdown/throttled":
 		// Not linked: answers 429 when asked for Markdown, so the probe
 		// must back off and stop.
