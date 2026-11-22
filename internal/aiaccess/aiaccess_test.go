@@ -268,7 +268,7 @@ func TestParseDictionaryItems(t *testing.T) {
 	assert.Equal(t, "@-62135596800", m[0].value)
 	assert.Equal(t, "a\"b", m[1].value)
 	for _, bad := range []string{"1a=1", "a=1.", "a=?2", "a=:abc", "a=(1", "a=1,,b=2", "a==1", "a=@1.5", "a=%\"%ZZ\"", "a=%\"%ff\"",
-		"a=1234567890123.1", "a=1.1234"} {
+		"a=1234567890123.1", "a=1.1234", "a=:=:", "a=:a=b:"} {
 		_, err := parseDictionary(bad)
 		assert.Error(t, err, bad)
 	}
@@ -324,9 +324,11 @@ func TestConflictsNegative(t *testing.T) {
 	f := robots.Parse([]byte("User-agent: *\nDisallow: /tmp/\nContent-Signal: search=yes, ai-train=no\nContent-Usage: train-ai=n\n"))
 	assert.Empty(t, Conflicts(f, RobotsSignals(f)))
 	for _, body := range []string{
-		"User-agent: *\nDisallow: /$\nContent-Usage: train-ai=n\n",                                // only the home page
-		"User-agent: *\nDisallow: /\nAllow: /blog/\nContent-Usage: train-ai=n\n",                  // part of the site stays open
-		"User-agent: *\nDisallow: /docs/\nAllow: /docs/open/\nContent-Usage: /docs/ train-ai=y\n", // an Allow inside the path
+		"User-agent: *\nDisallow: /$\nContent-Usage: train-ai=n\n",                                    // only the home page
+		"User-agent: *\nDisallow: /\nAllow: /blog/\nContent-Usage: train-ai=n\n",                      // part of the site stays open
+		"User-agent: *\nDisallow: /docs/\nAllow: /docs/open/\nContent-Usage: /docs/ train-ai=y\n",     // an Allow inside the path
+		"User-agent: *\nDisallow: /docs/$\nContent-Usage: /docs/ train-ai=n\n",                        // only the folder page itself
+		"User-agent: *\nDisallow: /private/\nAllow: /*/public\nContent-Usage: /private/ train-ai=y\n", // a wildcard Allow
 	} {
 		f := robots.Parse([]byte(body))
 		assert.Empty(t, Conflicts(f, RobotsSignals(f)), body)
@@ -394,6 +396,11 @@ func TestParseLLMsTxt(t *testing.T) {
 	assert.Equal(t, "https://en.wikipedia.org/wiki/Go_(language)", common.Links[0].URL)
 	assert.Equal(t, "the language", common.Links[0].Notes)
 	assert.Equal(t, "Esc ] ok", common.Links[2].Title)
+	more := ParseLLMsTxt("# S\n## L\n-\t[C:\\dir](https://a.example/c)\n- [a [b]](https://a.example/b)\n", nil, "")
+	assert.True(t, more.WellFormed(), "%v", more.Problems)
+	require.Len(t, more.Links, 2)
+	assert.Equal(t, "C:\\dir", more.Links[0].Title, "a backslash before a letter is kept")
+	assert.Equal(t, "a [b]", more.Links[1].Title, "balanced brackets in the name")
 	closing := ParseLLMsTxt("# Site ##\n", nil, "")
 	assert.Equal(t, "Site", closing.Title)
 	broken := ParseLLMsTxt("# S\n## L\n- [x](https://a/) trailing\n- [y](https://a/\n", nil, "")

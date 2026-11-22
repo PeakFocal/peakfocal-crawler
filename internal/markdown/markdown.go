@@ -156,6 +156,16 @@ func skipText(tag string) bool {
 	return false
 }
 
+// rawText lists the elements whose content the tokenizer reads as raw
+// text even when the start tag is written self-closing.
+func rawText(tag string) bool {
+	switch tag {
+	case "script", "style", "title", "iframe", "noscript", "noembed", "noframes", "xmp", "textarea":
+		return true
+	}
+	return false
+}
+
 // inHead lists the elements that may appear in <head>; any other start
 // tag ends the head even when </head> is omitted, which HTML allows.
 func inHead(tag string) bool {
@@ -195,7 +205,9 @@ func visibleRuns(doc []byte) []textRun {
 			case head && !inHead(tag):
 				head = false
 			}
-			if tt == html.StartTagToken && skipText(tag) {
+			// A self-closing raw-text element (<script/>) still makes
+			// the tokenizer read raw text up to its end tag.
+			if skipText(tag) && (tt == html.StartTagToken || rawText(tag)) {
 				skip++
 			}
 		case html.EndTagToken:

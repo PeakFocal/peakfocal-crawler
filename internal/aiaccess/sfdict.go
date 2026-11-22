@@ -3,6 +3,7 @@
 package aiaccess
 
 import (
+	"encoding/base64"
 	"errors"
 	"strings"
 	"unicode/utf8"
@@ -202,6 +203,13 @@ func (p *sfParser) bareItem() (string, bool, error) {
 		}
 		if p.done() {
 			return "", false, errors.New("unterminated byte sequence")
+		}
+		payload := p.s[start:p.i]
+		if pad := len(payload) % 4; pad != 0 {
+			payload += strings.Repeat("=", 4-pad) // section 4.2.7: padding may be synthesised
+		}
+		if _, err := base64.StdEncoding.DecodeString(payload); err != nil {
+			return "", false, errors.New("a byte sequence must be valid base64")
 		}
 		v := ":" + p.s[start:p.i] + ":"
 		p.i++

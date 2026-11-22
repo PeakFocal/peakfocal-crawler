@@ -317,11 +317,23 @@ func noEffect(f *robots.File, g int, s Signal) (Conflict, bool) {
 		path = "/"
 	} else {
 		what = path
-		// An Allow rule inside the path can make part of it crawlable.
+		// Only a plain Disallow prefix covers everything under the path;
+		// a "$" or "*" rule may leave parts of it crawlable, and so may
+		// any Allow rule that could match beneath it.
+		prefix := strings.TrimSuffix(path, "*")
+		covered := false
 		for _, r := range grp.Rules {
-			if r.Allow && strings.HasPrefix(strings.TrimSuffix(r.Pattern, "$"), strings.TrimSuffix(path, "*")) {
+			plain := !strings.ContainsAny(r.Pattern, "*$")
+			switch {
+			case !r.Allow && plain && strings.HasPrefix(prefix, r.Pattern):
+				covered = true
+			case r.Allow && (strings.Contains(r.Pattern, "*") || strings.HasPrefix(strings.TrimSuffix(r.Pattern, "$"), prefix) ||
+				strings.HasPrefix(prefix, strings.TrimSuffix(r.Pattern, "$"))):
 				return Conflict{}, false
 			}
+		}
+		if !covered {
+			return Conflict{}, false
 		}
 	}
 	probe := strings.TrimSuffix(strings.ReplaceAll(path, "*", "x"), "$")

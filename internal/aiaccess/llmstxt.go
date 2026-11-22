@@ -118,7 +118,7 @@ func ParseLLMsTxt(body string, base *url.URL, contentType string) LLMsDoc {
 			}
 			continue
 		}
-		if !strings.HasPrefix(trimmed, "- ") && !strings.HasPrefix(trimmed, "* ") && !strings.HasPrefix(trimmed, "+ ") {
+		if len(trimmed) < 2 || !strings.ContainsRune("-*+", rune(trimmed[0])) || (trimmed[1] != ' ' && trimmed[1] != '\t') {
 			add(n, "text in the %q file list that is not a list item", section)
 			continue
 		}
@@ -164,11 +164,24 @@ func parseLinkItem(s string) (title, dest, notes string, ok bool) {
 	}
 	i := 1
 	var t strings.Builder
-	for ; i < len(s) && s[i] != ']'; i++ {
-		if s[i] == '\\' && i+1 < len(s) {
+	depth := 0
+	for ; i < len(s); i++ {
+		c := s[i]
+		if c == '\\' && i+1 < len(s) && isASCIIPunct(s[i+1]) {
 			i++
+			t.WriteByte(s[i])
+			continue
 		}
-		t.WriteByte(s[i])
+		if c == ']' && depth == 0 {
+			break
+		}
+		switch c {
+		case '[':
+			depth++
+		case ']':
+			depth--
+		}
+		t.WriteByte(c)
 	}
 	if i+1 >= len(s) || s[i+1] != '(' {
 		return "", "", "", false
@@ -209,6 +222,11 @@ func parseLinkItem(s string) (title, dest, notes string, ok bool) {
 		return "", "", "", false
 	}
 	return t.String(), dest, notes, true
+}
+
+// isASCIIPunct reports the characters CommonMark lets a backslash escape.
+func isASCIIPunct(c byte) bool {
+	return strings.IndexByte("!\"#$%&'()*+,-./:;<=>?@[\\]^_`{|}~", c) >= 0
 }
 
 // DraftPage is a page offered to the llms.txt generator.

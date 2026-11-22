@@ -279,7 +279,11 @@ trim:
 		}
 		trimmed = true
 	}
-	if trimmed || size() > maxBytes {
+	switch {
+	case size() > maxBytes:
+		rec.Truncated = true
+		rec.Warnings = append(rec.Warnings, fmt.Sprintf("the record exceeds %d bytes even with its lists cut; ask for more bytes or use the views", maxBytes))
+	case trimmed:
 		rec.Truncated = true
 		rec.Warnings = append(rec.Warnings, fmt.Sprintf("lists were cut to keep the record under %d bytes; the views and the links representation have everything", maxBytes))
 	}

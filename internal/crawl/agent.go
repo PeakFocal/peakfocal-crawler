@@ -230,7 +230,9 @@ func throttled(r *fetch.Response) bool {
 }
 
 // politeGet requests one extra URL for the agent checks. It must be on
-// host (the host whose slot the caller holds), allowed by robots.txt when
+// host (the host whose slot the caller holds; "" allows any crawled host,
+// for the llms.txt fetch at seeding, before any worker runs), allowed by
+// robots.txt when
 // robots.txt is respected, and it waits for the rate cap. The fetcher
 // never follows a redirect by itself; with follow set, one redirect to
 // the same host is requested again under the same checks. A 429 or 503
@@ -241,8 +243,11 @@ func (e *Engine) politeGet(ctx context.Context, raw, accept, host string, follow
 	if err != nil || !u.IsAbs() {
 		return nil, "not an absolute URL", nil
 	}
-	if !e.internal(u) || !strings.EqualFold(u.Host, host) {
+	if !e.internal(u) || (host != "" && !strings.EqualFold(u.Host, host)) {
 		return nil, "not fetched: another host", nil
+	}
+	if err := e.hosts.waitBackoff(ctx, u.Host); err != nil {
+		return nil, "", err
 	}
 	if e.cfg.Robots == config.RobotsRespect {
 		rf, err := e.robots.Get(ctx, u)
@@ -394,7 +399,10 @@ func (e *Engine) probeMarkdown(ctx context.Context, res *store.Result, cl store.
 					served, from = textBody(r.Body), store.ServedTwin
 				}
 			}
-			e.twins.end(key, found, r != nil && !throttled(r))
+			// A request that was sent counts, whatever it answered
+			// (errors and 429s included); one that was never sent
+			// (robots.txt, back-off) does not.
+			e.twins.end(key, found, r != nil || !strings.HasPrefix(note, "not "))
 		}
 	}
 	if served != "" {
@@ -495,14 +503,14 @@ func (e *Engine) fetchLLMsTxt(ctx context.Context, start *url.URL) error {
 	if err != nil {
 		return fmt.Errorf("llms.txt: %w", err)
 	}
-	resp, note, err := e.politeGet(ctx, llmsURL, "text/markdown, text/plain;q=0.9, */*;q=0.5", start.Host, true)
+	resp, note, err := e.politeGet(ctx, llmsURL, "text/markdown, text/plain;q=0.9, */*;q=0.5", "", true)
 	release()
 	if err != nil {
 		return fmt.Errorf("llms.txt: %w", err)
 	}
 	base, _ := url.Parse(llmsURL)
-	if strings.HasPrefix(note, "redirects to ") {
-		if t, err := url.Parse(strings.TrimPrefix(strings.SplitN(note, ";", 2)[0], "redirects to ")); err == nil {
+	if resp != nil {
+		if t, err := url.Parse(resp.URL); err == nil && t.IsAbs() {
 			base = t
 		}
 	}

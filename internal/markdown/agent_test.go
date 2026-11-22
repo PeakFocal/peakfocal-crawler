@@ -30,6 +30,7 @@ func TestVisibleText(t *testing.T) {
 	assert.Equal(t, "Hello world", VisibleText([]byte(`<html><head><title>T</title><meta charset=utf-8><p>Hello <b>world</b></p>`)))
 	assert.Equal(t, "Hi", VisibleText([]byte(`<head><title>T</title><body><p>Hi`)))
 	assert.Equal(t, "Hi", VisibleText([]byte(`<title>T</title><p>Hi</p>`)))
+	assert.Equal(t, "Hi", VisibleText([]byte(`<body><script src="a.js"/>var hidden = 1;</script><p>Hi</p>`)), "self-closing raw-text tags")
 }
 
 func TestMainStart(t *testing.T) {
@@ -75,6 +76,7 @@ func TestHeadings(t *testing.T) {
 	md := "# One\n\ntext\n\n```\n# not a heading\n```\n\n## Two ##\n    #### Indented code is not a heading\n"
 	assert.Equal(t, []string{"One", "Two"}, Headings(md))
 	assert.Equal(t, []string{"C#", "F# notes"}, Headings("# C#\n\n## F# notes ##\n"), "a closing # run needs a space before it")
+	assert.Equal(t, []string{"Two"}, Headings("## Two ##\r\n"), "CRLF line ends")
 }
 
 func TestParity(t *testing.T) {

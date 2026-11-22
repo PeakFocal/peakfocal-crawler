@@ -87,6 +87,7 @@ func TestAgentCommands(t *testing.T) {
 
 func TestCleanRemovesControlCharacters(t *testing.T) {
 	assert.Equal(t, "a [31m b c", clean("a\x1b[31m\tb\nc\x7f"))
+	assert.Equal(t, "evil txt", clean("evil"+string(rune(0x202e))+"txt"), "bidi overrides are removed")
 }
 
 func TestCrawlAgentFlags(t *testing.T) {

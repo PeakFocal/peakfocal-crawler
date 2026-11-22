@@ -127,11 +127,11 @@ func printAIAccess(out io.Writer, file string, rep service.AIAccessReport) error
 				if who == "" {
 					who = "no group"
 				}
-				path := ""
 				if s.Path != "" {
-					path = " " + s.Path
+					w.printf("    line %d (%s): %s: %s %s\n", s.Line, who, s.Vocabulary, s.Path, s.Raw)
+				} else {
+					w.printf("    line %d (%s): %s: %s\n", s.Line, who, s.Vocabulary, s.Raw)
 				}
-				w.printf("    line %d (%s): %s:%s %s\n", s.Line, who, s.Vocabulary, path, oneLine(s.Raw))
 				for _, p := range s.Problems {
 					w.printf("      not recognised: %s\n", p)
 				}
@@ -226,7 +226,7 @@ func (e *errWriter) printf(format string, args ...any) {
 // clean removes control characters and collapses white space.
 func clean(s string) string {
 	return oneLine(strings.Map(func(r rune) rune {
-		if unicode.IsControl(r) || r == 0x7f {
+		if unicode.IsControl(r) || unicode.Is(unicode.Cf, r) {
 			return ' '
 		}
 		return r

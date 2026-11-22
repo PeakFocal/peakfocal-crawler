@@ -56,6 +56,26 @@ func (h *hosts) acquire(ctx context.Context, host string) (func(), error) {
 	}
 }
 
+// waitBackoff waits until host's back-off has passed, for a caller that
+// already holds one of its slots.
+func (h *hosts) waitBackoff(ctx context.Context, host string) error {
+	for {
+		h.mu.Lock()
+		wait := time.Until(h.until[host])
+		h.mu.Unlock()
+		if wait <= 0 {
+			return nil
+		}
+		t := time.NewTimer(wait)
+		select {
+		case <-ctx.Done():
+			t.Stop()
+			return fmt.Errorf("host %s: %w", host, ctx.Err())
+		case <-t.C:
+		}
+	}
+}
+
 // backoff stops new requests to host until t.
 func (h *hosts) backoff(host string, t time.Time) {
 	h.mu.Lock()

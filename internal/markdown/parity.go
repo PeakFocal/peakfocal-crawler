@@ -59,7 +59,7 @@ func Words(md string) []string {
 func Headings(md string) []string {
 	var out []string
 	inFence := false
-	for _, line := range strings.Split(md, "\n") {
+	for _, line := range strings.Split(strings.ReplaceAll(md, "\r\n", "\n"), "\n") {
 		t := strings.TrimSpace(line)
 		if strings.HasPrefix(t, "```") || strings.HasPrefix(t, "~~~") {
 			inFence = !inFence
