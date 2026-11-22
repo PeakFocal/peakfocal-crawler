@@ -140,6 +140,7 @@ func viewDefs(v query.View) (viewDef, bool) {
 			cols: map[string]string{
 				"finding_id": "fu.finding_id", "rule_id": "f.rule_id", "severity": "f.severity", "url": "u.url", "source": "fu.source",
 				"observed": "json_extract(fu.evidence, '$.observed')", "evidence": "json_extract(fu.evidence, '$.evidence')",
+				"kind": "f.kind",
 			},
 		}, true
 	case query.ViewRender:

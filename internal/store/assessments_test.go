@@ -10,6 +10,8 @@ import (
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+
+	"github.com/cnu/sitewise/internal/query"
 )
 
 func inferredSpec(id string) FindingSpec {
@@ -71,6 +73,10 @@ func TestAssessmentsRoundTripAndReplace(t *testing.T) {
 	require.NoError(t, err)
 	assert.EqualValues(t, 1, total)
 	assert.Contains(t, *urls[0].Evidence, "quoted")
+	inView, err := s.Query(ctx, query.Request{View: query.ViewFindingURLs, Fields: []string{"rule_id", "kind"},
+		Filter: query.Filter{Conds: []query.Cond{{Field: "kind", Op: query.OpEq, Value: "inferred"}}}, Limit: 10, CountTotal: true})
+	require.NoError(t, err)
+	assert.EqualValues(t, 2, inView.Total, "the finding_urls view can tell inferred rows apart")
 	det, _, err := s.Findings(ctx, FindingQuery{Kind: "deterministic", Limit: 10})
 	require.NoError(t, err)
 	assert.Nil(t, det[0].Provenance)

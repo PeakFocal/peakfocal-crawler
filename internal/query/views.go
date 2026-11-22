@@ -243,6 +243,7 @@ func Fields(v View) ([]Field, error) {
 			fld("source", TypeString, sf|def, "Where the evidence came from: raw, rendered, header, robots, sitemap or response"),
 			fld("observed", TypeString, 0|def, "What was found on this URL"),
 			fld("evidence", TypeString, 0, "Evidence for this URL (JSON)"),
+			fld("kind", TypeString, fo, "deterministic or inferred (an LLM assessment, never in the score)"),
 		}, nil
 	case ViewRender:
 		return []Field{
