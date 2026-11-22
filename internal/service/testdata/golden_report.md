@@ -72,7 +72,7 @@ These checks could not run on this crawl. They count as not assessed, not as fai
 - **Fix:** Find out why the server fails for this URL (logs, timeouts, capacity) and make it answer 200 with the page, or a deliberate 404 or 410 if the page is gone.
 - **How to confirm:** Re-crawl: the URL answers a status below 500 and not 429.
 - **URLs affected:** 4, for example `{{BASE}}/ratelimit/always`
-- **Estimated score gain:** about +0.2 points
+- **Estimated score gain:** about +0.1 points
 
 ### BROKEN_INTERNAL_LINK: Page links to an internal URL that answers with an error
 
@@ -139,13 +139,13 @@ These checks could not run on this crawl. They count as not assessed, not as fai
 
 | URL | Source | Field | Value |
 | --- | --- | --- | --- |
-| `{{BASE}}/` | raw | link | `{{BASE}}/ratelimit/always (429)` |
-| `{{BASE}}/` | raw | link | `{{BASE}}/ratelimit/http-date (503)` |
-| `{{BASE}}/` | raw | link | `{{BASE}}/status/410 (410)` |
-| `{{BASE}}/` | raw | link | `{{BASE}}/status/503 (503)` |
-| `{{BASE}}/links/broken` | raw | link | `{{BASE}}/status/404 (404)` |
-| `{{BASE}}/links/broken` | raw | link | `{{BASE}}/status/500 (500)` |
-| `{{BASE}}/links/broken` | raw | link | `{{BASE}}/does-not-exist (404)` |
+| `{{BASE}}/` | raw | `link` | `{{BASE}}/ratelimit/always (429)` |
+| `{{BASE}}/` | raw | `link` | `{{BASE}}/ratelimit/http-date (503)` |
+| `{{BASE}}/` | raw | `link` | `{{BASE}}/status/410 (410)` |
+| `{{BASE}}/` | raw | `link` | `{{BASE}}/status/503 (503)` |
+| `{{BASE}}/links/broken` | raw | `link` | `{{BASE}}/status/404 (404)` |
+| `{{BASE}}/links/broken` | raw | `link` | `{{BASE}}/status/500 (500)` |
+| `{{BASE}}/links/broken` | raw | `link` | `{{BASE}}/does-not-exist (404)` |
 
 **URLs by path pattern** (Proposed): `{{BASE}}/` (1), `{{BASE}}/links/*` (1).
 
@@ -174,9 +174,9 @@ These checks could not run on this crawl. They count as not assessed, not as fai
 
 | URL | Source | Field | Value |
 | --- | --- | --- | --- |
-| `{{BASE}}/does-not-exist` | response | status | `404` |
-| `{{BASE}}/status/404` | response | status | `404` |
-| `{{BASE}}/status/410` | response | status | `410` |
+| `{{BASE}}/does-not-exist` | response | `status` | `404` |
+| `{{BASE}}/status/404` | response | `status` | `404` |
+| `{{BASE}}/status/410` | response | `status` | `410` |
 
 **URLs by path pattern** (Proposed): `{{BASE}}/status/*` (2), `{{BASE}}/does-not-exist` (1).
 
@@ -205,9 +205,9 @@ These checks could not run on this crawl. They count as not assessed, not as fai
 
 | URL | Source | Field | Value |
 | --- | --- | --- | --- |
-| `{{BASE}}/redirect/loop-a` | response | redirect\_path | `{{BASE}}/redirect/loop-a -> {{BASE}}/redirect/loop-b -> {{BASE}}/redirect/loop-a` |
-| `{{BASE}}/redirect/loop-b` | response | redirect\_path | `{{BASE}}/redirect/loop-b -> {{BASE}}/redirect/loop-a -> {{BASE}}/redirect/loop-b` |
-| `{{BASE}}/redirect/self` | response | redirect\_path | `{{BASE}}/redirect/self -> {{BASE}}/redirect/self` |
+| `{{BASE}}/redirect/loop-a` | response | `redirect_path` | `{{BASE}}/redirect/loop-a -> {{BASE}}/redirect/loop-b -> {{BASE}}/redirect/loop-a` |
+| `{{BASE}}/redirect/loop-b` | response | `redirect_path` | `{{BASE}}/redirect/loop-b -> {{BASE}}/redirect/loop-a -> {{BASE}}/redirect/loop-b` |
+| `{{BASE}}/redirect/self` | response | `redirect_path` | `{{BASE}}/redirect/self -> {{BASE}}/redirect/self` |
 
 **URLs by path pattern** (Proposed): `{{BASE}}/redirect/*` (3).
 
@@ -236,9 +236,9 @@ These checks could not run on this crawl. They count as not assessed, not as fai
 
 | URL | Source | Field | Value |
 | --- | --- | --- | --- |
-| `{{BASE}}/redirect/no-location` | response | redirect | `the redirect fails: redirect without a Location header` |
-| `{{BASE}}/redirect/to-404` | response | redirect | `{{BASE}}/status/404 answers 404` |
-| `{{BASE}}/redirect/too-many` | response | redirect | `the redirect fails: too many redirects` |
+| `{{BASE}}/redirect/no-location` | response | `redirect` | `the redirect fails: redirect without a Location header` |
+| `{{BASE}}/redirect/to-404` | response | `redirect` | `{{BASE}}/status/404 answers 404` |
+| `{{BASE}}/redirect/too-many` | response | `redirect` | `the redirect fails: too many redirects` |
 
 **URLs by path pattern** (Proposed): `{{BASE}}/redirect/*` (3).
 
@@ -268,10 +268,10 @@ These checks could not run on this crawl. They count as not assessed, not as fai
 
 | URL | Source | Field | Value |
 | --- | --- | --- | --- |
-| `{{BASE}}/ratelimit/always` | response | status | `429` |
-| `{{BASE}}/ratelimit/http-date` | response | status | `503` |
-| `{{BASE}}/status/500` | response | status | `500` |
-| `{{BASE}}/status/503` | response | status | `503` |
+| `{{BASE}}/ratelimit/always` | response | `status` | `429` |
+| `{{BASE}}/ratelimit/http-date` | response | `status` | `503` |
+| `{{BASE}}/status/500` | response | `status` | `500` |
+| `{{BASE}}/status/503` | response | `status` | `503` |
 
 **URLs by path pattern** (Proposed): `{{BASE}}/ratelimit/*` (2), `{{BASE}}/status/*` (2).
 
@@ -298,8 +298,8 @@ These checks could not run on this crawl. They count as not assessed, not as fai
 
 | URL | Source | Field | Value |
 | --- | --- | --- | --- |
-| `{{BASE}}/links/broken` | raw | link | `{{EXT}}/404 (404)` |
-| `{{BASE}}/links/broken` | raw | link | `{{EXT}}/500 (500)` |
+| `{{BASE}}/links/broken` | raw | `link` | `{{EXT}}/404 (404)` |
+| `{{BASE}}/links/broken` | raw | `link` | `{{EXT}}/500 (500)` |
 
 #### REDIRECT_CHAIN: Internal URL redirects through a chain of redirects
 
@@ -328,14 +328,14 @@ These checks could not run on this crawl. They count as not assessed, not as fai
 
 | URL | Source | Field | Value |
 | --- | --- | --- | --- |
-| `{{BASE}}/redirect/chain-1` | response | redirect\_hops | `3` |
-| `{{BASE}}/redirect/chain-1` | response | final\_url | `{{BASE}}/redirect/final` |
-| `{{BASE}}/redirect/chain-2` | response | redirect\_hops | `2` |
-| `{{BASE}}/redirect/chain-2` | response | final\_url | `{{BASE}}/redirect/final` |
-| `{{BASE}}/redirect/hop/1` | response | redirect\_hops | `11` |
-| `{{BASE}}/redirect/hop/1` | response | final\_url | `{{BASE}}/about` |
-| `{{BASE}}/redirect/too-many` | response | redirect\_hops | `11` |
-| `{{BASE}}/redirect/too-many` | response | final\_url | `{{BASE}}/redirect/hop/11` |
+| `{{BASE}}/redirect/chain-1` | response | `redirect_hops` | `3` |
+| `{{BASE}}/redirect/chain-1` | response | `final_url` | `{{BASE}}/redirect/final` |
+| `{{BASE}}/redirect/chain-2` | response | `redirect_hops` | `2` |
+| `{{BASE}}/redirect/chain-2` | response | `final_url` | `{{BASE}}/redirect/final` |
+| `{{BASE}}/redirect/hop/1` | response | `redirect_hops` | `11` |
+| `{{BASE}}/redirect/hop/1` | response | `final_url` | `{{BASE}}/about` |
+| `{{BASE}}/redirect/too-many` | response | `redirect_hops` | `11` |
+| `{{BASE}}/redirect/too-many` | response | `final_url` | `{{BASE}}/redirect/hop/11` |
 
 **URLs by path pattern** (Proposed): `{{BASE}}/redirect/*` (4).
 
@@ -365,8 +365,8 @@ These checks could not run on this crawl. They count as not assessed, not as fai
 
 | URL | Source | Field | Value |
 | --- | --- | --- | --- |
-| `{{BASE}}/canonical/to-404` | raw | canonical | `{{BASE}}/status/404 (answers 404)` |
-| `{{BASE}}/canonical/to-redirect` | raw | canonical | `{{BASE}}/redirect/301 (answers 301)` |
+| `{{BASE}}/canonical/to-404` | raw | `canonical` | `{{BASE}}/status/404 (answers 404)` |
+| `{{BASE}}/canonical/to-redirect` | raw | `canonical` | `{{BASE}}/redirect/301 (answers 301)` |
 
 **URLs by path pattern** (Proposed): `{{BASE}}/canonical/*` (2).
 
@@ -394,10 +394,10 @@ These checks could not run on this crawl. They count as not assessed, not as fai
 
 | URL | Source | Field | Value |
 | --- | --- | --- | --- |
-| `{{BASE}}/canonical/conflict-header` | raw | canonical | `{{BASE}}/canonical/self` |
-| `{{BASE}}/canonical/conflict-header` | header | canonical | `{{BASE}}/canonical/target` |
-| `{{BASE}}/canonical/multiple` | raw | canonical | `{{BASE}}/canonical/target` |
-| `{{BASE}}/canonical/multiple` | raw | canonical | `{{BASE}}/canonical/self` |
+| `{{BASE}}/canonical/conflict-header` | raw | `canonical` | `{{BASE}}/canonical/self` |
+| `{{BASE}}/canonical/conflict-header` | header | `canonical` | `{{BASE}}/canonical/target` |
+| `{{BASE}}/canonical/multiple` | raw | `canonical` | `{{BASE}}/canonical/target` |
+| `{{BASE}}/canonical/multiple` | raw | `canonical` | `{{BASE}}/canonical/self` |
 
 **URLs by path pattern** (Proposed): `{{BASE}}/canonical/*` (2).
 
@@ -429,11 +429,11 @@ These checks could not run on this crawl. They count as not assessed, not as fai
 
 | URL | Source | Field | Value |
 | --- | --- | --- | --- |
-| `{{BASE}}/blocked-for-us/page` | robots | robots\_line | `line 18: Disallow: /blocked-for-us/` |
-| `{{BASE}}/blog/drafts/secret` | robots | robots\_line | `line 16: Disallow: /blog/drafts/` |
-| `{{BASE}}/files/report.pdf` | robots | robots\_line | `line 15: Disallow: /*.pdf$` |
-| `{{BASE}}/noindex/pdf.pdf` | robots | robots\_line | `line 15: Disallow: /*.pdf$` |
-| `{{BASE}}/private/secret` | robots | robots\_line | `line 12: Disallow: /private/` |
+| `{{BASE}}/blocked-for-us/page` | robots | `robots_line` | `line 18: Disallow: /blocked-for-us/` |
+| `{{BASE}}/blog/drafts/secret` | robots | `robots_line` | `line 16: Disallow: /blog/drafts/` |
+| `{{BASE}}/files/report.pdf` | robots | `robots_line` | `line 15: Disallow: /*.pdf$` |
+| `{{BASE}}/noindex/pdf.pdf` | robots | `robots_line` | `line 15: Disallow: /*.pdf$` |
+| `{{BASE}}/private/secret` | robots | `robots_line` | `line 12: Disallow: /private/` |
 
 **URLs by path pattern** (Proposed): `{{BASE}}/blocked-for-us/*` (1), `{{BASE}}/blog/*` (1), `{{BASE}}/files/*` (1), `{{BASE}}/noindex/*` (1), `{{BASE}}/private/*` (1), `{{BASE}}/search?*` (1).
 
@@ -465,11 +465,11 @@ These checks could not run on this crawl. They count as not assessed, not as fai
 
 | URL | Source | Field | Value |
 | --- | --- | --- | --- |
-| `{{BASE}}/canonical/chain-a` | raw | canonical | `{{BASE}}/canonical/chain-b` |
-| `{{BASE}}/canonical/chain-b` | raw | canonical | `{{BASE}}/canonical/target` |
-| `{{BASE}}/canonical/external` | raw | canonical | `{{EXT}}/ok` |
-| `{{BASE}}/canonical/header` | header | canonical | `{{BASE}}/canonical/target` |
-| `{{BASE}}/canonical/relative` | raw | canonical | `{{BASE}}/canonical/target` |
+| `{{BASE}}/canonical/chain-a` | raw | `canonical` | `{{BASE}}/canonical/chain-b` |
+| `{{BASE}}/canonical/chain-b` | raw | `canonical` | `{{BASE}}/canonical/target` |
+| `{{BASE}}/canonical/external` | raw | `canonical` | `{{EXT}}/ok` |
+| `{{BASE}}/canonical/header` | header | `canonical` | `{{BASE}}/canonical/target` |
+| `{{BASE}}/canonical/relative` | raw | `canonical` | `{{BASE}}/canonical/target` |
 
 **URLs by path pattern** (Proposed): `{{BASE}}/canonical/*` (9).
 
@@ -501,12 +501,12 @@ These checks could not run on this crawl. They count as not assessed, not as fai
 
 | URL | Source | Field | Value |
 | --- | --- | --- | --- |
-| `{{BASE}}/js/noindex-removed` | raw | meta\_robots | `noindex` |
-| `{{BASE}}/noindex/canonical-conflict` | raw | meta\_robots | `noindex` |
-| `{{BASE}}/noindex/googlebot` | raw | meta\_robots | `googlebot: noindex` |
-| `{{BASE}}/noindex/header` | header | x\_robots\_tag | `noindex` |
-| `{{BASE}}/noindex/header-and-meta` | raw | meta\_robots | `noindex` |
-| `{{BASE}}/noindex/header-and-meta` | header | x\_robots\_tag | `nofollow` |
+| `{{BASE}}/js/noindex-removed` | raw | `meta_robots` | `noindex` |
+| `{{BASE}}/noindex/canonical-conflict` | raw | `meta_robots` | `noindex` |
+| `{{BASE}}/noindex/googlebot` | raw | `meta_robots` | `googlebot: noindex` |
+| `{{BASE}}/noindex/header` | header | `x_robots_tag` | `noindex` |
+| `{{BASE}}/noindex/header-and-meta` | raw | `meta_robots` | `noindex` |
+| `{{BASE}}/noindex/header-and-meta` | header | `x_robots_tag` | `nofollow` |
 
 **URLs by path pattern** (Proposed): `{{BASE}}/noindex/*` (8), `{{BASE}}/js/*` (1).
 
@@ -540,11 +540,11 @@ These checks could not run on this crawl. They count as not assessed, not as fai
 
 | URL | Source | Field | Value |
 | --- | --- | --- | --- |
-| `{{BASE}}/about` | raw | content\_group | `13` |
-| `{{BASE}}/about?utm_source=newsletter&utm_medium=email` | raw | content\_group | `13` |
-| `{{BASE}}/dup/page-1` | raw | content\_group | `16` |
-| `{{BASE}}/dup/page-1?sort=asc` | raw | content\_group | `16` |
-| `{{BASE}}/dup/page-2` | raw | content\_group | `16` |
+| `{{BASE}}/about` | raw | `content_group` | `13` |
+| `{{BASE}}/about?utm_source=newsletter&utm_medium=email` | raw | `content_group` | `13` |
+| `{{BASE}}/dup/page-1` | raw | `content_group` | `16` |
+| `{{BASE}}/dup/page-1?sort=asc` | raw | `content_group` | `16` |
+| `{{BASE}}/dup/page-2` | raw | `content_group` | `16` |
 
 **URLs by path pattern** (Proposed): `{{BASE}}/markdown/*` (3), `{{BASE}}/dup/*` (2), `{{BASE}}/js/*` (2), `{{BASE}}/large/*` (2), `{{BASE}}/about` (1), `{{BASE}}/about?*` (1), `{{BASE}}/dup/*?*` (1).
 
@@ -576,11 +576,11 @@ These checks could not run on this crawl. They count as not assessed, not as fai
 
 | URL | Source | Field | Value |
 | --- | --- | --- | --- |
-| `{{BASE}}/about` | raw | title | `About Acme Widgets` |
-| `{{BASE}}/about?utm_source=newsletter&utm_medium=email` | raw | title | `About Acme Widgets` |
-| `{{BASE}}/dup/page-1` | raw | title | `Duplicate page` |
-| `{{BASE}}/dup/page-1?sort=asc` | raw | title | `Duplicate page` |
-| `{{BASE}}/dup/page-2` | raw | title | `Duplicate page` |
+| `{{BASE}}/about` | raw | `title` | `About Acme Widgets` |
+| `{{BASE}}/about?utm_source=newsletter&utm_medium=email` | raw | `title` | `About Acme Widgets` |
+| `{{BASE}}/dup/page-1` | raw | `title` | `Duplicate page` |
+| `{{BASE}}/dup/page-1?sort=asc` | raw | `title` | `Duplicate page` |
+| `{{BASE}}/dup/page-2` | raw | `title` | `Duplicate page` |
 
 **URLs by path pattern** (Proposed): `{{BASE}}/dup/*` (3), `{{BASE}}/markdown/*` (3), `{{BASE}}/large/*` (2), `{{BASE}}/about` (1), `{{BASE}}/about?*` (1), `{{BASE}}/dup/*?*` (1).
 
@@ -610,10 +610,10 @@ These checks could not run on this crawl. They count as not assessed, not as fai
 
 | URL | Source | Field | Value |
 | --- | --- | --- | --- |
-| `{{BASE}}/js/app` | raw | title | `""` |
-| `{{BASE}}/onpage/empty-title` | raw | title | `""` |
-| `{{BASE}}/onpage/no-title` | raw | title | `(none)` |
-| `{{BASE}}/onpage/whitespace-title` | raw | title | `""` |
+| `{{BASE}}/js/app` | raw | `title` | `""` |
+| `{{BASE}}/onpage/empty-title` | raw | `title` | `""` |
+| `{{BASE}}/onpage/no-title` | raw | `title` | `(none)` |
+| `{{BASE}}/onpage/whitespace-title` | raw | `title` | `""` |
 
 **URLs by path pattern** (Proposed): `{{BASE}}/onpage/*` (3), `{{BASE}}/js/*` (1).
 
@@ -645,11 +645,11 @@ These checks could not run on this crawl. They count as not assessed, not as fai
 
 | URL | Source | Field | Value |
 | --- | --- | --- | --- |
-| `{{BASE}}/about` | raw | meta\_description | `Who we are and what the fixture site is for.` |
-| `{{BASE}}/about?utm_source=newsletter&utm_medium=email` | raw | meta\_description | `Who we are and what the fixture site is for.` |
-| `{{BASE}}/dup/page-1` | raw | meta\_description | `This description is shared by duplicate pages.` |
-| `{{BASE}}/dup/page-1?sort=asc` | raw | meta\_description | `This description is shared by duplicate pages.` |
-| `{{BASE}}/dup/page-2` | raw | meta\_description | `This description is shared by duplicate pages.` |
+| `{{BASE}}/about` | raw | `meta_description` | `Who we are and what the fixture site is for.` |
+| `{{BASE}}/about?utm_source=newsletter&utm_medium=email` | raw | `meta_description` | `Who we are and what the fixture site is for.` |
+| `{{BASE}}/dup/page-1` | raw | `meta_description` | `This description is shared by duplicate pages.` |
+| `{{BASE}}/dup/page-1?sort=asc` | raw | `meta_description` | `This description is shared by duplicate pages.` |
+| `{{BASE}}/dup/page-2` | raw | `meta_description` | `This description is shared by duplicate pages.` |
 
 **URLs by path pattern** (Proposed): `{{BASE}}/dup/*` (3), `{{BASE}}/markdown/*` (3), `{{BASE}}/about` (1), `{{BASE}}/about?*` (1), `{{BASE}}/dup/*?*` (1).
 
@@ -681,11 +681,11 @@ These checks could not run on this crawl. They count as not assessed, not as fai
 
 | URL | Source | Field | Value |
 | --- | --- | --- | --- |
-| `{{BASE}}/charset/header-wins` | raw | meta\_description | `(none)` |
-| `{{BASE}}/charset/http-equiv` | raw | meta\_description | `(none)` |
-| `{{BASE}}/charset/shift-jis` | raw | meta\_description | `(none)` |
-| `{{BASE}}/charset/utf8-bom` | raw | meta\_description | `(none)` |
-| `{{BASE}}/charset/windows-1252` | raw | meta\_description | `(none)` |
+| `{{BASE}}/charset/header-wins` | raw | `meta_description` | `(none)` |
+| `{{BASE}}/charset/http-equiv` | raw | `meta_description` | `(none)` |
+| `{{BASE}}/charset/shift-jis` | raw | `meta_description` | `(none)` |
+| `{{BASE}}/charset/utf8-bom` | raw | `meta_description` | `(none)` |
+| `{{BASE}}/charset/windows-1252` | raw | `meta_description` | `(none)` |
 
 **URLs by path pattern** (Proposed): `{{BASE}}/charset/*` (5), `{{BASE}}/malformed/*` (3), `{{BASE}}/js/*` (2), `{{BASE}}/large/*` (2), `{{BASE}}/onpage/*` (2).
 
@@ -713,7 +713,7 @@ These checks could not run on this crawl. They count as not assessed, not as fai
 
 | URL | Source | Field | Value |
 | --- | --- | --- | --- |
-| `{{BASE}}/onpage/long-description` | raw | meta\_description | `This meta description runs on for far too long. This meta description runs on for far too long. This meta description runs on for far too long. This meta description runs on for far too long. This meta description runs on for far too long. This meta description runs on for far too long.` |
+| `{{BASE}}/onpage/long-description` | raw | `meta_description` | `This meta description runs on for far too long. This meta description runs on for far too long. This meta description runs on for far too long. This meta description runs on for far too long. This meta description runs on for far too long. This meta description runs on for far too long.` |
 
 #### H1_MISSING: Page has no H1 heading
 
@@ -743,11 +743,11 @@ These checks could not run on this crawl. They count as not assessed, not as fai
 
 | URL | Source | Field | Value |
 | --- | --- | --- | --- |
-| `{{BASE}}/js/app` | raw | h1 | `(none)` |
-| `{{BASE}}/js/framework-root` | raw | h1 | `(none)` |
-| `{{BASE}}/onpage/empty-h1` | raw | h1 | `""` |
-| `{{BASE}}/onpage/no-h1` | raw | h1 | `(none)` |
-| `{{BASE}}/redirect/js` | raw | h1 | `(none)` |
+| `{{BASE}}/js/app` | raw | `h1` | `(none)` |
+| `{{BASE}}/js/framework-root` | raw | `h1` | `(none)` |
+| `{{BASE}}/onpage/empty-h1` | raw | `h1` | `""` |
+| `{{BASE}}/onpage/no-h1` | raw | `h1` | `(none)` |
+| `{{BASE}}/redirect/js` | raw | `h1` | `(none)` |
 
 **URLs by path pattern** (Proposed): `{{BASE}}/js/*` (2), `{{BASE}}/onpage/*` (2), `{{BASE}}/redirect/*` (2).
 
@@ -774,9 +774,9 @@ These checks could not run on this crawl. They count as not assessed, not as fai
 
 | URL | Source | Field | Value |
 | --- | --- | --- | --- |
-| `{{BASE}}/onpage/multiple-h1` | raw | h1 | `First` |
-| `{{BASE}}/onpage/multiple-h1` | raw | h1 | `Second` |
-| `{{BASE}}/onpage/multiple-h1` | raw | h1 | `Third` |
+| `{{BASE}}/onpage/multiple-h1` | raw | `h1` | `First` |
+| `{{BASE}}/onpage/multiple-h1` | raw | `h1` | `Second` |
+| `{{BASE}}/onpage/multiple-h1` | raw | `h1` | `Third` |
 
 #### HTML_LANG_MISSING: Page does not declare its language
 
@@ -806,11 +806,11 @@ These checks could not run on this crawl. They count as not assessed, not as fai
 
 | URL | Source | Field | Value |
 | --- | --- | --- | --- |
-| `{{BASE}}/charset/header-wins` | raw | html lang | `absent` |
-| `{{BASE}}/charset/http-equiv` | raw | html lang | `absent` |
-| `{{BASE}}/charset/utf8-bom` | raw | html lang | `absent` |
-| `{{BASE}}/charset/windows-1252` | raw | html lang | `absent` |
-| `{{BASE}}/large/chunked` | raw | html lang | `absent` |
+| `{{BASE}}/charset/header-wins` | raw | `html lang` | `absent` |
+| `{{BASE}}/charset/http-equiv` | raw | `html lang` | `absent` |
+| `{{BASE}}/charset/utf8-bom` | raw | `html lang` | `absent` |
+| `{{BASE}}/charset/windows-1252` | raw | `html lang` | `absent` |
+| `{{BASE}}/large/chunked` | raw | `html lang` | `absent` |
 
 **URLs by path pattern** (Proposed): `{{BASE}}/malformed/*` (5), `{{BASE}}/charset/*` (4), `{{BASE}}/large/*` (2).
 
@@ -843,11 +843,11 @@ These checks could not run on this crawl. They count as not assessed, not as fai
 
 | URL | Source | Field | Value |
 | --- | --- | --- | --- |
-| `{{BASE}}/a11y/controls` | raw | word\_count | `136` |
-| `{{BASE}}/about` | raw | word\_count | `196` |
-| `{{BASE}}/about?utm_source=newsletter&utm_medium=email` | raw | word\_count | `196` |
-| `{{BASE}}/ai/content-usage` | raw | word\_count | `161` |
-| `{{BASE}}/ai/content-usage-invalid` | raw | word\_count | `161` |
+| `{{BASE}}/a11y/controls` | raw | `word_count` | `136` |
+| `{{BASE}}/about` | raw | `word_count` | `196` |
+| `{{BASE}}/about?utm_source=newsletter&utm_medium=email` | raw | `word_count` | `196` |
+| `{{BASE}}/ai/content-usage` | raw | `word_count` | `161` |
+| `{{BASE}}/ai/content-usage-invalid` | raw | `word_count` | `161` |
 
 **URLs by path pattern** (Proposed): `{{BASE}}/onpage/*` (15), `{{BASE}}/js/*` (9), `{{BASE}}/gen/*` (7), `{{BASE}}/intl/*` (7), `{{BASE}}/blog/*` (6), `{{BASE}}/charset/*` (6), `{{BASE}}/malformed/*` (6), `{{BASE}}/structured/*` (6), `{{BASE}}/canonical/*` (5), `{{BASE}}/ai/*` (2), 18 more patterns.
 
@@ -875,7 +875,7 @@ These checks could not run on this crawl. They count as not assessed, not as fai
 
 | URL | Source | Field | Value |
 | --- | --- | --- | --- |
-| `{{BASE}}/onpage/long-title` | raw | title | `An extremely long page title that keeps going well past any reasonable display width in results` |
+| `{{BASE}}/onpage/long-title` | raw | `title` | `An extremely long page title that keeps going well past any reasonable display width in results` |
 
 #### TITLE_TOO_SHORT: Title is shorter than the configured minimum
 
@@ -906,11 +906,11 @@ These checks could not run on this crawl. They count as not assessed, not as fai
 
 | URL | Source | Field | Value |
 | --- | --- | --- | --- |
-| `{{BASE}}/blog/` | raw | title | `Blog` |
-| `{{BASE}}/caf%C3%A9` | raw | title | `Café page` |
-| `{{BASE}}/charset/shift-jis` | raw | title | `日本語` |
-| `{{BASE}}/malformed/nul-bytes` | raw | title | `NUL�bytes` |
-| `{{BASE}}/markdown/html-only` | raw | title | `HTML only` |
+| `{{BASE}}/blog/` | raw | `title` | `Blog` |
+| `{{BASE}}/caf%C3%A9` | raw | `title` | `Café page` |
+| `{{BASE}}/charset/shift-jis` | raw | `title` | `日本語` |
+| `{{BASE}}/malformed/nul-bytes` | raw | `title` | `NUL�bytes` |
+| `{{BASE}}/markdown/html-only` | raw | `title` | `HTML only` |
 
 **URLs by path pattern** (Proposed): `{{BASE}}/onpage/*` (3), `{{BASE}}/products/*` (2), `{{BASE}}/blog/` (1), `{{BASE}}/caf%C3%A9` (1), `{{BASE}}/charset/*` (1), `{{BASE}}/malformed/*` (1), `{{BASE}}/markdown/*` (1), `{{BASE}}/products/` (1), `{{BASE}}/redirects/` (1), `{{BASE}}/search?*` (1), 1 more patterns.
 
@@ -939,9 +939,9 @@ These checks could not run on this crawl. They count as not assessed, not as fai
 
 | URL | Source | Field | Value |
 | --- | --- | --- | --- |
-| `{{BASE}}/intl/invalid` | raw | hreflang | `english {{BASE}}/intl/en/` |
-| `{{BASE}}/intl/invalid` | raw | hreflang | `en-UK {{BASE}}/intl/en/` |
-| `{{BASE}}/intl/invalid` | raw | hreflang | `xx {{BASE}}/intl/fr/` |
+| `{{BASE}}/intl/invalid` | raw | `hreflang` | `english {{BASE}}/intl/en/` |
+| `{{BASE}}/intl/invalid` | raw | `hreflang` | `en-UK {{BASE}}/intl/en/` |
+| `{{BASE}}/intl/invalid` | raw | `hreflang` | `xx {{BASE}}/intl/fr/` |
 
 #### HREFLANG_NO_RETURN: hreflang annotation has no return link
 
@@ -968,12 +968,12 @@ These checks could not run on this crawl. They count as not assessed, not as fai
 
 | URL | Source | Field | Value |
 | --- | --- | --- | --- |
-| `{{BASE}}/intl/de/` | raw | hreflang | `en {{BASE}}/intl/en/` |
-| `{{BASE}}/intl/header` | header | hreflang | `en {{BASE}}/intl/en/` |
-| `{{BASE}}/intl/invalid` | raw | hreflang | `english {{BASE}}/intl/en/` |
-| `{{BASE}}/intl/invalid` | raw | hreflang | `en-UK {{BASE}}/intl/en/` |
-| `{{BASE}}/intl/invalid` | raw | hreflang | `xx {{BASE}}/intl/fr/` |
-| `{{BASE}}/intl/invalid` | raw | hreflang | `es {{BASE}}/status/404` |
+| `{{BASE}}/intl/de/` | raw | `hreflang` | `en {{BASE}}/intl/en/` |
+| `{{BASE}}/intl/header` | header | `hreflang` | `en {{BASE}}/intl/en/` |
+| `{{BASE}}/intl/invalid` | raw | `hreflang` | `english {{BASE}}/intl/en/` |
+| `{{BASE}}/intl/invalid` | raw | `hreflang` | `en-UK {{BASE}}/intl/en/` |
+| `{{BASE}}/intl/invalid` | raw | `hreflang` | `xx {{BASE}}/intl/fr/` |
+| `{{BASE}}/intl/invalid` | raw | `hreflang` | `es {{BASE}}/status/404` |
 
 **URLs by path pattern** (Proposed): `{{BASE}}/intl/*` (3).
 
@@ -1000,7 +1000,7 @@ These checks could not run on this crawl. They count as not assessed, not as fai
 
 | URL | Source | Field | Value |
 | --- | --- | --- | --- |
-| `{{BASE}}/canonical/chain-a` | raw | canonical\_path | `{{BASE}}/canonical/chain-a -> {{BASE}}/canonical/chain-b -> {{BASE}}/canonical/target` |
+| `{{BASE}}/canonical/chain-a` | raw | `canonical_path` | `{{BASE}}/canonical/chain-a -> {{BASE}}/canonical/chain-b -> {{BASE}}/canonical/target` |
 
 #### HREFLANG_MISSING_SELF: hreflang annotations do not include the page itself
 
@@ -1025,7 +1025,7 @@ These checks could not run on this crawl. They count as not assessed, not as fai
 
 | URL | Source | Field | Value |
 | --- | --- | --- | --- |
-| `{{BASE}}/intl/invalid` | raw | hreflang | `english {{BASE}}/intl/en/` |
+| `{{BASE}}/intl/invalid` | raw | `hreflang` | `english {{BASE}}/intl/en/` |
 
 ### Images
 
@@ -1052,8 +1052,8 @@ These checks could not run on this crawl. They count as not assessed, not as fai
 
 | URL | Source | Field | Value |
 | --- | --- | --- | --- |
-| `{{BASE}}/images/gallery` | raw | img\_src | `{{BASE}}/static/img/photo.png` |
-| `{{BASE}}/images/gallery` | raw | img\_src | `{{BASE}}/static/img/logo.png` |
+| `{{BASE}}/images/gallery` | raw | `img_src` | `{{BASE}}/static/img/photo.png` |
+| `{{BASE}}/images/gallery` | raw | `img_src` | `{{BASE}}/static/img/logo.png` |
 
 ### Sitemaps
 
@@ -1082,9 +1082,9 @@ These checks could not run on this crawl. They count as not assessed, not as fai
 
 | URL | Source | Field | Value |
 | --- | --- | --- | --- |
-| `{{BASE}}/canonical/chain-b` | raw | inlinks | `0` |
-| `{{BASE}}/canonical/target` | raw | inlinks | `0` |
-| `{{BASE}}/markdown/negotiated.md` | raw | inlinks | `0` |
+| `{{BASE}}/canonical/chain-b` | raw | `inlinks` | `0` |
+| `{{BASE}}/canonical/target` | raw | `inlinks` | `0` |
+| `{{BASE}}/markdown/negotiated.md` | raw | `inlinks` | `0` |
 
 **URLs by path pattern** (Proposed): `{{BASE}}/canonical/*` (2), `{{BASE}}/markdown/*` (1).
 
@@ -1112,8 +1112,8 @@ These checks could not run on this crawl. They count as not assessed, not as fai
 
 | URL | Source | Field | Value |
 | --- | --- | --- | --- |
-| `{{BASE}}/redirect/301` | sitemap | status | `301` |
-| `{{BASE}}/status/404` | sitemap | status | `404` |
+| `{{BASE}}/redirect/301` | sitemap | `status` | `301` |
+| `{{BASE}}/status/404` | sitemap | `status` | `404` |
 
 **URLs by path pattern** (Proposed): `{{BASE}}/redirect/*` (1), `{{BASE}}/status/*` (1).
 
@@ -1141,8 +1141,8 @@ These checks could not run on this crawl. They count as not assessed, not as fai
 
 | URL | Source | Field | Value |
 | --- | --- | --- | --- |
-| `{{BASE}}/canonical/to-target` | sitemap | indexability | `canonicalised` |
-| `{{BASE}}/noindex/meta` | sitemap | indexability | `noindex` |
+| `{{BASE}}/canonical/to-target` | sitemap | `indexability` | `canonicalised` |
+| `{{BASE}}/noindex/meta` | sitemap | `indexability` | `noindex` |
 
 **URLs by path pattern** (Proposed): `{{BASE}}/canonical/*` (1), `{{BASE}}/noindex/*` (1).
 
@@ -1174,11 +1174,11 @@ These checks could not run on this crawl. They count as not assessed, not as fai
 
 | URL | Source | Field | Value |
 | --- | --- | --- | --- |
-| `{{BASE}}/a11y/controls` | sitemap | in\_sitemap | `false` |
-| `{{BASE}}/about?utm_source=newsletter&utm_medium=email` | sitemap | in\_sitemap | `false` |
-| `{{BASE}}/ai/content-usage` | sitemap | in\_sitemap | `false` |
-| `{{BASE}}/ai/content-usage-invalid` | sitemap | in\_sitemap | `false` |
-| `{{BASE}}/blog/?page=2` | sitemap | in\_sitemap | `false` |
+| `{{BASE}}/a11y/controls` | sitemap | `in_sitemap` | `false` |
+| `{{BASE}}/about?utm_source=newsletter&utm_medium=email` | sitemap | `in_sitemap` | `false` |
+| `{{BASE}}/ai/content-usage` | sitemap | `in_sitemap` | `false` |
+| `{{BASE}}/ai/content-usage-invalid` | sitemap | `in_sitemap` | `false` |
+| `{{BASE}}/blog/?page=2` | sitemap | `in_sitemap` | `false` |
 
 **URLs by path pattern** (Proposed): `{{BASE}}/onpage/*` (15), `{{BASE}}/js/*` (9), `{{BASE}}/structured/*` (8), `{{BASE}}/malformed/*` (7), `{{BASE}}/charset/*` (6), `{{BASE}}/dup/*` (6), `{{BASE}}/canonical/*` (5), `{{BASE}}/intl/*` (5), `{{BASE}}/markdown/*` (5), `{{BASE}}/blog/*` (3), 24 more patterns.
 
@@ -1207,7 +1207,7 @@ These checks could not run on this crawl. They count as not assessed, not as fai
 
 | URL | Source | Field | Value |
 | --- | --- | --- | --- |
-| `{{BASE}}/structured/invalid-json` | raw | structured\_data | `json-ld: invalid character '}' looking for beginning of object key string` |
+| `{{BASE}}/structured/invalid-json` | raw | `structured_data` | `json-ld: invalid character '}' looking for beginning of object key string` |
 
 #### STRUCTURED_DATA_MISSING: Indexable page has no structured data
 
@@ -1237,11 +1237,11 @@ These checks could not run on this crawl. They count as not assessed, not as fai
 
 | URL | Source | Field | Value |
 | --- | --- | --- | --- |
-| `{{BASE}}/` | raw | structured\_data | `0 blocks in the raw HTML` |
-| `{{BASE}}/a11y/controls` | raw | structured\_data | `0 blocks in the raw HTML` |
-| `{{BASE}}/about` | raw | structured\_data | `0 blocks in the raw HTML` |
-| `{{BASE}}/about?utm_source=newsletter&utm_medium=email` | raw | structured\_data | `0 blocks in the raw HTML` |
-| `{{BASE}}/ai/content-usage` | raw | structured\_data | `0 blocks in the raw HTML` |
+| `{{BASE}}/` | raw | `structured_data` | `0 blocks in the raw HTML` |
+| `{{BASE}}/a11y/controls` | raw | `structured_data` | `0 blocks in the raw HTML` |
+| `{{BASE}}/about` | raw | `structured_data` | `0 blocks in the raw HTML` |
+| `{{BASE}}/about?utm_source=newsletter&utm_medium=email` | raw | `structured_data` | `0 blocks in the raw HTML` |
+| `{{BASE}}/ai/content-usage` | raw | `structured_data` | `0 blocks in the raw HTML` |
 
 **URLs by path pattern** (Proposed): `{{BASE}}/onpage/*` (15), `{{BASE}}/js/*` (9), `{{BASE}}/gen/*` (7), `{{BASE}}/intl/*` (7), `{{BASE}}/blog/*` (6), `{{BASE}}/charset/*` (6), `{{BASE}}/dup/*` (6), `{{BASE}}/malformed/*` (6), `{{BASE}}/canonical/*` (5), `{{BASE}}/markdown/*` (4), 29 more patterns.
 
@@ -1270,9 +1270,9 @@ These checks could not run on this crawl. They count as not assessed, not as fai
 
 | URL | Source | Field | Value |
 | --- | --- | --- | --- |
-| `{{BASE}}/` | robots | {{BASE}}/robots.txt | `Claude-SearchBot: line 40: Disallow: /` |
-| `{{BASE}}/` | robots | {{BASE}}/robots.txt | `ClaudeBot: line 37: Allow: /` |
-| `{{BASE}}/` | robots | user\_agent\_list | `list embedded, checked 2026-11-22` |
+| `{{BASE}}/` | robots | `{{BASE}}/robots.txt` | `Claude-SearchBot: line 40: Disallow: /` |
+| `{{BASE}}/` | robots | `{{BASE}}/robots.txt` | `ClaudeBot: line 37: Allow: /` |
+| `{{BASE}}/` | robots | `user_agent_list` | `list embedded, checked 2026-11-22` |
 
 #### MARKDOWN_NO_VARY: Markdown served by content negotiation without Vary: Accept
 
@@ -1297,8 +1297,8 @@ These checks could not run on this crawl. They count as not assessed, not as fai
 
 | URL | Source | Field | Value |
 | --- | --- | --- | --- |
-| `{{BASE}}/markdown/no-vary` | header | content-type (Accept: text/markdown) | `text/markdown; charset=utf-8` |
-| `{{BASE}}/markdown/no-vary` | header | vary | `(no Accept)` |
+| `{{BASE}}/markdown/no-vary` | header | `content-type (Accept: text/markdown)` | `text/markdown; charset=utf-8` |
+| `{{BASE}}/markdown/no-vary` | header | `vary` | `(no Accept)` |
 
 #### MARKDOWN_PARITY_GAP: Served Markdown leaves out content of the HTML page
 
@@ -1324,9 +1324,9 @@ These checks could not run on this crawl. They count as not assessed, not as fai
 
 | URL | Source | Field | Value |
 | --- | --- | --- | --- |
-| `{{BASE}}/markdown/mismatch` | response | coverage | `0.00` |
-| `{{BASE}}/markdown/mismatch` | raw | missing section | `Details` |
-| `{{BASE}}/markdown/mismatch` | raw | missing section | `Usage` |
+| `{{BASE}}/markdown/mismatch` | response | `coverage` | `0.00` |
+| `{{BASE}}/markdown/mismatch` | raw | `missing section` | `Details` |
+| `{{BASE}}/markdown/mismatch` | raw | `missing section` | `Usage` |
 
 #### USAGE_PREF_HEADER_UNRECOGNISED: Page sends usage-preference headers that are not recognised
 
@@ -1351,8 +1351,8 @@ These checks could not run on this crawl. They count as not assessed, not as fai
 
 | URL | Source | Field | Value |
 | --- | --- | --- | --- |
-| `{{BASE}}/ai/content-usage-invalid` | header | content-usage | `train-ai=maybe (train-ai=maybe: the value must be the token y or n; the preference is unknown)` |
-| `{{BASE}}/ai/content-usage-invalid` | header | content-signal | `ai-train=perhaps (ai-train=perhaps: the value must be yes or no)` |
+| `{{BASE}}/ai/content-usage-invalid` | header | `content-usage` | `train-ai=maybe (train-ai=maybe: the value must be the token y or n; the preference is unknown)` |
+| `{{BASE}}/ai/content-usage-invalid` | header | `content-signal` | `ai-train=perhaps (ai-train=perhaps: the value must be yes or no)` |
 
 #### USAGE_PREF_UNRECOGNISED: robots.txt has usage preferences that are not recognised
 
@@ -1377,7 +1377,7 @@ These checks could not run on this crawl. They count as not assessed, not as fai
 
 | URL | Source | Field | Value |
 | --- | --- | --- | --- |
-| `{{BASE}}/` | robots | {{BASE}}/robots.txt | `line 49: content-signal: ai-train=maybe (ai-train=maybe: the value must be yes or no)` |
+| `{{BASE}}/` | robots | `{{BASE}}/robots.txt` | `line 49: content-signal: ai-train=maybe (ai-train=maybe: the value must be yes or no)` |
 
 #### LLMS_TXT_LINK_ERROR: llms.txt lists a URL that does not answer 200
 
@@ -1403,10 +1403,10 @@ These checks could not run on this crawl. They count as not assessed, not as fai
 
 | URL | Source | Field | Value |
 | --- | --- | --- | --- |
-| `{{BASE}}/redirect/301` | response | status | `301` |
-| `{{BASE}}/redirect/301` | response | {{BASE}}/llms.txt | `listed as [Redirected page]({{BASE}}/redirect/301)` |
-| `{{BASE}}/status/404` | response | status | `404` |
-| `{{BASE}}/status/404` | response | {{BASE}}/llms.txt | `listed as [Missing page]({{BASE}}/status/404)` |
+| `{{BASE}}/redirect/301` | response | `status` | `301` |
+| `{{BASE}}/redirect/301` | response | `{{BASE}}/llms.txt` | `listed as [Redirected page]({{BASE}}/redirect/301)` |
+| `{{BASE}}/status/404` | response | `status` | `404` |
+| `{{BASE}}/status/404` | response | `{{BASE}}/llms.txt` | `listed as [Missing page]({{BASE}}/status/404)` |
 
 **URLs by path pattern** (Proposed): `{{BASE}}/redirect/*` (1), `{{BASE}}/status/*` (1).
 
@@ -1433,8 +1433,8 @@ These checks could not run on this crawl. They count as not assessed, not as fai
 
 | URL | Source | Field | Value |
 | --- | --- | --- | --- |
-| `{{BASE}}/noindex/meta` | response | indexability | `noindex` |
-| `{{BASE}}/noindex/meta` | response | {{BASE}}/llms.txt | `listed as [Noindex page]({{BASE}}/noindex/meta)` |
+| `{{BASE}}/noindex/meta` | response | `indexability` | `noindex` |
+| `{{BASE}}/noindex/meta` | response | `{{BASE}}/llms.txt` | `listed as [Noindex page]({{BASE}}/noindex/meta)` |
 
 #### USAGE_PREF_CONFLICT: robots.txt usage preferences contradict each other or have no effect
 
@@ -1459,7 +1459,7 @@ These checks could not run on this crawl. They count as not assessed, not as fai
 
 | URL | Source | Field | Value |
 | --- | --- | --- | --- |
-| `{{BASE}}/` | robots | {{BASE}}/robots.txt lines 44, 45 | `line 45 gives a usage preference for the whole site, but the same group disallows it (line 44: Disallow: /); usage preferences apply only to what may be crawled, so this line has no effect` |
+| `{{BASE}}/` | robots | `{{BASE}}/robots.txt lines 44, 45` | `line 45 gives a usage preference for the whole site, but the same group disallows it (line 44: Disallow: /); usage preferences apply only to what may be crawled, so this line has no effect` |
 
 ## 5. Inferred assessments
 
@@ -1469,7 +1469,7 @@ Not enabled. Inferred (LLM) assessments are optional, off by default and need th
 
 | # | Priority | Finding | URLs | Estimated score gain | Effort | Impact |
 | --- | --- | --- | --- | --- | --- | --- |
-| 1 | blocker | SERVER_ERROR_5XX: Internal URL answers with a 5xx server error or 429 | 4 | about +0.2 points | high | high |
+| 1 | blocker | SERVER_ERROR_5XX: Internal URL answers with a 5xx server error or 429 | 4 | about +0.1 points | high | high |
 | 2 | blocker | BROKEN_INTERNAL_LINK: Page links to an internal URL that answers with an error | 2 | about +0.1 points | low | high |
 | 3 | blocker | REDIRECT_LOOP: Internal URL is caught in a redirect loop | 3 | about +0.1 points | low | high |
 | 4 | blocker | REDIRECT_TO_ERROR: Internal URL redirects to a URL that does not answer 2xx | 3 | about +0.1 points | low | high |
@@ -1521,7 +1521,7 @@ Not enabled. Inferred (LLM) assessments are optional, off by default and need th
 - Only deterministic findings count. Inferred (LLM) assessments, when enabled, are reported separately and never change the score.
 - Each rubric check is one rule. A site check earns all its points when its rule has no finding and none when it has one. A share check earns its points times the share of its page population that the rule's finding does not name (for example 10 points, 3 of 30 HTML pages affected: 9 points).
 - A check that could not run is not assessed, never failed: for example rendering was off, robots.txt was unreachable, no sitemap was read, the site serves no Markdown, the crawl did not finish, or the rule was turned off. Not-assessed checks are listed with the reason and left out of both the earned and the possible points.
-- A category's score is 100 times its earned points divided by its assessed points, rounded to a whole number. It is shown only when at least 30% of the category's points could be assessed.
+- A category's score is 100 times its earned points divided by its assessed points, rounded to a whole number. It is shown only when at least 20% of the category's points could be assessed.
 - The overall score is the weighted mean of the shown categories' scores, rounded to a whole number. It is shown only when at least 50% of all rubric points, weighted by category, could be assessed (the coverage), and never when the stored findings are incomplete.
 - Findings of rules outside the rubric (titles, descriptions, images, hreflang, duplicates and other technical checks) are counted beside the score, not in it. Rules whose finding may well be intended (NOINDEX, BLOCKED\_BY\_ROBOTS, CANONICALISED) and the llms.txt notices (evidence that llms.txt affects any system is weak) are technical findings.
 - The same crawl file and rubric always give the same score: nothing depends on the clock, the network or the order of storage.
@@ -1534,9 +1534,9 @@ Access is the precondition for everything else: content an AI crawler is not all
 
 | Check | Points | Earned | Result | Note |
 | --- | --- | --- | --- | --- |
-| AI_BOT_BLOCKED_BY_WILDCARD | 25 | 25 | passed |  |
+| AI_BOT_BLOCKED_BY_WILDCARD | 25 | 25 | passed | no finding |
 | AI_SEARCH_BLOCKED_TRAINING_ALLOWED | 25 | 0 | failed | 1 URL affected |
-| AI_SEARCH_BLOCKED_SEARCH_ALLOWED | 15 | 15 | passed |  |
+| AI_SEARCH_BLOCKED_SEARCH_ALLOWED | 15 | 15 | passed | no finding |
 | SERVER_ERROR_5XX | 20 | 19.49 | partly passed | 4 of 158 pages affected |
 | USAGE_PREF_UNRECOGNISED | 10 | 0 | failed | 1 URL affected |
 | USAGE_PREF_CONFLICT | 5 | 0 | failed | 1 URL affected |

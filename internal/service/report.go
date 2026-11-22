@@ -8,6 +8,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"net"
 	"net/url"
 	"os"
 	"path/filepath"
@@ -83,6 +84,9 @@ func (l *Local) Report(ctx context.Context, id CrawlID, req ReportRequest) (Repo
 	if err != nil {
 		return ReportResult{}, err
 	}
+	if err := checkReportPaths(h.path, req.Overwrite, req.MarkdownPath, req.HTMLPath); err != nil {
+		return ReportResult{}, err
+	}
 	rep, err := l.buildReport(ctx, h, req.Options)
 	if err != nil {
 		return ReportResult{}, err
@@ -109,6 +113,9 @@ func (l *Local) Report(ctx context.Context, id CrawlID, req ReportRequest) (Repo
 func (l *Local) exportReport(ctx context.Context, h *handle, req ExportRequest) (ExportResult, error) {
 	if req.Path == "" {
 		return ExportResult{}, fmt.Errorf("%w: export needs an output path", ErrInvalid)
+	}
+	if err := checkReportPaths(h.path, req.Overwrite, req.Path); err != nil {
+		return ExportResult{}, err
 	}
 	rep, err := l.buildReport(ctx, h, req.Report)
 	if err != nil {
@@ -142,12 +149,63 @@ func msTime(v string) string {
 	return time.UnixMilli(ms).UTC().Format("2006-01-02T15:04:05Z")
 }
 
+// originOf normalises a URL's origin the same way on both sides of a
+// comparison: lower-case scheme and host, default port dropped. The
+// stored start URL is the configured text, which may differ in case or
+// name the default port.
 func originOf(raw string) string {
-	u, err := url.Parse(raw)
-	if err != nil {
+	u, err := url.Parse(strings.TrimSpace(raw))
+	if err != nil || u.Host == "" {
 		return ""
 	}
-	return u.Scheme + "://" + u.Host
+	scheme, host := strings.ToLower(u.Scheme), strings.ToLower(u.Hostname())
+	port := u.Port()
+	if (scheme == "http" && port == "80") || (scheme == "https" && port == "443") {
+		port = ""
+	}
+	if port != "" {
+		host = net.JoinHostPort(host, port)
+	} else if strings.Contains(host, ":") {
+		host = "[" + host + "]"
+	}
+	return scheme + "://" + host
+}
+
+// checkReportPaths refuses a report path that is the crawl file (or one
+// of its companion files) and, without overwrite, any path that already
+// exists, before anything is written, so a refused request writes
+// nothing.
+func checkReportPaths(crawlPath string, overwrite bool, paths ...string) error {
+	crawlAbs, err := filepath.Abs(crawlPath)
+	if err != nil {
+		return fmt.Errorf("report: %w", err)
+	}
+	cfi, cerr := os.Stat(crawlPath)
+	for _, p := range paths {
+		if p == "" {
+			continue
+		}
+		abs, err := filepath.Abs(p)
+		if err != nil {
+			return fmt.Errorf("report: %w", err)
+		}
+		for _, own := range []string{crawlAbs, crawlAbs + "-wal", crawlAbs + "-shm", crawlAbs + "-journal", crawlAbs + ".lock"} {
+			if abs == own {
+				return fmt.Errorf("%w: the report path %s is the crawl file or one of its companion files", ErrInvalid, p)
+			}
+		}
+		fi, err := os.Stat(p)
+		if err != nil {
+			continue
+		}
+		if cerr == nil && os.SameFile(fi, cfi) {
+			return fmt.Errorf("%w: the report path %s is the crawl file", ErrInvalid, p)
+		}
+		if !overwrite {
+			return fmt.Errorf("%w: %s already exists; pass overwrite to replace it", ErrInvalid, p)
+		}
+	}
+	return nil
 }
 
 // buildReport reads everything the score and the report need from the
@@ -203,7 +261,7 @@ func (l *Local) buildReport(ctx context.Context, h *handle, opts ReportOptions) 
 	startURL := meta[store.MetaStartURL]
 	robotsTxt := ""
 	for _, rf := range robotsFiles {
-		if rf.Origin == originOf(startURL) {
+		if o := originOf(startURL); o != "" && originOf(rf.Origin) == o {
 			robotsTxt = rf.Availability
 		}
 	}
@@ -213,11 +271,13 @@ func (l *Local) buildReport(ctx context.Context, h *handle, opts ReportOptions) 
 	}
 	facts := score.Facts{
 		FindingsIncomplete: meta[store.MetaRulesState] == "running",
-		AnalysisDone:       meta[store.MetaAnalysis] != "",
-		RobotsTxt:          robotsTxt,
-		SitemapURLs:        sitemapURLs,
-		Spider:             cfg.Mode == config.ModeSpider,
-		Disabled:           slices.Clone(cfg.Rules.Disabled),
+		// A resumed crawl keeps the summary of an earlier analysis pass;
+		// site findings count only once the crawl is complete again.
+		AnalysisDone: meta[store.MetaAnalysis] != "" && meta[store.MetaState] == "complete",
+		RobotsTxt:    robotsTxt,
+		SitemapURLs:  sitemapURLs,
+		Spider:       cfg.Mode == config.ModeSpider,
+		Disabled:     slices.Clone(cfg.Rules.Disabled),
 		Populations: map[string]int64{
 			score.PopPages: pages.Pages, score.PopHTMLPages: pages.HTML, score.PopIndexable: pages.Indexable,
 			score.PopRendered: pages.Rendered, score.PopAccessibility: pages.Accessibility,

@@ -61,6 +61,17 @@ func TestFixtureFindings(t *testing.T) {
 	c, _ := crawlFixture(t, func(cfg *config.CrawlConfig) { cfg.Filters.CheckImages = true })
 	got, ev := c.findingMap(t)
 
+	// The score's page populations: an http site, rendering off.
+	pc, err := c.st.PageCounts(c.ctx)
+	require.NoError(t, err)
+	assert.Positive(t, pc.HTML)
+	assert.Greater(t, pc.Pages, pc.HTML, "failed and non-HTML pages count in pages only")
+	assert.Greater(t, pc.HTML, pc.Indexable)
+	assert.Positive(t, pc.Markdown, "the fixture serves Markdown")
+	assert.Zero(t, pc.HTTPS)
+	assert.Zero(t, pc.Rendered)
+	assert.Zero(t, pc.Accessibility)
+
 	fires := map[string][]string{
 		"BROKEN_INTERNAL_LINK":        {"/links/broken"},
 		"BROKEN_EXTERNAL_LINK":        {"/links/broken"},

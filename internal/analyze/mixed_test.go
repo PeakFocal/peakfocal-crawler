@@ -49,6 +49,11 @@ func TestMixedContent(t *testing.T) {
 			want = append(want, p)
 		}
 	}
+	n := int64(len(fixturesite.TLSPaths()))
+	pc, err := st.PageCounts(cr.ctx)
+	require.NoError(t, err)
+	assert.Equal(t, store.PageCounts{Pages: n, HTML: n, Indexable: n, HTTPS: n}, pc, "every page is an indexable https HTML page; none rendered")
+
 	got, ev := cr.findingMap(t)
 	assert.Equal(t, want, got["MIXED_CONTENT"])
 	assert.Contains(t, ev["MIXED_CONTENT"], "blockable resource(s) over http")
