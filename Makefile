@@ -16,7 +16,7 @@ DESKTOP_TAGS ?= desktop
 
 export GOFLAGS
 
-.PHONY: all build test test-chrome lint fmt vet archtest rules-doc rubric-doc cross fixture tidy clean frontend bindings desktop lint-desktop brand-ts
+.PHONY: all build test test-chrome lint fmt vet archtest rules-doc rubric-doc cross release-cli fixture tidy clean frontend bindings desktop package-desktop lint-desktop brand-ts
 
 all: fmt vet lint test
 
@@ -61,6 +61,12 @@ cross:
 		CGO_ENABLED=0 GOOS=$$os GOARCH=$$arch $(GO) build -trimpath -ldflags '$(LDFLAGS)' -o dist/sitewise-$$os-$$arch$$ext ./cmd/sitewise || exit 1; \
 		CGO_ENABLED=0 GOOS=$$os GOARCH=$$arch $(GO) build ./... || exit 1; \
 	done
+
+# CLI release archives (.tar.gz, .zip) and a SHA-256 checksums file for
+# all six targets in dist/release (scripts/release-cli.sh; the release
+# workflow runs the same script).
+release-cli:
+	scripts/release-cli.sh $(VERSION) dist/release
 
 # Front end: install the pinned packages, type-check, lint (Biome), test
 # (Vitest) and build frontend/dist.
