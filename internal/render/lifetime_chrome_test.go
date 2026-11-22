@@ -45,13 +45,14 @@ func waitNoBrowser(t *testing.T, dir string) {
 func newLifetimePool(t *testing.T, ctx context.Context) (*Pool, string) {
 	t.Helper()
 	dir := t.TempDir()
-	p, err := Start(ctx, Options{BrowserPath: testBrowser(t), TempDir: dir,
+	noSandbox := os.Getenv(EnvNoSandbox) == "1"
+	p, err := Start(ctx, Options{BrowserPath: testBrowser(t), TempDir: dir, NoSandbox: noSandbox,
 		Policy: netpolicy.New(config.PolicyLocal, netpolicy.Options{})})
 	require.NoError(t, err)
 	before, err := browserProcesses(dir)
 	require.NoError(t, err)
 	require.NotEmpty(t, before, "the scan must see the browser it started")
-	if runtime.GOOS == "linux" {
+	if runtime.GOOS == "linux" && !noSandbox {
 		for _, pid := range before {
 			cmd, err := os.ReadFile("/proc/" + strconv.Itoa(pid) + "/cmdline")
 			if err == nil {

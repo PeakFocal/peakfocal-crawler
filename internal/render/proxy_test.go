@@ -22,7 +22,8 @@ func TestPolicyProxy(t *testing.T) {
 	site := fixturesite.NewServer(t, nil)
 	host := strings.TrimPrefix(site.URL, "http://")
 	_, port, _ := net.SplitHostPort(host)
-	fn := fakeNet{target: host, names: map[string]string{"public.test": "93.184.215.14", "internal.test": "10.1.2.3"}}
+	seen := &lookups{}
+	fn := fakeNet{target: host, names: map[string]string{"public.test": "93.184.215.14", "internal.test": "10.1.2.3"}, log: seen}
 	pol := netpolicy.New(config.PolicyStrict, netpolicy.Options{Resolver: fn, Dialer: fn})
 	px, err := startProxy(pol, slog.New(slog.DiscardHandler))
 	require.NoError(t, err)
@@ -36,7 +37,19 @@ func TestPolicyProxy(t *testing.T) {
 		require.NoError(t, err)
 		return f.status, string(f.body)
 	}
+	// Connections the page did not ask for (interception approves hosts)
+	// are refused before any name is resolved.
 	code, body := get("http://public.test:" + port + "/about")
+	assert.Equal(t, http.StatusForbidden, code)
+	assert.Contains(t, body, "not requested by the page")
+	_, err = httpGet(t, client, "https://update.example.test/")
+	require.Error(t, err)
+	assert.Empty(t, seen.list(), "no lookup for an unapproved host")
+
+	for _, h := range []string{"public.test", "internal.test", "127.0.0.1", "localhost"} {
+		px.approve(h + ":" + port)
+	}
+	code, body = get("http://public.test:" + port + "/about")
 	assert.Equal(t, http.StatusOK, code, "a name resolving to a public address goes through")
 	assert.Contains(t, body, "<title>")
 

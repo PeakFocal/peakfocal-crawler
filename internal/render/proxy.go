@@ -19,12 +19,18 @@ import (
 )
 
 // policyProxy is a local HTTP proxy that reaches the network only through
-// the network policy's dialer. Under the strict policy the browser sends
-// every request through it, so a page cannot make the browser connect to
-// an internal address: names are resolved and checked by the policy, and
-// the checked address is the one dialled (handoff section 12). Request
-// interception (see Pool) checks URLs before this; the proxy is the check
-// that a host name resolving to a private address cannot pass.
+// the network policy's dialer. The browser sends every connection through
+// it (loopback included), so:
+//
+//   - a page cannot make the browser connect to an internal address under
+//     the strict policy: names are resolved and checked by the policy, and
+//     the checked address is the one dialled (handoff section 12); request
+//     interception (see Pool) checks URLs first, and the proxy is the check
+//     that a host name resolving to a private address cannot pass;
+//   - the browser makes no connection of its own (component updates,
+//     account and search services): only hosts of requests that request
+//     interception let through are approved, so traffic the page did not
+//     ask for is refused (no calls home).
 type policyProxy struct {
 	ln      net.Listener
 	srv     *http.Server
@@ -32,7 +38,10 @@ type policyProxy struct {
 	tr      *http.Transport
 	log     *slog.Logger
 	refused sync.Map // "host:port" the policy refused
-	wg      sync.WaitGroup
+	// approved holds the "host:port" of requests interception let
+	// through; other connections are refused.
+	approved sync.Map
+	wg       sync.WaitGroup
 }
 
 func startProxy(policy *netpolicy.Policy, log *slog.Logger) (*policyProxy, error) {
@@ -70,6 +79,22 @@ func (p *policyProxy) Close() error {
 	return err
 }
 
+// approve lets the browser connect to hostport, because a request the
+// page made to it passed interception.
+func (p *policyProxy) approve(hostport string) {
+	p.approved.Store(strings.ToLower(hostport), struct{}{})
+}
+
+func (p *policyProxy) isApproved(hostport string) bool {
+	_, ok := p.approved.Load(strings.ToLower(hostport))
+	return ok
+}
+
+func (p *policyProxy) unapproved(w http.ResponseWriter, hostport string) {
+	p.log.Debug("render proxy refused a connection the page did not request", "host", hostport)
+	http.Error(w, "not requested by the page", http.StatusForbidden)
+}
+
 // wasRefused reports whether the policy refused a connection to hostport.
 func (p *policyProxy) wasRefused(hostport string) bool {
 	_, ok := p.refused.Load(strings.ToLower(hostport))
@@ -96,6 +121,10 @@ func (p *policyProxy) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	hostport := withPort(r.URL.Host, r.URL.Scheme)
+	if !p.isApproved(hostport) {
+		p.unapproved(w, hostport)
+		return
+	}
 	if err := p.policy.CheckURL(r.URL); err != nil {
 		p.refuse(w, hostport, err)
 		return
@@ -131,6 +160,10 @@ func (p *policyProxy) connect(w http.ResponseWriter, r *http.Request) {
 	hostport := r.Host
 	if _, _, err := net.SplitHostPort(hostport); err != nil {
 		http.Error(w, "bad CONNECT target", http.StatusBadRequest)
+		return
+	}
+	if !p.isApproved(hostport) {
+		p.unapproved(w, hostport)
 		return
 	}
 	if err := p.policy.CheckURL(&url.URL{Scheme: "https", Host: hostport}); err != nil {

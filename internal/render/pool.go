@@ -78,15 +78,13 @@ func Start(ctx context.Context, opts Options) (*Pool, error) {
 		opts.Logger.Info("removed browser profiles left by killed crawls", "count", n)
 	}
 	p := &Pool{opts: opts, sem: make(chan struct{}, opts.Tabs), parent: ctx}
-	if opts.Policy.Strict() {
-		px, err := startProxy(opts.Policy, opts.Logger)
-		if err != nil {
-			return nil, err
-		}
-		p.proxy = px
+	px, err := startProxy(opts.Policy, opts.Logger)
+	if err != nil {
+		return nil, err
 	}
+	p.proxy = px
 	p.mu.Lock()
-	err := p.launchLocked()
+	err = p.launchLocked()
 	p.mu.Unlock()
 	if err != nil {
 		_ = p.Close()
@@ -106,9 +104,18 @@ func (p *Pool) execOptions(profile string) []chromedp.ExecAllocatorOption {
 		chromedp.Flag("no-sandbox", o.NoSandbox),
 		chromedp.WindowSize(int(o.Viewport.Width), int(o.Viewport.Height)),
 		// Keep cross-site frames in the page's process so request
-		// interception sees their requests too.
-		chromedp.Flag("disable-features", "Translate,BlinkGenPropertyTrees,IsolateOrigins,site-per-process"),
+		// interception sees their requests too, and turn off features
+		// that make the browser contact its vendor (no calls home,
+		// handoff section 12).
+		chromedp.Flag("disable-features", "Translate,BlinkGenPropertyTrees,IsolateOrigins,site-per-process,"+
+			"OptimizationHints,MediaRouter,DialMediaRouteProvider,AutofillServerCommunication,"+
+			"CertificateTransparencyComponentUpdater,InterestFeedContentSuggestions,PrivacySandboxSettings4"),
 		chromedp.Flag("disable-site-isolation-trials", true),
+		chromedp.Flag("disable-component-update", true),
+		chromedp.Flag("disable-component-extensions-with-background-pages", true),
+		chromedp.Flag("disable-domain-reliability", true),
+		chromedp.Flag("disable-search-engine-choice-screen", true),
+		chromedp.Flag("no-pings", true),
 		chromedp.Flag("mute-audio", true),
 		chromedp.Flag("hide-scrollbars", true),
 		chromedp.Flag("disable-gpu", true),
@@ -452,6 +459,9 @@ func (p *Pool) paused(ctx context.Context, st *pageState, ev *fetch.EventRequest
 	u, perr := url.Parse(raw)
 	outcome, reason := p.decide(ctx, ev.ResourceType, u, perr)
 	if outcome == "" {
+		if p.proxy != nil && u != nil && (u.Scheme == "http" || u.Scheme == "https") {
+			p.proxy.approve(withPort(u.Host, u.Scheme))
+		}
 		if _, err := chromedp.Call(ctx, fetch.ContinueRequest, fetch.ContinueRequestParams{RequestID: ev.RequestID}); err != nil {
 			p.opts.Logger.Debug("continue request", "url", raw, "err", err)
 		}

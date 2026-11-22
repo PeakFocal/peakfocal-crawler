@@ -8,6 +8,7 @@ import (
 	"net"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -26,7 +27,8 @@ func TestStrictPolicyKeepsTheBrowserOffInternalAddresses(t *testing.T) {
 	site := fixturesite.NewServer(t, nil)
 	host := strings.TrimPrefix(site.URL, "http://")
 	_, port, _ := net.SplitHostPort(host)
-	fn := fakeNet{target: host, names: map[string]string{"public.test": "93.184.215.14", "internal.test": "127.0.0.1"}}
+	seen := &lookups{}
+	fn := fakeNet{target: host, names: map[string]string{"public.test": "93.184.215.14", "internal.test": "127.0.0.1"}, log: seen}
 	pol := netpolicy.New(config.PolicyStrict, netpolicy.Options{Resolver: fn, Dialer: fn})
 	p := startPool(t, t.Context(), Options{Policy: pol})
 
@@ -48,6 +50,14 @@ func TestStrictPolicyKeepsTheBrowserOffInternalAddresses(t *testing.T) {
 	assert.Contains(t, all, "via=name blocked network_policy", "a name resolving to loopback is refused by the proxy")
 	assert.Contains(t, all, "via=redirect blocked network_policy", "the redirect hop to loopback is refused")
 	assert.Positive(t, site.Hits("/redirect/to-loopback-probe"), "the public redirect itself was allowed")
+
+	// Under strict every connection of the browser goes through the
+	// policy's resolver, so the names it resolved are everything the
+	// browser tried to reach: only the page's own names, no background
+	// traffic of the browser (updates, safe browsing, metrics).
+	time.Sleep(3 * time.Second)
+	assert.Subset(t, []string{"public.test", "internal.test"}, seen.list(), "the browser contacted other hosts")
+	t.Logf("names resolved for the browser: %v", seen.list())
 
 	// The same page under the local policy loads the probe: the test
 	// would notice if the probe were unreachable for another reason.

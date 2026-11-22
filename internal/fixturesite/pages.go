@@ -321,7 +321,8 @@ document.getElementById("h").textContent = "Rendered heading";
 <script src="http://localhost:{{PORT}}/static/private-probe.js?via=localhost"></script>
 <script src="http://internal.test:{{PORT}}/static/private-probe.js?via=name"></script>
 <script src="/redirect/to-loopback-probe"></script>
-<script>fetch("{{BASE}}/static/private-probe.js?via=fetch").catch(function(){});</script>`}.render())
+<script>fetch("{{BASE}}/static/private-probe.js?via=fetch").catch(function(){});</script>
+<script>try{var w=new Worker(URL.createObjectURL(new Blob(['fetch("{{BASE}}/static/private-probe.js?via=worker").catch(function(){})'],{type:"text/javascript"})));}catch(e){}</script>`}.render())
 	// Not linked either: an alert() during load must not stall rendering.
 	page("/js/alert", doc{title: "Alert on load", desc: "Opens a JavaScript dialog while loading.",
 		body: "<h1>Alert on load</h1>\n" + para(190, 60) + `<script>alert("fixture: dialog");document.title="After the dialog";</script>`}.render())

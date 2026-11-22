@@ -8,6 +8,7 @@ import (
 	"context"
 	"encoding/json"
 	"net/url"
+	"os"
 	"runtime"
 	"strings"
 	"testing"
@@ -43,6 +44,7 @@ func startPool(t *testing.T, ctx context.Context, o Options) *Pool {
 	t.Helper()
 	o.BrowserPath = testBrowser(t)
 	o.TempDir = t.TempDir()
+	o.NoSandbox = os.Getenv(EnvNoSandbox) == "1"
 	if o.Policy == nil {
 		o.Policy = netpolicy.New(config.PolicyLocal, netpolicy.Options{})
 	}
