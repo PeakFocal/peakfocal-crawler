@@ -461,17 +461,7 @@ func (l *Local) Open(ctx context.Context, path string, mode OpenMode) (CrawlID, 
 			return "", fmt.Errorf("open: stored configuration: %w", err)
 		}
 	}
-	switch meta[store.MetaState] {
-	case "complete":
-		h.state = StateComplete
-	case "paused":
-		h.state = StatePaused
-	default:
-		// "running", "analysing" and "interrupted": the process ended
-		// before the run did; the crawl is resumable (or can be stopped,
-		// which runs the analysis again).
-		h.state = StateIdle
-	}
+	h.state = stateFromMeta(meta[store.MetaState])
 	if ms, err := strconv.ParseInt(meta[store.MetaStartedAt], 10, 64); err == nil {
 		h.startedAt = time.UnixMilli(ms)
 	}
@@ -490,6 +480,21 @@ func (l *Local) Open(ctx context.Context, path string, mode OpenMode) (CrawlID, 
 		return "", err
 	}
 	return id, nil
+}
+
+// stateFromMeta maps the state recorded in a crawl file to the state of
+// a crawl this process does not run.
+func stateFromMeta(v string) State {
+	switch v {
+	case "complete":
+		return StateComplete
+	case "paused":
+		return StatePaused
+	}
+	// "running", "analysing" and "interrupted": the process ended before
+	// the run did (or another process is still running it); the crawl is
+	// resumable (or can be stopped, which runs the analysis again).
+	return StateIdle
 }
 
 // SetSecrets gives an open crawl the credentials its stored configuration
@@ -702,6 +707,13 @@ func (l *Local) status(ctx context.Context, h *handle) Status {
 		}
 	} else if c, err := h.st.Counts(ctx); err == nil {
 		s.Counters = Counters{Discovered: c.Total, Queued: c.Queued + c.Fetching, Done: c.Done, Failed: c.Failed, Skipped: c.Skipped}
+	}
+	if h.readOnly {
+		// Another process may still be writing the file: read the
+		// recorded state again rather than keep the one seen at Open.
+		if v, err := h.st.MetaValue(ctx, store.MetaState); err == nil {
+			s.State = stateFromMeta(v)
+		}
 	}
 	if _, n, err := h.st.Findings(ctx, store.FindingQuery{}); err == nil {
 		s.Counters.Findings = n
