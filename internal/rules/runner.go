@@ -11,6 +11,7 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/cnu/sitewise/internal/aiaccess"
 	"github.com/cnu/sitewise/internal/config"
 	"github.com/cnu/sitewise/internal/store"
 )
@@ -72,6 +73,8 @@ type Runner struct {
 	site    []SiteRule
 	pageIDs []string
 	siteIDs []string
+	// agents is the AI user-agent list the AI access checks evaluate.
+	agents aiaccess.List
 }
 
 // NewRunner builds a runner for the given settings.
@@ -87,7 +90,13 @@ func NewRunner(c config.RulesConfig) (*Runner, error) {
 	for _, id := range c.Disabled {
 		disabled[id] = true
 	}
-	r := &Runner{cat: cat, params: map[string]Params{}, specs: map[string]store.FindingSpec{}}
+	// The AI user-agent list: a file named in the environment, the
+	// user's edited copy, or the embedded list (internal/aiaccess).
+	agents, err := aiaccess.ResolveList("")
+	if err != nil {
+		return nil, fmt.Errorf("rules: %w", err)
+	}
+	r := &Runner{cat: cat, params: map[string]Params{}, specs: map[string]store.FindingSpec{}, agents: agents}
 	for _, rule := range cat.Rules() {
 		m := rule.Meta()
 		p := cat.Params(m.ID, c.Thresholds)
@@ -175,7 +184,7 @@ func (r *Runner) Site(ctx context.Context, data SiteData, w *store.Writer) error
 			batch = nil
 			return err
 		}
-		err := rule.CheckSite(ctx, data, r.params[id], func(h Hit) error {
+		err := rule.CheckSite(ctx, agentData{SiteData: data, list: r.agents}, r.params[id], func(h Hit) error {
 			if !usable(h) || h.URLID <= 0 {
 				return nil
 			}

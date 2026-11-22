@@ -2,7 +2,10 @@
 
 package rules
 
-import "github.com/cnu/sitewise/internal/store"
+import (
+	"github.com/cnu/sitewise/internal/aiaccess"
+	"github.com/cnu/sitewise/internal/store"
+)
 
 // This file is the rule catalogue (handoff section 10): every shipped
 // rule is declared here, once, with its id, category, severity, kind,
@@ -79,6 +82,36 @@ var (
 		URL: "https://developers.google.com/search/docs/appearance/structured-data/intro-structured-data"}
 	linkJSONLD = Link{Title: "W3C JSON-LD 1.1",
 		URL: "https://www.w3.org/TR/json-ld11/"}
+
+	// AI access (Phase 3).
+	linkOpenAIBots = Link{Title: "OpenAI: Overview of OpenAI crawlers",
+		URL: "https://developers.openai.com/api/docs/bots"}
+	linkAnthropicBots = Link{Title: "Anthropic: Does Anthropic crawl data from the web, and how can site owners block the crawler?",
+		URL: "https://support.claude.com/en/articles/8896518-does-anthropic-crawl-data-from-the-web-and-how-can-site-owners-block-the-crawler"}
+	linkGoogleCrawlers = Link{Title: "Google Crawling Infrastructure: Google's common crawlers",
+		URL: "https://developers.google.com/crawling/docs/crawlers-fetchers/google-common-crawlers"}
+	linkContentSignals = Link{Title: "Cloudflare: Giving users choice with Cloudflare's new Content Signals Policy",
+		URL: "https://blog.cloudflare.com/content-signals-policy/"}
+	linkAIPrefAttach = Link{Title: "IETF Internet-Draft draft-ietf-aipref-attach-05: Associating AI Usage Preferences with Content in HTTP",
+		URL: "https://www.ietf.org/archive/id/draft-ietf-aipref-attach-05.txt"}
+	linkAIPrefVocab = Link{Title: "IETF Internet-Draft draft-ietf-aipref-vocab-08: A Vocabulary For Expressing AI Usage Preferences",
+		URL: "https://www.ietf.org/archive/id/draft-ietf-aipref-vocab-08.txt"}
+	linkLLMsTxt = Link{Title: "llmstxt.org: The /llms.txt file",
+		URL: "https://llmstxt.org/"}
+	linkRFC9110Vary = Link{Title: "RFC 9110 HTTP Semantics, section 12.5.5 Vary",
+		URL: "https://www.rfc-editor.org/rfc/rfc9110.html#section-12.5.5"}
+	linkRFC9110Negotiation = Link{Title: "RFC 9110 HTTP Semantics, section 12 Content Negotiation",
+		URL: "https://www.rfc-editor.org/rfc/rfc9110.html#section-12"}
+	linkRFC9111Vary = Link{Title: "RFC 9111 HTTP Caching, section 4.1 Calculating Cache Keys with the Vary Header Field",
+		URL: "https://www.rfc-editor.org/rfc/rfc9111.html#section-4.1"}
+	linkHTMLAlternate = Link{Title: "WHATWG HTML Standard: Link type \"alternate\"",
+		URL: "https://html.spec.whatwg.org/multipage/links.html#rel-alternate"}
+	linkWCAGNameRoleValue = Link{Title: "W3C WCAG 2.2: Understanding Success Criterion 4.1.2 Name, Role, Value",
+		URL: "https://www.w3.org/WAI/WCAG22/Understanding/name-role-value.html"}
+	linkWCAGLabels = Link{Title: "W3C WCAG 2.2: Understanding Success Criterion 3.3.2 Labels or Instructions",
+		URL: "https://www.w3.org/WAI/WCAG22/Understanding/labels-or-instructions.html"}
+	linkWCAGKeyboard = Link{Title: "W3C WCAG 2.2: Understanding Success Criterion 2.1.1 Keyboard",
+		URL: "https://www.w3.org/WAI/WCAG22/Understanding/keyboard.html"}
 )
 
 // verifiedLinks lists every rationale URL checked on RationaleCheckedOn.
@@ -86,7 +119,10 @@ func verifiedLinks() []Link {
 	return []Link{linkTitle, linkSnippet, linkStatusCodes, linkSiteMove, linkRFC9110Redirect, linkLinks, linkBlockIndexing,
 		linkRobotsMeta, linkRobotsIntro, linkRFC9309, linkConsolidate, linkCanonicalization, linkHeadings, linkStarter, linkHelpful,
 		linkHreflang, linkBCP47, linkImages, linkHTMLAlt, linkBuildSitemap, linkSitemapsOverview, linkSitemapsProtocol,
-		linkJSBasics, linkFixJS, linkStructured, linkJSONLD}
+		linkJSBasics, linkFixJS, linkStructured, linkJSONLD,
+		linkOpenAIBots, linkAnthropicBots, linkGoogleCrawlers, linkContentSignals, linkAIPrefAttach, linkAIPrefVocab, linkLLMsTxt,
+		linkRFC9110Vary, linkRFC9110Negotiation, linkRFC9111Vary, linkHTMLAlternate, linkWCAGNameRoleValue, linkWCAGLabels,
+		linkWCAGKeyboard}
 }
 
 func links(l ...Link) []Link { return l }
@@ -96,7 +132,7 @@ func Default() (*Catalogue, error) {
 	return NewCatalogue(catalogue()...)
 }
 
-// catalogue declares every rule. Phase 2 ships 43; Phase 3 adds the AI
+// catalogue declares every rule. Phase 2 shipped 43; Phase 3 adds 14 AI
 // access rules and Phase 4 brings the total to about 60.
 func catalogue() []Rule {
 	return []Rule{
@@ -379,5 +415,94 @@ func catalogue() []Rule {
 			Why:       "A JSON-LD, microdata or RDFa block is malformed (for JSON-LD, the script is not valid JSON). Google uses structured data only when the markup is valid.",
 			Fix:       "Fix the syntax of the block and check it with a structured data validator.",
 			Validate:  "Re-crawl: every structured data block on the page parses."}, checkStructuredParse),
+
+		// AI access (Phase 3, handoff section 9). robots.txt and usage
+		// preferences are requests to crawlers; no rule says what any
+		// provider will do with them.
+		site(Meta{ID: "AI_SEARCH_BLOCKED_TRAINING_ALLOWED", Title: "robots.txt blocks a vendor's AI search crawler but allows its training crawler",
+			Category: CategoryAIAccess, Severity: SeverityWarning,
+			Rationale: links(linkRFC9309, linkOpenAIBots, linkAnthropicBots),
+			Why:       "Vendors document separate user agents for model training and for AI search, and say each robots.txt setting is independent. This robots.txt disallows a vendor's AI search crawler from the whole site while allowing the same vendor's training crawler; that combination is easy to produce by mixing up the tokens, so it may be unintended. Whether a crawler honours robots.txt is up to its operator.",
+			Fix:       "Decide per purpose which crawlers may fetch the site, then give each user agent the group you intend (for example allow the AI search crawler and disallow the training crawler).",
+			Validate:  "Re-crawl: the AI access matrix shows each vendor's crawlers with the access you intended."}, checkAIFlag(aiaccess.FlagSearchBlockedTrainingAllowed)),
+		site(Meta{ID: "AI_BOT_BLOCKED_BY_WILDCARD", Title: "AI search or user-triggered agents fall under a \"*\" group that blocks the site",
+			Category: CategoryAIAccess, Severity: SeverityNotice,
+			Rationale: links(linkRFC9309, linkOpenAIBots, linkGoogleCrawlers),
+			Why:       "RFC 9309 applies the \"*\" group to every crawler that no group names. This robots.txt allows some named crawlers but disallows everything else, so AI search crawlers and user-triggered fetchers with no group of their own are blocked too, which may be unintended.",
+			Fix:       "If these agents should reach the site, give them their own groups with the rules you intend; if not, nothing needs to change.",
+			Validate:  "Re-crawl: the AI access matrix shows the intended access for each AI search and user-triggered agent."}, checkAIFlag(aiaccess.FlagBlockedByWildcard)),
+		site(Meta{ID: "USAGE_PREF_UNRECOGNISED", Title: "robots.txt has usage preferences that are not recognised",
+			Category: CategoryAIAccess, Severity: SeverityWarning,
+			Rationale: links(linkContentSignals, linkAIPrefAttach, linkAIPrefVocab),
+			Why:       "A Content-Signal line uses a key other than search, ai-input or ai-train, or a value other than yes or no, or a Content-Usage line is not a valid dictionary of the vocabulary's labels with the values y or n, or the line sits outside any user-agent group. A crawler that reads these lines treats such a preference as absent or unknown, so it expresses nothing.",
+			Fix:       "Correct the line, for example \"Content-Signal: search=yes, ai-train=no\" or \"Content-Usage: train-ai=n\", inside the user-agent group it is meant for.",
+			Validate:  "Re-crawl: every usage-preference line in robots.txt is recognised."}, checkUsagePrefUnrecognised),
+		site(Meta{ID: "USAGE_PREF_CONFLICT", Title: "robots.txt usage preferences contradict each other or have no effect",
+			Category: CategoryAIAccess, Severity: SeverityNotice,
+			Rationale: links(linkAIPrefAttach, linkAIPrefVocab, linkContentSignals),
+			Why:       "One group gives the same preference two different values, or a preference applies only to paths the same group disallows. The AI Preferences attachment draft says usage preferences apply only to what may be crawled, so a preference on a disallowed path has no effect, and conflicting Content-Usage values combine as disallowed.",
+			Fix:       "Keep one value per preference in each group and attach preferences only to paths the group allows.",
+			Validate:  "Re-crawl: the usage-preference lines of each group agree and apply to crawlable paths."}, checkUsagePrefConflict),
+		page(Meta{ID: "USAGE_PREF_HEADER_UNRECOGNISED", Title: "Page sends usage-preference headers that are not recognised",
+			Category: CategoryAIAccess, Severity: SeverityWarning,
+			Rationale: links(linkAIPrefAttach, linkAIPrefVocab, linkContentSignals),
+			Why:       "The Content-Usage response header is not a valid Structured Fields dictionary of the labels train-ai, ai-use and search with the values y or n, or a Content-Signal header (a Cloudflare convention) uses keys or values other than search, ai-input, ai-train and yes or no. The AI Preferences vocabulary treats such preferences as unknown.",
+			Fix:       "Send a valid value, for example \"Content-Usage: train-ai=n\", or remove the header.",
+			Validate:  "Re-crawl: the page's usage-preference headers are recognised."}, checkUsagePrefHeader),
+		site(Meta{ID: "LLMS_TXT_MALFORMED", Title: "llms.txt does not follow the llms.txt format",
+			Category: CategoryAIAccess, Severity: SeverityNotice,
+			Rationale: links(linkLLMsTxt),
+			Why:       "The proposal at llmstxt.org asks for an H1 with the site's name, an optional summary, and H2 sections listing links as \"- [name](url): notes\". Agents that read the file expect that structure. Evidence that llms.txt affects how any system uses a site is weak, so this is a notice.",
+			Fix:       "Start the file with \"# Site name\", keep notes out of headings other than H2, and write every list item as a Markdown link.",
+			Validate:  "Re-crawl: llms.txt parses with no problems."}, checkLLMsMalformed),
+		site(Meta{ID: "LLMS_TXT_LINK_ERROR", Title: "llms.txt lists a URL that does not answer 200",
+			Category: CategoryAIAccess, Severity: SeverityNotice,
+			Rationale: links(linkLLMsTxt, linkStatusCodes),
+			Why:       "An agent following llms.txt reaches an error, a redirect or nothing at this URL. Evidence that llms.txt affects how any system uses a site is weak, so this is a notice.",
+			Fix:       "List the final URL of each page, restore missing pages, or remove the entry.",
+			Validate:  "Re-crawl: every URL listed in llms.txt answers 200."}, checkLLMsLinks(false)),
+		site(Meta{ID: "LLMS_TXT_LINK_NOT_INDEXABLE", Title: "llms.txt lists a URL that is not indexable",
+			Category: CategoryAIAccess, Severity: SeverityNotice,
+			Rationale: links(linkLLMsTxt, linkBlockIndexing, linkConsolidate),
+			Why:       "The listed page answers 200 but has a noindex rule or names another URL as canonical, so the file points agents at a page the site itself keeps out of search or treats as a duplicate.",
+			Fix:       "List the canonical, indexable version of the page, or remove the entry.",
+			Validate:  "Re-crawl: every URL listed in llms.txt answers 200 and is indexable."}, checkLLMsLinks(true)),
+		page(Meta{ID: "MARKDOWN_NO_VARY", Title: "Markdown served by content negotiation without Vary: Accept",
+			Category: CategoryAIAccess, Severity: SeverityWarning,
+			Rationale: links(linkRFC9110Vary, linkRFC9111Vary),
+			Why:       "The URL returns Markdown for Accept: text/markdown and HTML otherwise, but the response does not list Accept in Vary. Caches use Vary to tell the two apart (RFC 9111 section 4.1); without it a shared cache can serve the Markdown to browsers or the HTML to agents.",
+			Fix:       "Send Vary: Accept on every response of the URL, HTML and Markdown alike.",
+			Validate:  "Re-crawl: the Markdown response of the page lists Accept in Vary."}, checkMarkdownNoVary),
+		page(Meta{ID: "MARKDOWN_ALTERNATE_BROKEN", Title: "Declared Markdown version does not answer with Markdown",
+			Category: CategoryAIAccess, Severity: SeverityWarning,
+			Rationale: links(linkHTMLAlternate, linkLLMsTxt),
+			Why:       "The page declares an alternate representation of type text/markdown (a link element or Link header), but that URL answers with an error or with content that is not Markdown or plain text, so agents that follow it get nothing useful.",
+			Fix:       "Serve the Markdown version at the declared URL with status 200 and Content-Type text/markdown, or remove the declaration.",
+			Validate:  "Re-crawl: the declared Markdown URL answers 200 with a Markdown or plain-text content type."}, checkMarkdownAlternate),
+		page(Meta{ID: "MARKDOWN_PARITY_GAP", Title: "Served Markdown leaves out content of the HTML page",
+			Category: CategoryAIAccess, Severity: SeverityWarning,
+			Rationale:  links(linkRFC9110Negotiation, linkLLMsTxt),
+			Thresholds: []Threshold{{Name: "min_coverage", Default: 0.8, Unit: "share of phrases", Doc: "Lowest share of the main content's word 3-grams the served Markdown must contain (this tool's default)."}},
+			Why:        "The Markdown the site serves for this page (negotiated, declared or as a .md twin) lacks sections or much of the text of the HTML page's main content. RFC 9110 describes negotiated responses as representations of one resource, and llmstxt.org proposes the Markdown file as a clean version of the page; agents that read it see less than people do.",
+			Fix:        "Generate the Markdown version from the same source as the HTML so both carry the same main content.",
+			Validate:   "Re-crawl: the served Markdown covers the main content at or above the threshold and lacks no section."}, checkMarkdownParity),
+		page(Meta{ID: "AX_UNNAMED_CONTROL", Title: "Rendered page has controls without an accessible name",
+			Category: CategoryAIAccess, Severity: SeverityWarning,
+			Rationale: links(linkWCAGNameRoleValue),
+			Why:       "Buttons, links, menu items or tabs have no accessible name in the accessibility tree. WCAG 2.2 success criterion 4.1.2 requires a programmatic name for every user interface component; browsing agents and assistive technology find controls by that name.",
+			Fix:       "Give each control visible text, or an aria-label or aria-labelledby when it shows only an icon.",
+			Validate:  "Re-crawl with rendering: no control in the accessibility tree lacks a name."}, checkAX(aiaccess.AXUnnamed)),
+		page(Meta{ID: "AX_UNLABELLED_FIELD", Title: "Rendered page has form fields without a label",
+			Category: CategoryAIAccess, Severity: SeverityWarning,
+			Rationale: links(linkWCAGLabels, linkWCAGNameRoleValue),
+			Why:       "Text boxes, check boxes, radio buttons, selects or similar fields have no accessible name, so nothing tells an agent or a screen reader what to enter. WCAG 2.2 success criteria 3.3.2 and 4.1.2 ask for labels and programmatic names on inputs.",
+			Fix:       "Associate a <label> with each field, or give it aria-labelledby or aria-label.",
+			Validate:  "Re-crawl with rendering: every form field in the accessibility tree has a name."}, checkAX(aiaccess.AXUnlabelled)),
+		page(Meta{ID: "AX_CLICK_NON_INTERACTIVE", Title: "Rendered page has click handlers on non-interactive elements",
+			Category: CategoryAIAccess, Severity: SeverityNotice,
+			Rationale: links(linkWCAGKeyboard, linkWCAGNameRoleValue),
+			Why:       "Elements such as div or span have click listeners but no interactive role, so the accessibility tree does not expose them as something that can be activated and keyboards cannot reach them (WCAG 2.2 success criteria 2.1.1 and 4.1.2). Browsing agents that act through the tree may not find them. Handlers delegated to the document or body cannot be attributed and are not reported.",
+			Fix:       "Use a button or a link for the action, or give the element a role, a tabindex and keyboard handling.",
+			Validate:  "Re-crawl with rendering: no non-interactive element in the tree has a click listener."}, checkAX(aiaccess.AXClick)),
 	}
 }

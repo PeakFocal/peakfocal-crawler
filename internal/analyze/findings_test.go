@@ -97,6 +97,18 @@ func TestFixtureFindings(t *testing.T) {
 		"SITEMAP_NON_INDEXABLE":       {"/noindex/meta", "/canonical/to-target"},
 		"ORPHAN_PAGE":                 {"/canonical/target"},
 		"NOT_IN_SITEMAP":              {"/onpage/thin"},
+		// AI access (Phase 3): Claude-SearchBot blocked while ClaudeBot is
+		// allowed; Applebot-Extended's ai-train=maybe; CCBot's preference
+		// on a site it may not crawl; the llms.txt links to a 404, a
+		// redirect and a noindex page; the Markdown pages.
+		"AI_SEARCH_BLOCKED_TRAINING_ALLOWED": {"/"},
+		"USAGE_PREF_UNRECOGNISED":            {"/"},
+		"USAGE_PREF_CONFLICT":                {"/"},
+		"USAGE_PREF_HEADER_UNRECOGNISED":     {"/ai/content-usage-invalid"},
+		"LLMS_TXT_LINK_ERROR":                {"/status/404", "/redirect/301"},
+		"LLMS_TXT_LINK_NOT_INDEXABLE":        {"/noindex/meta"},
+		"MARKDOWN_NO_VARY":                   {"/markdown/no-vary"},
+		"MARKDOWN_PARITY_GAP":                {"/markdown/mismatch"},
 	}
 	quiet := map[string][]string{
 		"BROKEN_INTERNAL_LINK":   {"/about", "/links/external"},
@@ -122,6 +134,19 @@ func TestFixtureFindings(t *testing.T) {
 		"ORPHAN_PAGE":            {"/", "/orphan/in-sitemap-only", "/redirect/final"},
 		"NOT_IN_SITEMAP":         {"/noindex/meta", "/status/404"},
 		"SITEMAP_NON_200":        {"/"},
+
+		"USAGE_PREF_HEADER_UNRECOGNISED": {"/ai/content-usage", "/"},
+		"MARKDOWN_NO_VARY":               {"/markdown/negotiated", "/markdown/html-only"},
+		"MARKDOWN_PARITY_GAP":            {"/markdown/negotiated", "/markdown/no-vary"},
+		"LLMS_TXT_LINK_ERROR":            {"/about", "/markdown/negotiated.md", "/noindex/meta"},
+		"LLMS_TXT_LINK_NOT_INDEXABLE":    {"/about", "/status/404"},
+	}
+	// The fixture's llms.txt is well formed, its Markdown alternate works,
+	// no allow-list robots.txt blocks AI agents through "*", and with
+	// rendering off no accessibility check runs.
+	for _, id := range []string{"LLMS_TXT_MALFORMED", "MARKDOWN_ALTERNATE_BROKEN", "AI_BOT_BLOCKED_BY_WILDCARD",
+		"AX_UNNAMED_CONTROL", "AX_UNLABELLED_FIELD", "AX_CLICK_NON_INTERACTIVE"} {
+		assert.Empty(t, got[id], id)
 	}
 	for id, paths := range fires {
 		for _, p := range paths {

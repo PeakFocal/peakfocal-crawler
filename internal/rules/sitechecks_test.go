@@ -28,6 +28,10 @@ type fakeData struct {
 	sitemap   []store.PageFact
 	entries   int64
 	images    []store.ImageFact
+	// AI access (Phase 3).
+	robots    []store.RobotsFileRow
+	llms      []store.LLMsTxtRow
+	llmsLinks []store.LLMsLinkFact
 }
 
 func each[T any](list []T, fn func(T) error) error {
@@ -251,7 +255,7 @@ func TestSiteRules(t *testing.T) {
 	c, err := Default()
 	require.NoError(t, err)
 	ctx := context.Background()
-	for id, cases := range siteCases() {
+	for id, cases := range allSiteCases() {
 		r, ok := c.Get(id)
 		require.True(t, ok, id)
 		sr, ok := r.(SiteRule)
@@ -269,6 +273,9 @@ func TestSiteRules(t *testing.T) {
 				assert.Positive(t, h.URLID, "%s: %s", id, tc.name)
 				assert.NotEmpty(t, h.Observed, "%s: %s", id, tc.name)
 				assert.NotEmpty(t, h.Evidence, "%s: %s", id, tc.name)
+				for _, e := range h.Evidence {
+					assert.Equal(t, h.URL, e.URL, "%s: %s: evidence names the hit's URL", id, tc.name)
+				}
 			}
 			assert.Equal(t, tc.want, got, "%s: %s", id, tc.name)
 			if len(hits) > 0 {
@@ -349,7 +356,7 @@ func TestSiteRuleErrorsStop(t *testing.T) {
 func TestEveryRuleHasCases(t *testing.T) {
 	c, err := Default()
 	require.NoError(t, err)
-	pc, sc := pageCases(), siteCases()
+	pc, sc := allPageCases(), allSiteCases()
 	for _, r := range c.Rules() {
 		id := r.Meta().ID
 		var positive, negative bool
@@ -375,12 +382,16 @@ func TestEveryRuleHasCases(t *testing.T) {
 func TestCatalogueSize(t *testing.T) {
 	c, err := Default()
 	require.NoError(t, err)
-	assert.GreaterOrEqual(t, len(c.Rules()), 40, "Phase 2 ships at least 40 rules (PRD F2)")
+	assert.GreaterOrEqual(t, len(c.Rules()), 57, "Phase 2 shipped 43 rules (PRD F2); Phase 3 adds the AI access rules")
+	ai := 0
 	for _, r := range c.Rules() {
 		m := r.Meta()
 		assert.Equal(t, KindDeterministic, m.Kind, m.ID)
-		assert.NotEqual(t, CategoryAIAccess, m.Category, "%s: AI access rules arrive in Phase 3", m.ID)
+		if m.Category == CategoryAIAccess {
+			ai++
+		}
 	}
+	assert.Equal(t, 14, ai, "AI access rules (Phase 3)")
 }
 
 // TestRationaleLinksVerified: every rationale link is one of the links

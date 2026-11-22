@@ -2,7 +2,7 @@
 
 Generated from internal/rules/catalogue.go by `go generate ./internal/rules` (or `make rules-doc`). Do not edit by hand.
 
-43 rules. Every rule links to the documentation or standard it is based on; every link returned HTTP 200 when checked on 2026-11-22. Thresholds are configurable defaults, not facts: override them with `rules.thresholds` ("RULE_ID.threshold_name" = value) in a profile, and turn rules off with `rules.disabled`. Page rules run as each result is written; site rules run in the analysis pass. No rule claims that a robots.txt setting guarantees inclusion, exclusion, training behaviour or AI citation.
+57 rules. Every rule links to the documentation or standard it is based on; every link returned HTTP 200 when checked on 2026-11-22. Thresholds are configurable defaults, not facts: override them with `rules.thresholds` ("RULE_ID.threshold_name" = value) in a profile, and turn rules off with `rules.disabled`. Page rules run as each result is written; site rules run in the analysis pass. No rule claims that a robots.txt setting guarantees inclusion, exclusion, training behaviour or AI citation.
 
 ## response_links
 
@@ -541,3 +541,174 @@ Structured data block cannot be parsed.
 - Fix: Fix the syntax of the block and check it with a structured data validator.
 - Validate: Re-crawl: every structured data block on the page parses.
 - Rationale: [Google Search Central: Introduction to structured data markup in Google Search](https://developers.google.com/search/docs/appearance/structured-data/intro-structured-data) [W3C JSON-LD 1.1](https://www.w3.org/TR/json-ld11/)
+
+## ai_access
+
+### AI_BOT_BLOCKED_BY_WILDCARD
+
+AI search or user-triggered agents fall under a "*" group that blocks the site.
+
+- Severity: notice
+- Kind: deterministic
+- Scope: site
+- Why: RFC 9309 applies the "*" group to every crawler that no group names. This robots.txt allows some named crawlers but disallows everything else, so AI search crawlers and user-triggered fetchers with no group of their own are blocked too, which may be unintended.
+- Fix: If these agents should reach the site, give them their own groups with the rules you intend; if not, nothing needs to change.
+- Validate: Re-crawl: the AI access matrix shows the intended access for each AI search and user-triggered agent.
+- Rationale: [RFC 9309 Robots Exclusion Protocol](https://www.rfc-editor.org/rfc/rfc9309.html) [OpenAI: Overview of OpenAI crawlers](https://developers.openai.com/api/docs/bots) [Google Crawling Infrastructure: Google's common crawlers](https://developers.google.com/crawling/docs/crawlers-fetchers/google-common-crawlers)
+
+### AI_SEARCH_BLOCKED_TRAINING_ALLOWED
+
+robots.txt blocks a vendor's AI search crawler but allows its training crawler.
+
+- Severity: warning
+- Kind: deterministic
+- Scope: site
+- Why: Vendors document separate user agents for model training and for AI search, and say each robots.txt setting is independent. This robots.txt disallows a vendor's AI search crawler from the whole site while allowing the same vendor's training crawler; that combination is easy to produce by mixing up the tokens, so it may be unintended. Whether a crawler honours robots.txt is up to its operator.
+- Fix: Decide per purpose which crawlers may fetch the site, then give each user agent the group you intend (for example allow the AI search crawler and disallow the training crawler).
+- Validate: Re-crawl: the AI access matrix shows each vendor's crawlers with the access you intended.
+- Rationale: [RFC 9309 Robots Exclusion Protocol](https://www.rfc-editor.org/rfc/rfc9309.html) [OpenAI: Overview of OpenAI crawlers](https://developers.openai.com/api/docs/bots) [Anthropic: Does Anthropic crawl data from the web, and how can site owners block the crawler?](https://support.claude.com/en/articles/8896518-does-anthropic-crawl-data-from-the-web-and-how-can-site-owners-block-the-crawler)
+
+### AX_CLICK_NON_INTERACTIVE
+
+Rendered page has click handlers on non-interactive elements.
+
+- Severity: notice
+- Kind: deterministic
+- Scope: page
+- Why: Elements such as div or span have click listeners but no interactive role, so the accessibility tree does not expose them as something that can be activated and keyboards cannot reach them (WCAG 2.2 success criteria 2.1.1 and 4.1.2). Browsing agents that act through the tree may not find them. Handlers delegated to the document or body cannot be attributed and are not reported.
+- Fix: Use a button or a link for the action, or give the element a role, a tabindex and keyboard handling.
+- Validate: Re-crawl with rendering: no non-interactive element in the tree has a click listener.
+- Rationale: [W3C WCAG 2.2: Understanding Success Criterion 2.1.1 Keyboard](https://www.w3.org/WAI/WCAG22/Understanding/keyboard.html) [W3C WCAG 2.2: Understanding Success Criterion 4.1.2 Name, Role, Value](https://www.w3.org/WAI/WCAG22/Understanding/name-role-value.html)
+
+### AX_UNLABELLED_FIELD
+
+Rendered page has form fields without a label.
+
+- Severity: warning
+- Kind: deterministic
+- Scope: page
+- Why: Text boxes, check boxes, radio buttons, selects or similar fields have no accessible name, so nothing tells an agent or a screen reader what to enter. WCAG 2.2 success criteria 3.3.2 and 4.1.2 ask for labels and programmatic names on inputs.
+- Fix: Associate a &lt;label&gt; with each field, or give it aria-labelledby or aria-label.
+- Validate: Re-crawl with rendering: every form field in the accessibility tree has a name.
+- Rationale: [W3C WCAG 2.2: Understanding Success Criterion 3.3.2 Labels or Instructions](https://www.w3.org/WAI/WCAG22/Understanding/labels-or-instructions.html) [W3C WCAG 2.2: Understanding Success Criterion 4.1.2 Name, Role, Value](https://www.w3.org/WAI/WCAG22/Understanding/name-role-value.html)
+
+### AX_UNNAMED_CONTROL
+
+Rendered page has controls without an accessible name.
+
+- Severity: warning
+- Kind: deterministic
+- Scope: page
+- Why: Buttons, links, menu items or tabs have no accessible name in the accessibility tree. WCAG 2.2 success criterion 4.1.2 requires a programmatic name for every user interface component; browsing agents and assistive technology find controls by that name.
+- Fix: Give each control visible text, or an aria-label or aria-labelledby when it shows only an icon.
+- Validate: Re-crawl with rendering: no control in the accessibility tree lacks a name.
+- Rationale: [W3C WCAG 2.2: Understanding Success Criterion 4.1.2 Name, Role, Value](https://www.w3.org/WAI/WCAG22/Understanding/name-role-value.html)
+
+### LLMS_TXT_LINK_ERROR
+
+llms.txt lists a URL that does not answer 200.
+
+- Severity: notice
+- Kind: deterministic
+- Scope: site
+- Why: An agent following llms.txt reaches an error, a redirect or nothing at this URL. Evidence that llms.txt affects how any system uses a site is weak, so this is a notice.
+- Fix: List the final URL of each page, restore missing pages, or remove the entry.
+- Validate: Re-crawl: every URL listed in llms.txt answers 200.
+- Rationale: [llmstxt.org: The /llms.txt file](https://llmstxt.org/) [Google Crawling Infrastructure: How HTTP status codes, and network and DNS errors affect Google Search](https://developers.google.com/crawling/docs/troubleshooting/http-status-codes)
+
+### LLMS_TXT_LINK_NOT_INDEXABLE
+
+llms.txt lists a URL that is not indexable.
+
+- Severity: notice
+- Kind: deterministic
+- Scope: site
+- Why: The listed page answers 200 but has a noindex rule or names another URL as canonical, so the file points agents at a page the site itself keeps out of search or treats as a duplicate.
+- Fix: List the canonical, indexable version of the page, or remove the entry.
+- Validate: Re-crawl: every URL listed in llms.txt answers 200 and is indexable.
+- Rationale: [llmstxt.org: The /llms.txt file](https://llmstxt.org/) [Google Search Central: Block search indexing with noindex](https://developers.google.com/search/docs/crawling-indexing/block-indexing) [Google Search Central: How to specify a canonical URL with rel="canonical" and other methods](https://developers.google.com/search/docs/crawling-indexing/consolidate-duplicate-urls)
+
+### LLMS_TXT_MALFORMED
+
+llms.txt does not follow the llms.txt format.
+
+- Severity: notice
+- Kind: deterministic
+- Scope: site
+- Why: The proposal at llmstxt.org asks for an H1 with the site's name, an optional summary, and H2 sections listing links as "- [name](url): notes". Agents that read the file expect that structure. Evidence that llms.txt affects how any system uses a site is weak, so this is a notice.
+- Fix: Start the file with "# Site name", keep notes out of headings other than H2, and write every list item as a Markdown link.
+- Validate: Re-crawl: llms.txt parses with no problems.
+- Rationale: [llmstxt.org: The /llms.txt file](https://llmstxt.org/)
+
+### MARKDOWN_ALTERNATE_BROKEN
+
+Declared Markdown version does not answer with Markdown.
+
+- Severity: warning
+- Kind: deterministic
+- Scope: page
+- Why: The page declares an alternate representation of type text/markdown (a link element or Link header), but that URL answers with an error or with content that is not Markdown or plain text, so agents that follow it get nothing useful.
+- Fix: Serve the Markdown version at the declared URL with status 200 and Content-Type text/markdown, or remove the declaration.
+- Validate: Re-crawl: the declared Markdown URL answers 200 with a Markdown or plain-text content type.
+- Rationale: [WHATWG HTML Standard: Link type "alternate"](https://html.spec.whatwg.org/multipage/links.html#rel-alternate) [llmstxt.org: The /llms.txt file](https://llmstxt.org/)
+
+### MARKDOWN_NO_VARY
+
+Markdown served by content negotiation without Vary: Accept.
+
+- Severity: warning
+- Kind: deterministic
+- Scope: page
+- Why: The URL returns Markdown for Accept: text/markdown and HTML otherwise, but the response does not list Accept in Vary. Caches use Vary to tell the two apart (RFC 9111 section 4.1); without it a shared cache can serve the Markdown to browsers or the HTML to agents.
+- Fix: Send Vary: Accept on every response of the URL, HTML and Markdown alike.
+- Validate: Re-crawl: the Markdown response of the page lists Accept in Vary.
+- Rationale: [RFC 9110 HTTP Semantics, section 12.5.5 Vary](https://www.rfc-editor.org/rfc/rfc9110.html#section-12.5.5) [RFC 9111 HTTP Caching, section 4.1 Calculating Cache Keys with the Vary Header Field](https://www.rfc-editor.org/rfc/rfc9111.html#section-4.1)
+
+### MARKDOWN_PARITY_GAP
+
+Served Markdown leaves out content of the HTML page.
+
+- Severity: warning
+- Kind: deterministic
+- Scope: page
+- Threshold min_coverage: 0.8 share of phrases (default). Lowest share of the main content's word 3-grams the served Markdown must contain (this tool's default).
+- Why: The Markdown the site serves for this page (negotiated, declared or as a .md twin) lacks sections or much of the text of the HTML page's main content. RFC 9110 describes negotiated responses as representations of one resource, and llmstxt.org proposes the Markdown file as a clean version of the page; agents that read it see less than people do.
+- Fix: Generate the Markdown version from the same source as the HTML so both carry the same main content.
+- Validate: Re-crawl: the served Markdown covers the main content at or above the threshold and lacks no section.
+- Rationale: [RFC 9110 HTTP Semantics, section 12 Content Negotiation](https://www.rfc-editor.org/rfc/rfc9110.html#section-12) [llmstxt.org: The /llms.txt file](https://llmstxt.org/)
+
+### USAGE_PREF_CONFLICT
+
+robots.txt usage preferences contradict each other or have no effect.
+
+- Severity: notice
+- Kind: deterministic
+- Scope: site
+- Why: One group gives the same preference two different values, or a preference applies only to paths the same group disallows. The AI Preferences attachment draft says usage preferences apply only to what may be crawled, so a preference on a disallowed path has no effect, and conflicting Content-Usage values combine as disallowed.
+- Fix: Keep one value per preference in each group and attach preferences only to paths the group allows.
+- Validate: Re-crawl: the usage-preference lines of each group agree and apply to crawlable paths.
+- Rationale: [IETF Internet-Draft draft-ietf-aipref-attach-05: Associating AI Usage Preferences with Content in HTTP](https://www.ietf.org/archive/id/draft-ietf-aipref-attach-05.txt) [IETF Internet-Draft draft-ietf-aipref-vocab-08: A Vocabulary For Expressing AI Usage Preferences](https://www.ietf.org/archive/id/draft-ietf-aipref-vocab-08.txt) [Cloudflare: Giving users choice with Cloudflare's new Content Signals Policy](https://blog.cloudflare.com/content-signals-policy/)
+
+### USAGE_PREF_HEADER_UNRECOGNISED
+
+Page sends usage-preference headers that are not recognised.
+
+- Severity: warning
+- Kind: deterministic
+- Scope: page
+- Why: The Content-Usage response header is not a valid Structured Fields dictionary of the labels train-ai, ai-use and search with the values y or n, or a Content-Signal header (a Cloudflare convention) uses keys or values other than search, ai-input, ai-train and yes or no. The AI Preferences vocabulary treats such preferences as unknown.
+- Fix: Send a valid value, for example "Content-Usage: train-ai=n", or remove the header.
+- Validate: Re-crawl: the page's usage-preference headers are recognised.
+- Rationale: [IETF Internet-Draft draft-ietf-aipref-attach-05: Associating AI Usage Preferences with Content in HTTP](https://www.ietf.org/archive/id/draft-ietf-aipref-attach-05.txt) [IETF Internet-Draft draft-ietf-aipref-vocab-08: A Vocabulary For Expressing AI Usage Preferences](https://www.ietf.org/archive/id/draft-ietf-aipref-vocab-08.txt) [Cloudflare: Giving users choice with Cloudflare's new Content Signals Policy](https://blog.cloudflare.com/content-signals-policy/)
+
+### USAGE_PREF_UNRECOGNISED
+
+robots.txt has usage preferences that are not recognised.
+
+- Severity: warning
+- Kind: deterministic
+- Scope: site
+- Why: A Content-Signal line uses a key other than search, ai-input or ai-train, or a value other than yes or no, or a Content-Usage line is not a valid dictionary of the vocabulary's labels with the values y or n, or the line sits outside any user-agent group. A crawler that reads these lines treats such a preference as absent or unknown, so it expresses nothing.
+- Fix: Correct the line, for example "Content-Signal: search=yes, ai-train=no" or "Content-Usage: train-ai=n", inside the user-agent group it is meant for.
+- Validate: Re-crawl: every usage-preference line in robots.txt is recognised.
+- Rationale: [Cloudflare: Giving users choice with Cloudflare's new Content Signals Policy](https://blog.cloudflare.com/content-signals-policy/) [IETF Internet-Draft draft-ietf-aipref-attach-05: Associating AI Usage Preferences with Content in HTTP](https://www.ietf.org/archive/id/draft-ietf-aipref-attach-05.txt) [IETF Internet-Draft draft-ietf-aipref-vocab-08: A Vocabulary For Expressing AI Usage Preferences](https://www.ietf.org/archive/id/draft-ietf-aipref-vocab-08.txt)

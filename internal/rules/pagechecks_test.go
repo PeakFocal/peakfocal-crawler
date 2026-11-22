@@ -310,7 +310,7 @@ func TestPageRules(t *testing.T) {
 	c, err := Default()
 	require.NoError(t, err)
 	ctx := context.Background()
-	for id, cases := range pageCases() {
+	for id, cases := range allPageCases() {
 		r, ok := c.Get(id)
 		require.True(t, ok, id)
 		pr, ok := r.(PageRule)
@@ -329,6 +329,9 @@ func TestPageRules(t *testing.T) {
 				h := hits[0]
 				assert.Equal(t, tc.in.URL, h.URL)
 				assert.NotEmpty(t, h.Evidence, "%s: %s", id, tc.name)
+				for _, e := range h.Evidence {
+					assert.Equal(t, h.URL, e.URL, "%s: %s: evidence names the hit's URL", id, tc.name)
+				}
 				assert.Contains(t, h.Observed, tc.observed, "%s: %s", id, tc.name)
 				f := Build(r.Meta(), params, hits)
 				assert.NoError(t, f.Check(), "%s: %s", id, tc.name)
