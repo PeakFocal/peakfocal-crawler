@@ -37,6 +37,8 @@ const (
 	MaxConds = 20
 	// MaxSorts caps the sort keys of one request.
 	MaxSorts = 4
+	// MaxCountFilters caps the filters of one multi-count request.
+	MaxCountFilters = 64
 )
 
 // Op is a filter operator.

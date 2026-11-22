@@ -20,6 +20,16 @@ type viewDef struct {
 	where string
 	ids   []string // unique row key, appended to every ORDER BY
 	cols  map[string]string
+	// countFrom is a lighter FROM for counting rows, valid when every
+	// condition (and where) uses only columns of countAlias: the joins it
+	// leaves out are inner joins on keys that always match (each link has
+	// its source page), so they cannot change a count.
+	countFrom  string
+	countAlias string
+	// indexed lists the fields with a single-column index on the view's
+	// main table (or its row id): sorting on one of them can walk the
+	// index instead of sorting (see sortPlan).
+	indexed []string
 }
 
 // isBool reports whether a field type is stored as a 0/1 integer.
@@ -49,6 +59,7 @@ func viewDefs(v query.View) (viewDef, bool) {
 				"rendered_word_count": "r.word_count", "rendered_inlinks": "u.rendered_inlinks",
 				"linked_only_after_js": "u.linked_only_after_js", "orphan": "u.orphan",
 			},
+			indexed: urlIndexedFields(),
 		}, true
 	case query.ViewLinks:
 		return viewDef{
@@ -59,6 +70,8 @@ func viewDefs(v query.View) (viewDef, bool) {
 				"anchor": "l.anchor", "alt": "l.alt", "rel": "l.rel", "nofollow": "l.nofollow", "position": "l.position",
 				"is_internal": "l.is_internal", "element": "l.element", "source": "l.source",
 			},
+			countFrom: "links l", countAlias: "l",
+			indexed: []string{"id", "target_url", "anchor"},
 		}, true
 	case query.ViewImages:
 		return viewDef{
@@ -69,6 +82,7 @@ func viewDefs(v query.View) (viewDef, bool) {
 				"alt_length": "i.alt_length", "width": "i.width", "height": "i.height", "file_size": "f.content_length",
 				"status_code": "f.status_code", "in_link": "i.in_link", "source": "i.source",
 			},
+			countFrom: "images i", countAlias: "i",
 		}, true
 	case query.ViewRedirects:
 		return viewDef{
@@ -81,9 +95,10 @@ func viewDefs(v query.View) (viewDef, bool) {
 		}, true
 	case query.ViewHeadings:
 		return viewDef{
-			from: `headings h JOIN urls u ON u.id = h.url_id`,
-			ids:  []string{"h.id"},
-			cols: map[string]string{"url": "u.url", "source": "h.source", "level": "h.level", "ordinal": "h.ordinal", "text": "h.text"},
+			from:      `headings h JOIN urls u ON u.id = h.url_id`,
+			ids:       []string{"h.id"},
+			cols:      map[string]string{"url": "u.url", "source": "h.source", "level": "h.level", "ordinal": "h.ordinal", "text": "h.text"},
+			countFrom: "headings h", countAlias: "h",
 		}, true
 	case query.ViewHreflang:
 		return viewDef{
@@ -202,51 +217,164 @@ func viewDefs(v query.View) (viewDef, bool) {
 	return viewDef{}, false
 }
 
+// urlIndexedFields are the URL-list fields whose column has a
+// single-column index on urls (schema.go); TestIndexedFieldsHaveIndexes
+// keeps the two in step.
+func urlIndexedFields() []string {
+	return []string{"id", "url", "host", "is_internal", "state", "skip_reason", "discovered_via", "depth",
+		"status_code", "content_type", "content_length", "response_ms", "fetched_at", "final_url", "redirect_count",
+		"robots_allowed", "indexable", "indexability_reason", "error", "in_sitemap", "inlinks", "unique_inlinks",
+		"outlinks", "render_state", "title", "title_length", "meta_description", "description_length", "h1",
+		"h1_count", "canonical", "canonical_header", "meta_robots", "x_robots_tag", "word_count", "content_hash",
+		"lang", "rendered_inlinks", "linked_only_after_js", "orphan"}
+}
+
 // built is a validated request turned into SQL.
 type built struct {
 	req     query.Request
 	columns []query.Column
-	from    string // SELECT ... FROM ... WHERE ... ORDER BY ...
-	count   string // SELECT COUNT(*) FROM ... WHERE ...
-	args    []any
+	// from is the whole query without a window: SELECT ... FROM ...
+	// WHERE ... ORDER BY ... (QueryEach runs it as it is).
+	from  string
+	count string // SELECT COUNT(*) FROM ... WHERE ...
+	// total counts every row of the view, ignoring the filter.
+	total string
+	args  []any
+	// The parts Query assembles itself: the selected columns, FROM, the
+	// conditions, ORDER BY forwards and reversed, and the sort keys
+	// (sort fields, then the row id) that seek conditions compare.
+	sel, src string
+	where    []string
+	order    string
+	rorder   string
+	keys     []sortKey
+	// walk says whether walking the first sort key's index is an option
+	// (see chooseWalk).
+	walk bool
+}
+
+// sortKey is one ORDER BY term.
+type sortKey struct {
+	expr string
+	desc bool
+	// notNull marks a key that is never NULL (the row ids), whose seek
+	// condition needs no NULL case and stays an index range.
+	notNull bool
+}
+
+// sql assembles a SELECT of the columns and the sort keys with an extra
+// condition (a seek), in forward or reverse order.
+func (b built) sql(seek string, reverse bool) string {
+	where := slices.Clone(b.where)
+	if seek != "" {
+		where = append(where, seek)
+	}
+	q := "SELECT " + b.sel
+	for _, k := range b.keys {
+		q += ", " + k.expr
+	}
+	q += " FROM " + b.src
+	if len(where) > 0 {
+		q += " WHERE " + strings.Join(where, " AND ")
+	}
+	if reverse {
+		return q + " ORDER BY " + b.rorder
+	}
+	return q + " ORDER BY " + b.order
 }
 
 // Query returns one window of a view (ADR 0007). The request is validated
 // against the view's field catalogue in internal/query before any SQL is
 // built, so unknown views, fields and operators never reach the database.
+//
+// Two things keep deep windows of a large file fast (docs/BENCHMARKS.md):
+// a window starts from the nearest remembered row key (an anchor, see
+// plan.go) instead of skipping every row before its offset, and a sorted,
+// filtered window walks the sort key's index when that reads fewer rows
+// than sorting every match (chooseWalk).
 func (s *Store) Query(ctx context.Context, req query.Request) (query.Result, error) {
-	b, err := buildQuery(req)
+	b, err := buildQuery(req, false)
 	if err != nil {
 		return query.Result{}, err
 	}
 	req = b.req
 	res := query.Result{View: req.View, Offset: req.Offset, Limit: req.Limit, Total: -1, Columns: b.columns}
-	rows, err := s.rdb.QueryContext(ctx, b.from+" LIMIT ? OFFSET ?", append(append([]any{}, b.args...), req.Limit+1, req.Offset)...)
-	if err != nil {
-		return query.Result{}, fmt.Errorf("query %s: %w", req.View, err)
-	}
-	defer rows.Close()
-	for rows.Next() {
-		vals, err := scanRow(rows, b.columns)
-		if err != nil {
-			return query.Result{}, fmt.Errorf("query %s: %w", req.View, err)
-		}
-		res.Rows = append(res.Rows, vals)
-	}
-	if err := rows.Err(); err != nil {
-		return query.Result{}, fmt.Errorf("query %s: %w", req.View, err)
-	}
-	if len(res.Rows) > req.Limit {
-		res.Rows = res.Rows[:req.Limit]
-		res.HasMore = true
-	}
-	if res.Rows == nil {
-		res.Rows = [][]any{}
-	}
+	gen := s.generation()
+	qkey := b.from + "\x00" + fmt.Sprint(b.args...)
 	if req.CountTotal {
 		if err := s.rdb.QueryRowContext(ctx, b.count, b.args...).Scan(&res.Total); err != nil {
 			return query.Result{}, fmt.Errorf("count %s: %w", req.View, err)
 		}
+		s.plans.setMatches(qkey, gen, res.Total)
+	}
+	anc, reverse, skip := s.plans.anchor(qkey, gen, req.Offset, req.Limit)
+	limit := req.Limit + 1
+	if reverse {
+		// The anchor row follows the window: there is more.
+		limit = req.Limit
+		res.HasMore = true
+	}
+	// With no anchor near, a window in the second half of the matches
+	// is read from the end, when their number is known exactly.
+	if m, ok := s.plans.exactMatches(qkey, gen); anc == nil && ok && int64(req.Offset) > m/2 {
+		reverse, limit = true, req.Limit
+		skip = int(m) - req.Offset - req.Limit
+		if skip < 0 {
+			limit, skip = req.Limit+skip, 0
+		}
+		res.HasMore = int64(req.Offset+req.Limit) < m
+		if limit <= 0 {
+			res.Rows = [][]any{}
+			return res, nil
+		}
+	}
+	if b.walk {
+		walk, err := s.chooseWalk(ctx, b, qkey, gen, skip+limit)
+		if err != nil {
+			return query.Result{}, fmt.Errorf("query %s: %w", req.View, err)
+		}
+		if walk {
+			if b, err = buildQuery(req, true); err != nil {
+				return query.Result{}, err
+			}
+		}
+	}
+	var seek string
+	var seekArgs []any
+	if anc != nil {
+		seek, seekArgs = seekSQL(b.keys, anc.key, !reverse)
+	}
+	args := append(append(append([]any{}, b.args...), seekArgs...), limit, skip)
+	rows, err := s.rdb.QueryContext(ctx, b.sql(seek, reverse)+" LIMIT ? OFFSET ?", args...)
+	if err != nil {
+		return query.Result{}, fmt.Errorf("query %s: %w", req.View, err)
+	}
+	defer rows.Close()
+	var keys [][]any
+	for rows.Next() {
+		vals, key, err := scanKeyed(rows, b.columns, len(b.keys))
+		if err != nil {
+			return query.Result{}, fmt.Errorf("query %s: %w", req.View, err)
+		}
+		res.Rows = append(res.Rows, vals)
+		keys = append(keys, key)
+	}
+	if err := rows.Err(); err != nil {
+		return query.Result{}, fmt.Errorf("query %s: %w", req.View, err)
+	}
+	if reverse {
+		slices.Reverse(res.Rows)
+		slices.Reverse(keys)
+	}
+	if len(res.Rows) > req.Limit {
+		res.Rows, keys = res.Rows[:req.Limit], keys[:req.Limit]
+		res.HasMore = true
+	}
+	if n := len(res.Rows); n > 0 {
+		s.plans.remember(qkey, gen, anchor{pos: req.Offset, key: keys[0]}, anchor{pos: req.Offset + n - 1, key: keys[n-1]})
+	}
+	if res.Rows == nil {
+		res.Rows = [][]any{}
 	}
 	return res, nil
 }
@@ -257,7 +385,7 @@ func (s *Store) Query(ctx context.Context, req query.Request) (query.Result, err
 // header, which may be nil.
 func (s *Store) QueryEach(ctx context.Context, req query.Request, header func([]query.Column) error, fn func(row []any) error) error {
 	req.Offset, req.Limit = 0, 0
-	b, err := buildQuery(req)
+	b, err := buildQuery(req, false)
 	if err != nil {
 		return err
 	}
@@ -287,21 +415,39 @@ func (s *Store) QueryEach(ctx context.Context, req query.Request, header func([]
 }
 
 func scanRow(rows *sql.Rows, cols []query.Column) ([]any, error) {
-	vals := make([]any, len(cols))
-	ptrs := make([]any, len(cols))
+	vals, _, err := scanKeyed(rows, cols, 0)
+	return vals, err
+}
+
+// scanKeyed scans the columns and then nkeys sort-key values, which keep
+// the driver's value (text as a string) for binding in a seek.
+func scanKeyed(rows *sql.Rows, cols []query.Column, nkeys int) ([]any, []any, error) {
+	vals := make([]any, len(cols)+nkeys)
+	ptrs := make([]any, len(vals))
 	for i := range vals {
 		ptrs[i] = &vals[i]
 	}
 	if err := rows.Scan(ptrs...); err != nil {
-		return nil, err
+		return nil, nil, err
 	}
-	for i, v := range vals {
-		vals[i] = normalise(v, cols[i].Type)
+	out := vals[:len(cols):len(cols)]
+	for i, v := range out {
+		out[i] = normalise(v, cols[i].Type)
 	}
-	return vals, nil
+	key := vals[len(cols):]
+	for i, v := range key {
+		if bs, ok := v.([]byte); ok {
+			key[i] = string(bs)
+		}
+	}
+	return out, key, nil
 }
 
-func buildQuery(req query.Request) (built, error) {
+// buildQuery turns a request into SQL. walkSort keeps the conditions on
+// other fields than the first sort key from using their indexes, so
+// SQLite walks the sort key's index instead of sorting every match (see
+// chooseWalk).
+func buildQuery(req query.Request, walkSort bool) (built, error) {
 	req, err := req.Validate()
 	if err != nil {
 		return built{}, err
@@ -331,18 +477,38 @@ func buildQuery(req query.Request) (built, error) {
 		where = append(where, def.where)
 	}
 	var args []any
+	light := def.countFrom != "" && usesOnly(def.where, def.countAlias)
 	for _, c := range req.Filter.Conds {
 		expr, err := col(c.Field)
 		if err != nil {
 			return built{}, err
 		}
+		light = light && usesOnly(expr, def.countAlias)
+		if walkSort && len(req.Sort) > 0 && c.Field != req.Sort[0].Field {
+			// The unary plus disqualifies the term from index use and
+			// changes nothing else: values are bound with the column's
+			// storage class (Validate converts them), so no affinity
+			// conversion is lost.
+			expr = "+" + expr
+		}
 		clause, cargs := condSQL(expr, c, isBool(types[c.Field]))
 		where = append(where, clause)
 		args = append(args, cargs...)
 	}
+	countFrom := def.from
+	if light {
+		countFrom = def.countFrom
+	}
 	whereSQL := ""
 	if len(where) > 0 {
 		whereSQL = " WHERE " + strings.Join(where, " AND ")
+	}
+	totalSQL := "SELECT COUNT(*) FROM " + def.from
+	if def.countFrom != "" && usesOnly(def.where, def.countAlias) {
+		totalSQL = "SELECT COUNT(*) FROM " + def.countFrom
+	}
+	if def.where != "" {
+		totalSQL += " WHERE " + def.where
 	}
 
 	var columns []query.Column
@@ -355,8 +521,8 @@ func buildQuery(req query.Request) (built, error) {
 		selects = append(selects, expr)
 		columns = append(columns, query.Column{Name: f, Type: types[f]})
 	}
-	order := make([]string, 0, len(req.Sort)+len(def.ids))
-	dir := " ASC"
+	var keys []sortKey
+	desc := false
 	var sorted []string
 	for _, srt := range req.Sort {
 		expr, err := col(srt.Field)
@@ -364,28 +530,142 @@ func buildQuery(req query.Request) (built, error) {
 			return built{}, err
 		}
 		sorted = append(sorted, expr)
-		dir = " ASC"
-		if srt.Desc {
-			dir = " DESC"
-		}
-		order = append(order, expr+dir)
+		desc = srt.Desc
+		keys = append(keys, sortKey{expr: expr, desc: desc, notNull: slices.Contains(def.ids, expr)})
 	}
 	// The row-key tiebreak follows the last sort key's direction, so one
 	// index scan (forward or backward) serves the whole ORDER BY. Key
 	// columns already sorted on are not repeated.
 	for _, id := range def.ids {
 		if !slices.Contains(sorted, id) {
-			order = append(order, id+dir)
+			keys = append(keys, sortKey{expr: id, desc: desc, notNull: true})
 		}
 	}
+	order := make([]string, len(keys))
+	rorder := make([]string, len(keys))
+	for i, k := range keys {
+		fwd, rev := " ASC", " DESC"
+		if k.desc {
+			fwd, rev = rev, fwd
+		}
+		order[i], rorder[i] = k.expr+fwd, k.expr+rev
+	}
+	sel := strings.Join(selects, ", ")
 
 	return built{
 		req:     req,
 		columns: columns,
-		from:    "SELECT " + strings.Join(selects, ", ") + " FROM " + def.from + whereSQL + " ORDER BY " + strings.Join(order, ", "),
-		count:   "SELECT COUNT(*) FROM " + def.from + whereSQL,
+		from:    "SELECT " + sel + " FROM " + def.from + whereSQL + " ORDER BY " + strings.Join(order, ", "),
+		count:   "SELECT COUNT(*) FROM " + countFrom + whereSQL,
+		total:   totalSQL,
 		args:    args,
+		sel:     sel,
+		src:     def.from,
+		where:   where,
+		order:   strings.Join(order, ", "),
+		rorder:  strings.Join(rorder, ", "),
+		keys:    keys,
+		walk:    canWalkSort(def, req),
 	}, nil
+}
+
+// seekSQL returns the condition that keeps the rows after (forward) or
+// before (backward) the row whose sort keys are key, in the order of
+// keys, and its arguments. SQLite sorts NULL before every value, so in
+// ascending order a NULL key comes first and in descending order last;
+// the row ids that end every key list are never NULL, so the condition
+// is strict and the anchor row itself is excluded.
+func seekSQL(keys []sortKey, key []any, forward bool) (string, []any) {
+	var args []any
+	var build func(i int) string
+	build = func(i int) string {
+		if i == len(keys) {
+			return "0"
+		}
+		k, v := keys[i], key[i]
+		// later: the row comes after the anchor on this key alone, in
+		// the direction of travel; same: it ties with it.
+		up := k.desc == forward // travelling towards smaller values
+		var later, same string
+		switch {
+		case v == nil && !up:
+			later = k.expr + " IS NOT NULL"
+			same = k.expr + " IS NULL"
+		case v == nil && up:
+			later = "0"
+			same = k.expr + " IS NULL"
+		case !up:
+			later = k.expr + " > ?"
+			args = append(args, v)
+			same = k.expr + " = ?"
+			args = append(args, v)
+		case k.notNull:
+			later = k.expr + " < ?"
+			args = append(args, v)
+			same = k.expr + " = ?"
+			args = append(args, v)
+		default:
+			later = "(" + k.expr + " < ? OR " + k.expr + " IS NULL)"
+			args = append(args, v)
+			same = k.expr + " = ?"
+			args = append(args, v)
+		}
+		if i == len(keys)-1 {
+			// The keys together are unique, so a row that ties on all
+			// but the last and equals it on the last is the anchor
+			// itself: drop the tie case (and its argument).
+			if v != nil {
+				args = args[:len(args)-1]
+			}
+			return later
+		}
+		rest := build(i + 1)
+		return "(" + later + " OR (" + same + " AND " + rest + "))"
+	}
+	return build(0), args
+}
+
+// usesOnly reports whether a SQL expression names columns of alias only
+// (an empty expression qualifies).
+func usesOnly(expr, alias string) bool {
+	if expr == "" {
+		return true
+	}
+	if alias == "" || !strings.HasPrefix(expr, alias+".") {
+		return false
+	}
+	// Every qualified name in the expression must carry the alias.
+	for i := 0; i < len(expr); i++ {
+		if expr[i] != '.' || i == 0 {
+			continue
+		}
+		j := i - 1
+		for j >= 0 && (isIdent(expr[j])) {
+			j--
+		}
+		if expr[j+1:i] != alias {
+			return false
+		}
+	}
+	return true
+}
+
+func isIdent(c byte) bool {
+	return c == '_' || c >= 'a' && c <= 'z' || c >= 'A' && c <= 'Z' || c >= '0' && c <= '9'
+}
+
+// canWalkSort reports whether walking the first sort key's index is an
+// option: the key is indexed and some condition is on another field.
+func canWalkSort(def viewDef, req query.Request) bool {
+	if len(req.Sort) == 0 || !slices.Contains(def.indexed, req.Sort[0].Field) {
+		return false
+	}
+	for _, c := range req.Filter.Conds {
+		if c.Field != req.Sort[0].Field {
+			return true
+		}
+	}
+	return false
 }
 
 // likeEscape escapes LIKE wildcards so user text matches literally.

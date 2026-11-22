@@ -91,6 +91,9 @@ type Queries interface {
 	Page(ctx context.Context, id CrawlID, req PageRequest) (PageView, error)
 	// Links returns a window of a page's outgoing or incoming links.
 	Links(ctx context.Context, id CrawlID, req LinksRequest) (query.Window[Link], error)
+	// Counts counts the rows of one view matching each filter, in one
+	// pass (at most query.MaxCountFilters filters).
+	Counts(ctx context.Context, id CrawlID, view query.View, filters []query.Filter) ([]int64, error)
 }
 
 // FindingQueries read findings.

@@ -33,15 +33,29 @@ func TestScale(t *testing.T) {
 		dir = t.TempDir()
 	}
 	path := filepath.Join(dir, "scale-"+strconv.Itoa(n)+".sitewise")
-	_ = os.Remove(path)
-	t.Cleanup(func() {
-		_ = os.Remove(path)
-		_ = os.Remove(path + "-wal")
-		_ = os.Remove(path + "-shm")
-		_ = os.Remove(path + LockSuffix)
-	})
+	// SITEWISE_SCALE_KEEP keeps the file for other benchmarks (the
+	// desktop grid benchmark opens it) and reuses one left by an
+	// earlier run instead of generating it again.
+	keep := os.Getenv("SITEWISE_SCALE_KEEP") != ""
 	ctx := context.Background()
+	if _, err := os.Stat(path); err != nil || !keep {
+		generateScale(ctx, t, path, n)
+	}
+	if !keep {
+		t.Cleanup(func() {
+			_ = os.Remove(path)
+			_ = os.Remove(path + "-wal")
+			_ = os.Remove(path + "-shm")
+			_ = os.Remove(path + LockSuffix)
+		})
+	}
+	timeScaleQueries(ctx, t, path, n)
+}
 
+// generateScale writes a crawl file with n URL rows and 2n links and runs
+// the analysis stage on it.
+func generateScale(ctx context.Context, t *testing.T, path string, n int) {
+	_ = os.Remove(path)
 	start := time.Now()
 	s, err := Create(ctx, path, Options{})
 	require.NoError(t, err)
@@ -75,11 +89,14 @@ func TestScale(t *testing.T) {
 	info, err := os.Stat(path)
 	require.NoError(t, err)
 	t.Logf("closed in %s; file %.0f MB", time.Since(start).Round(time.Millisecond), float64(info.Size())/(1<<20))
+}
 
+// timeScaleQueries opens the file read-only and times windowed queries.
+func timeScaleQueries(ctx context.Context, t *testing.T, path string, n int) {
 	var before runtime.MemStats
 	runtime.GC()
 	runtime.ReadMemStats(&before)
-	start = time.Now()
+	start := time.Now()
 	ro, err := OpenReadOnly(ctx, path, Options{})
 	require.NoError(t, err)
 	defer ro.Close()

@@ -65,6 +65,11 @@ func (Unimplemented) Page(context.Context, CrawlID, PageRequest) (PageView, erro
 	return PageView{}, notYet("page")
 }
 
+// Counts implements Queries.
+func (Unimplemented) Counts(context.Context, CrawlID, query.View, []query.Filter) ([]int64, error) {
+	return nil, notYet("counts")
+}
+
 // Links implements Queries.
 func (Unimplemented) Links(context.Context, CrawlID, LinksRequest) (query.Window[Link], error) {
 	return query.Window[Link]{}, notYet("links")

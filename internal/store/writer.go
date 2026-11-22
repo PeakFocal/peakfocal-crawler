@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"log/slog"
 	"sync"
+	"sync/atomic"
 	"time"
 )
 
@@ -61,7 +62,9 @@ type item struct {
 // A failed operation is a store failure: the writer stops and every later
 // call returns the error (handoff section 5: only store failures are fatal).
 type Writer struct {
-	db   *sql.DB
+	db *sql.DB
+	// gen is the store's generation counter, raised after each commit.
+	gen  *atomic.Uint64
 	opts WriterOptions
 	in   chan item
 	done chan struct{}
@@ -82,7 +85,7 @@ func (s *Store) NewWriter(opts WriterOptions) (*Writer, error) {
 		return nil, ErrWriterExists
 	}
 	opts = opts.withDefaults()
-	w := &Writer{db: s.wdb, opts: opts, in: make(chan item, opts.QueueSize), done: make(chan struct{})}
+	w := &Writer{db: s.wdb, gen: &s.gen, opts: opts, in: make(chan item, opts.QueueSize), done: make(chan struct{})}
 	go w.run()
 	return w, nil
 }
@@ -245,6 +248,7 @@ func (w *Writer) commit(ctx context.Context, batch []item) (err error) {
 	if err = tx.Commit(); err != nil {
 		return fmt.Errorf("commit write batch: %w", err)
 	}
+	w.gen.Add(1)
 	return nil
 }
 

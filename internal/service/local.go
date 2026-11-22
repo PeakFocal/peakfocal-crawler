@@ -817,6 +817,19 @@ func (l *Local) Rows(ctx context.Context, id CrawlID, req query.Request) (query.
 	return res, nil
 }
 
+// Counts implements Queries.
+func (l *Local) Counts(ctx context.Context, id CrawlID, view query.View, filters []query.Filter) ([]int64, error) {
+	h, err := l.get(id)
+	if err != nil {
+		return nil, err
+	}
+	n, err := h.st.CountMany(ctx, view, filters)
+	if err != nil {
+		return nil, wrapQuery(err)
+	}
+	return n, nil
+}
+
 // Export implements Exports: CSV, NDJSON, XLSX, the Markdown corpus,
 // page records, the findings Markdown and the AI Readiness report.
 func (l *Local) Export(ctx context.Context, id CrawlID, req ExportRequest) (ExportResult, error) {

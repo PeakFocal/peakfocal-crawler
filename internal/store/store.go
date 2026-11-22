@@ -53,6 +53,10 @@ type Store struct {
 	lock *os.File
 	// writerStarted enforces one Writer per Store.
 	writerStarted atomic.Bool
+	// plans remembers what Query learnt about recent queries (plan.go).
+	plans planCache
+	// gen counts this store's committed write batches (plan.go).
+	gen atomic.Uint64
 }
 
 // Options tunes how a crawl file is opened.
