@@ -174,3 +174,53 @@ func TestBrowsers(t *testing.T) {
 	require.NoError(t, l.RemoveBrowser(ctx))
 	assert.NoFileExists(t, info.Path)
 }
+
+func TestBrowserPathIsNotStored(t *testing.T) {
+	site := fixtureSite(t)
+	l := New(Options{DataDir: t.TempDir(), ProfileDir: t.TempDir(),
+		NewRenderer: func(context.Context, render.Options) (render.Renderer, error) { return stubRenderer{}, nil }})
+	c := config.Default()
+	c.Mode, c.URLs = config.ModeList, []string{site.URL + "/about"}
+	c.Render.Mode = config.RenderAll
+	c.Render.BrowserPath = os.Args[0]
+	ctx := t.Context()
+	id, err := l.Start(ctx, StartRequest{Config: c})
+	require.NoError(t, err)
+	st := waitDone(t, l, id)
+	require.Equal(t, StateComplete, st.State, st.Error)
+	h, err := l.get(id)
+	require.NoError(t, err)
+	meta, err := h.st.Meta(ctx)
+	require.NoError(t, err)
+	assert.NotContains(t, meta["config"], "browser_path", "a local browser path never enters the crawl file")
+	assert.Contains(t, meta["config"], `"mode":"all"`)
+	require.NoError(t, l.Close(ctx, id))
+}
+
+// TestStopFailureRestoresTheState: a Stop whose analysis cannot finish
+// leaves the crawl as it was, so it can be stopped or resumed again.
+func TestStopFailureRestoresTheState(t *testing.T) {
+	site := fixtureSite(t)
+	l := newLocal(t)
+	c := config.Default()
+	c.Mode, c.URLs = config.ModeList, []string{site.URL + "/about", site.URL + "/contact"}
+	c.Speed.MaxURLsPerSecond = 2
+	ctx := t.Context()
+	id, err := l.Start(ctx, StartRequest{Config: c})
+	require.NoError(t, err)
+	require.NoError(t, l.Pause(ctx, id))
+	st := waitDone(t, l, id)
+	require.Equal(t, StatePaused, st.State)
+
+	cancelled, cancel := context.WithCancel(ctx)
+	cancel()
+	require.Error(t, l.Stop(cancelled, id))
+	st, err = l.Status(ctx, id)
+	require.NoError(t, err)
+	assert.Equal(t, StatePaused, st.State, "a failed stop does not leave the crawl analysing")
+	require.NoError(t, l.Stop(ctx, id))
+	st, err = l.Status(ctx, id)
+	require.NoError(t, err)
+	assert.Equal(t, StateComplete, st.State)
+	require.NoError(t, l.Close(ctx, id))
+}

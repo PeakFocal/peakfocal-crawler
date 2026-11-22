@@ -66,6 +66,8 @@ type Secrets struct {
 	// NoSandbox passes --no-sandbox to the browser (CI running as root
 	// only); like the secrets, it is never stored.
 	NoSandbox bool
+	// BrowserPath names the browser for rendering; it is never stored.
+	BrowserPath string
 }
 
 // Local is the in-process Service: the engine, the crawl files and the
@@ -229,7 +231,13 @@ func (l *Local) Start(ctx context.Context, req StartRequest) (CrawlID, error) {
 }
 
 func (l *Local) writeMeta(ctx context.Context, h *handle) error {
-	cfgJSON, err := json.Marshal(h.cfg.Persisted())
+	stored := h.cfg.Persisted()
+	// A browser path belongs to this machine: it is not stored in a file
+	// that may be shared, and a crawl file must not choose which local
+	// program a resume starts. A resume detects the browser again (or
+	// gets one through Secrets.BrowserPath).
+	stored.Render.BrowserPath = ""
+	cfgJSON, err := json.Marshal(stored)
 	if err != nil {
 		return fmt.Errorf("start: %w", err)
 	}
@@ -268,6 +276,9 @@ func (l *Local) engineFor(h *handle) (*crawl.Engine, error) {
 	}
 	if s.NoSandbox {
 		cfg.Render.NoSandbox = true
+	}
+	if s.BrowserPath != "" {
+		cfg.Render.BrowserPath = s.BrowserPath
 	}
 	if len(s.Headers) > 0 {
 		hdr := map[string]string{}
@@ -410,6 +421,11 @@ func (l *Local) Open(ctx context.Context, path string, mode OpenMode) (CrawlID, 
 		h.state = StateComplete
 	case "paused":
 		h.state = StatePaused
+	default:
+		// "running", "analysing" and "interrupted": the process ended
+		// before the run did; the crawl is resumable (or can be stopped,
+		// which runs the analysis again).
+		h.state = StateIdle
 	}
 	if ms, err := strconv.ParseInt(meta[store.MetaStartedAt], 10, 64); err == nil {
 		h.startedAt = time.UnixMilli(ms)
@@ -505,27 +521,41 @@ func (l *Local) Stop(ctx context.Context, id CrawlID) error {
 		return nil
 	}
 	state := h.state
-	h.mu.Unlock()
 	if h.readOnly || (state != StatePaused && state != StateIdle) {
+		h.mu.Unlock()
 		return fmt.Errorf("crawl %q is %s: %w", id, state, ErrState)
 	}
-	h.mu.Lock()
+	// Checked and set under one lock, so a second Stop or a Resume cannot
+	// start while the analysis runs.
 	h.state = StateAnalysing
 	cfg := h.cfg
 	h.mu.Unlock()
-	if err := h.w.Exec(ctx, store.SetMeta{Key: store.MetaState, Value: string(StateAnalysing)}); err != nil {
-		return fmt.Errorf("stop: %w", err)
-	}
-	if err := analyze.Run(ctx, h.st, h.w, cfg, l.opts.Logger); err != nil {
-		return fmt.Errorf("stop: %w", err)
-	}
-	if err := h.w.Exec(ctx, store.SetMeta{Key: store.MetaState, Value: string(StateComplete)}); err != nil {
+	if err := l.finish(ctx, h, cfg); err != nil {
+		// Back to where it was, so the crawl can be stopped or resumed
+		// again.
+		prev := map[State]string{StatePaused: "paused", StateIdle: "interrupted"}[state]
+		_ = h.w.Exec(context.WithoutCancel(ctx), store.SetMeta{Key: store.MetaState, Value: prev})
+		h.mu.Lock()
+		h.state = state
+		h.mu.Unlock()
 		return fmt.Errorf("stop: %w", err)
 	}
 	h.mu.Lock()
 	h.state = StateComplete
 	h.mu.Unlock()
 	return nil
+}
+
+// finish runs the analysis pass on a crawl that is not running and marks
+// it complete.
+func (l *Local) finish(ctx context.Context, h *handle, cfg config.CrawlConfig) error {
+	if err := h.w.Exec(ctx, store.SetMeta{Key: store.MetaState, Value: string(StateAnalysing)}); err != nil {
+		return err
+	}
+	if err := analyze.Run(ctx, h.st, h.w, cfg, l.opts.Logger); err != nil {
+		return err
+	}
+	return h.w.Exec(ctx, store.SetMeta{Key: store.MetaState, Value: string(StateComplete)})
 }
 
 // Wait blocks until the crawl's current run ends or ctx is done.

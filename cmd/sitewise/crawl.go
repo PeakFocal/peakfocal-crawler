@@ -389,7 +389,7 @@ func newCrawlCmd(opts *globalOptions) *cobra.Command {
 func newResumeCmd(opts *globalOptions) *cobra.Command {
 	var headers []string
 	var quiet, noSandbox bool
-	var failOn string
+	var failOn, browser string
 	cmd := &cobra.Command{
 		Use:   "resume <file>",
 		Short: "Resume a paused or interrupted crawl",
@@ -417,6 +417,7 @@ func newResumeCmd(opts *globalOptions) *cobra.Command {
 				ProxyPassword:     os.Getenv(brand.EnvPrefix + "PROXY_PASSWORD"),
 				Headers:           h,
 				NoSandbox:         noSandbox || os.Getenv(service.EnvNoSandbox) == "1",
+				BrowserPath:       browser,
 			}); err != nil {
 				_ = svc.Close(context.WithoutCancel(ctx), id)
 				return mapErr(err)
@@ -432,6 +433,7 @@ func newResumeCmd(opts *globalOptions) *cobra.Command {
 	cmd.Flags().BoolVarP(&quiet, "quiet", "q", false, "no progress on stderr")
 	cmd.Flags().StringVar(&failOn, "fail-on", "", "exit with code 3 if findings at or above this severity exist: error, warning or notice")
 	cmd.Flags().BoolVar(&noSandbox, "no-sandbox", false, "run the browser without its sandbox; only for CI running as root; never stored")
+	cmd.Flags().StringVar(&browser, "browser", "", "browser binary for rendering (browser paths are not stored in crawl files)")
 	return cmd
 }
 
