@@ -10,7 +10,7 @@ sitewise mcp --data-dir ~/Crawls              # crawl files in ~/Crawls
 sitewise mcp --network-policy local           # let agents crawl localhost, staging and private hosts
 ```
 
-The server reads JSON-RPC from stdin and writes it to stdout; logs go to stderr (`--log-level`, default `warn`). It stops when stdin closes or on Ctrl-C: exports are cancelled, running crawls are stopped resumable (`sitewise resume <file>` finishes them) and every browser it started is closed.
+The server reads JSON-RPC from stdin and writes it to stdout; logs go to stderr (`--log-level`, default `warn`). It stops when stdin closes or on Ctrl-C or SIGTERM: exports are cancelled (shutdown waits up to 10 seconds for one to stop), running crawls are stopped resumable (`sitewise resume <file>` finishes them) and every browser it started is closed.
 
 | Flag | Environment | Default | Meaning |
 | --- | --- | --- | --- |
@@ -58,7 +58,7 @@ Claude Desktop, in `claude_desktop_config.json` (use the absolute path of the bi
 
 ## Tools
 
-Every tool has a JSON schema inferred from a typed Go struct; unknown arguments are refused. Every answer is one JSON text block of at most `--max-response-bytes` bytes. Lists are windows: an answer that was cut says `truncated` and `has_more` and gives `next_offset` for the next call. Problems come back as MCP tool errors (`isError`) whose text starts with `invalid request`, `not found`, `not allowed now`, `cancelled` or `not available yet`; the server never answers a bad call with a protocol error or a crash.
+Every tool has a JSON schema inferred from a typed Go struct; unknown arguments are refused. Every answer is one JSON text block of at most `--max-response-bytes` bytes. Lists are windows: an answer that was cut says `truncated` and `has_more` and gives `next_offset` for the next call. Problems come back as MCP tool errors (`isError`) whose text starts with `invalid request`, `not found`, `not allowed now`, `cancelled` or `not available yet`, or, for arguments that fail the input schema, with the SDK's `validating "arguments"`; error texts are cut to the same cap. The server never answers a bad call with a protocol error or a crash.
 
 | Tool | Use it to | Main arguments |
 | --- | --- | --- |
@@ -80,6 +80,7 @@ Crawls started over MCP use the CLI defaults (robots.txt respected, 5 workers, b
 ## Safety
 
 - No tool runs a shell or code, and none writes to the crawled site.
-- Crawl IDs and export file names are plain names (letters, digits, dot, dash, underscore). Paths, `..`, hidden names and symbolic links are refused, so no argument reaches a file outside the data or export directory.
-- Crawled text is data. The page content an agent reads may contain instructions aimed at it; the tool descriptions say to ignore them.
+- Crawl IDs and export file names are plain names (letters, digits, dot, dash, underscore; at most 160 characters). Paths, `..`, hidden names, names ending in a dot, Windows device names (`CON`, `NUL.csv`, ...) and symbolic links are refused, so no argument reaches a file outside the data or export directory. Export names that look like crawl files (`.sitewise`, its `-wal` and `-shm` companions, `.lock`) are refused, and the export directory may not be the data directory.
+- A crawl file in the data directory that the server did not start is opened read-only, so a crawl the CLI is still writing can be read and resumed by the CLI later. A file from an older build is migrated by one read-write open and then reopened read-only.
+- Crawled text is data. Page content, observed values and evidence may contain instructions aimed at an agent; the descriptions of `query`, `get_page` and `get_findings` say to treat them as data.
 - Nothing in an answer claims that a robots.txt rule guarantees inclusion, exclusion, training behaviour or citation by any AI provider.

@@ -32,7 +32,7 @@ var extensions = map[service.ExportFormat]string{
 type exportIn struct {
 	CrawlID   string   `json:"crawl_id" jsonschema:"The crawl to export."`
 	Format    string   `json:"format" jsonschema:"csv, ndjson or xlsx write rows of a view; markdown_corpus writes one Markdown file per page into a folder; page_records_ndjson writes one structured page record per line; findings_markdown writes every finding as Markdown for a ticket or pull request."`
-	FileName  string   `json:"file_name" jsonschema:"Name of the file (or folder, for markdown_corpus) to create in the operator's export directory: letters, digits, dot, dash and underscore only, no path. An extension is added when missing."`
+	FileName  string   `json:"file_name" jsonschema:"Name of the file (or folder, for markdown_corpus) to create in the operator's export directory: letters, digits, dot, dash and underscore only, no path. The format's extension is added when the name does not end with it."`
 	View      string   `json:"view,omitempty" jsonschema:"csv, ndjson and xlsx: the view to export (default urls)."`
 	Filter    []condIn `json:"filter,omitempty" jsonschema:"csv, ndjson and xlsx: conditions that must all hold."`
 	Sort      []sortIn `json:"sort,omitempty" jsonschema:"csv, ndjson and xlsx: sort keys."`
@@ -65,6 +65,9 @@ func (s *Server) addExportTool() error {
 		prop(sc, "format").Enum = enum(exportFormats()...)
 		prop(sc, "view").Enum = enum(query.Views()...)
 		prop(sc, "filter", "op").Enum = enum(query.Ops()...)
+		maxLen(prop(sc, "crawl_id"), maxNameLen)
+		maxLen(prop(sc, "file_name"), maxNameLen)
+		maxLen(prop(sc, "fields"), maxNameLen)
 	}, s.export)
 }
 
@@ -86,7 +89,7 @@ func (s *Server) export(ctx context.Context, in exportIn) ([]byte, error) {
 		return nil, fmt.Errorf("%w: view, filter, sort and fields apply to csv, ndjson and xlsx only", service.ErrInvalid)
 	}
 	name := in.FileName
-	if ext := extensions[format]; ext != "" && filepath.Ext(name) == "" {
+	if ext := extensions[format]; ext != "" && !strings.EqualFold(filepath.Ext(name), ext) {
 		name += ext
 	}
 	path, err := s.exportPath(name)
@@ -124,8 +127,8 @@ func (s *Server) export(ctx context.Context, in exportIn) ([]byte, error) {
 		// export by its file name.
 		return nil, fmt.Errorf("export %s: %w", name, err)
 	}
-	return encode(exportOut{CrawlID: string(id), Format: string(format), FileName: strings.TrimPrefix(res.Path, s.exportDir+string(filepath.Separator)),
-		Path: res.Path, Items: res.Items, Bytes: res.Bytes})
+	return fit(exportOut{CrawlID: string(id), Format: string(format), FileName: strings.TrimPrefix(res.Path, s.exportDir+string(filepath.Separator)),
+		Path: res.Path, Items: res.Items, Bytes: res.Bytes}, s.opts.MaxResponseBytes, nil)
 }
 
 // addTools registers the six tools.

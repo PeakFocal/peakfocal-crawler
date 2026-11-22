@@ -29,6 +29,11 @@ import (
 	"github.com/cnu/sitewise/internal/store"
 )
 
+// ErrNeedsUpgrade is returned, wrapped, by a read-only Open of a crawl
+// file made by an older build: it must be opened read-write once so its
+// schema is migrated.
+var ErrNeedsUpgrade = store.ErrNeedsUpgrade
+
 // Options configure a Local service.
 type Options struct {
 	// DataDir is where Start creates crawl files when the request names

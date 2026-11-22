@@ -9,6 +9,7 @@ import (
 	"errors"
 	"fmt"
 	"runtime/debug"
+	"strings"
 	"unicode/utf8"
 
 	"github.com/google/jsonschema-go/jsonschema"
@@ -44,7 +45,7 @@ func fit(v any, limit int, shrink func() bool) ([]byte, error) {
 			return b, nil
 		}
 		if shrink == nil || !shrink() {
-			return nil, fmt.Errorf("%w (%d bytes, cap %d): ask for fewer fields, a smaller limit or max_bytes: %w", errTooLarge, len(b), limit, service.ErrInvalid)
+			return nil, fmt.Errorf("%w (%d bytes, cap %d): ask for less, for example fewer fields or a smaller limit: %w", errTooLarge, len(b), limit, service.ErrInvalid)
 		}
 	}
 }
@@ -62,8 +63,9 @@ func cutString(s string, n int) (string, bool) {
 }
 
 // toolError turns an error into the text of a tool error: what kind of
-// problem it is, then the message.
-func toolError(err error) *sdk.CallToolResult {
+// problem it is, then the message, cut to limit bytes (messages can echo
+// arguments).
+func toolError(err error, limit int) *sdk.CallToolResult {
 	kind := "error"
 	switch {
 	case errors.Is(err, context.Canceled), errors.Is(err, context.DeadlineExceeded):
@@ -77,8 +79,13 @@ func toolError(err error) *sdk.CallToolResult {
 	case errors.Is(err, service.ErrNotImplemented):
 		kind = "not available yet"
 	}
+	msg := err.Error()
+	if !strings.HasPrefix(msg, kind+":") {
+		msg = kind + ": " + msg
+	}
+	msg, _ = cutString(msg, max(limit-64, 256))
 	res := &sdk.CallToolResult{}
-	res.SetError(fmt.Errorf("%s: %w", kind, err))
+	res.SetError(errors.New(msg))
 	return res
 }
 
@@ -103,12 +110,12 @@ func addTool[In any](s *Server, t *sdk.Tool, patch func(*jsonschema.Schema), h h
 		defer func() {
 			if r := recover(); r != nil {
 				s.log.Error("tool panicked", "tool", t.Name, "panic", r, "stack", string(debug.Stack()))
-				res = toolError(fmt.Errorf("internal error in %s; the server keeps running", t.Name))
+				res = toolError(fmt.Errorf("internal error in %s; the server keeps running", t.Name), s.opts.MaxResponseBytes)
 			}
 		}()
 		out, err := h(ctx, in)
 		if err != nil {
-			return toolError(err), nil, nil
+			return toolError(err, s.opts.MaxResponseBytes), nil, nil
 		}
 		return &sdk.CallToolResult{Content: []sdk.Content{&sdk.TextContent{Text: string(out)}}}, nil, nil
 	})
@@ -141,4 +148,35 @@ func enum[T ~string](vals ...T) []any {
 
 func bounds(s *jsonschema.Schema, lo, hi float64) {
 	s.Minimum, s.Maximum = &lo, &hi
+}
+
+// maxLen caps a string property (or the items of an array of strings).
+func maxLen(s *jsonschema.Schema, n int) {
+	if s.Items != nil {
+		s = s.Items
+	}
+	s.MaxLength = &n
+}
+
+// Length caps of string arguments.
+const (
+	maxURLLen  = 8192
+	maxNameLen = 160
+	maxTextLen = 1024
+)
+
+// cutLongestOf shortens the longest of the strings to half its length; it
+// reports whether one was longer than minCell.
+func cutLongestOf(ps ...*string) bool {
+	var best *string
+	for _, p := range ps {
+		if len(*p) > minCell && (best == nil || len(*p) > len(*best)) {
+			best = p
+		}
+	}
+	if best == nil {
+		return false
+	}
+	*best, _ = cutString(*best, len(*best)/2)
+	return true
 }

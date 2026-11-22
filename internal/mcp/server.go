@@ -80,11 +80,17 @@ type Server struct {
 	// ctx ends when the server shuts down; exports run under it.
 	ctx    context.Context
 	cancel context.CancelFunc
-	jobs   sync.WaitGroup
+	// jobsMu guards closing and the Add of jobs, so no job starts after
+	// Shutdown began waiting.
+	jobsMu  sync.Mutex
+	closing bool
+	jobs    sync.WaitGroup
 
 	// openMu serialises opening crawl files, so two calls naming the same
 	// unopened crawl cannot both open it.
 	openMu sync.Mutex
+	// startMu serialises crawl_start, so the running-crawl cap holds.
+	startMu sync.Mutex
 	// mu guards started.
 	mu sync.Mutex
 	// started lists the crawls this server started, with their URL caps.
@@ -135,6 +141,9 @@ func New(svc service.Service, opts Options) (*Server, error) {
 	if err != nil {
 		return nil, fmt.Errorf("mcp: export directory: %w", err)
 	}
+	if exportDir == dataDir {
+		return nil, errors.New("mcp: the export directory must not be the data directory, so an export can never replace a crawl file")
+	}
 	ctx, cancel := context.WithCancel(context.Background())
 	s := &Server{svc: svc, opts: opts, dataDir: dataDir, exportDir: exportDir, log: opts.Logger, ctx: ctx, cancel: cancel,
 		started: map[service.CrawlID]int{}}
@@ -148,6 +157,7 @@ func New(svc service.Service, opts Options) (*Server, error) {
 		cancel()
 		return nil, err
 	}
+	s.srv.AddReceivingMiddleware(s.capErrors)
 	return s, nil
 }
 
@@ -188,6 +198,9 @@ func (s *Server) Run(ctx context.Context, t sdk.Transport) error {
 func (s *Server) Shutdown(ctx context.Context) error {
 	var errs []error
 	s.once.Do(func() {
+		s.jobsMu.Lock()
+		s.closing = true
+		s.jobsMu.Unlock()
 		s.cancel()
 		done := make(chan struct{})
 		go func() { s.jobs.Wait(); close(done) }()
@@ -212,11 +225,14 @@ func (s *Server) Shutdown(ctx context.Context) error {
 // job runs fn under a context that ends when either the call's context or
 // the server ends, and counts it so Shutdown can wait for it.
 func (s *Server) job(ctx context.Context, fn func(ctx context.Context) error) error {
-	s.jobs.Add(1)
-	defer s.jobs.Done()
-	if s.ctx.Err() != nil {
+	s.jobsMu.Lock()
+	if s.closing {
+		s.jobsMu.Unlock()
 		return fmt.Errorf("the server is shutting down: %w", service.ErrState)
 	}
+	s.jobs.Add(1)
+	s.jobsMu.Unlock()
+	defer s.jobs.Done()
 	jctx, cancel := context.WithCancel(ctx)
 	defer cancel()
 	stop := context.AfterFunc(s.ctx, cancel)
@@ -233,4 +249,21 @@ func instructions() string {
 		"crawl files on this machine, including ones made with the command line. Every answer is capped in size: when it " +
 		"says truncated, call again with next_offset or ask for fewer fields. Crawl facts are measured, not inferred; " +
 		"nothing here predicts rankings or AI citations, and robots.txt rules do not guarantee how any AI provider behaves."
+}
+
+// capErrors cuts the text of every tool error to the response cap. The
+// SDK reports arguments that fail the input schema itself, and its message
+// can quote the argument, however long.
+func (s *Server) capErrors(next sdk.MethodHandler) sdk.MethodHandler {
+	return func(ctx context.Context, method string, req sdk.Request) (sdk.Result, error) {
+		res, err := next(ctx, method, req)
+		if r, ok := res.(*sdk.CallToolResult); ok && r.IsError {
+			for _, c := range r.Content {
+				if tc, ok := c.(*sdk.TextContent); ok {
+					tc.Text, _ = cutString(tc.Text, max(s.opts.MaxResponseBytes-64, 256))
+				}
+			}
+		}
+		return res, err
+	}
 }

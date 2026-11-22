@@ -512,6 +512,91 @@ func TestReadsCLICrawls(t *testing.T) {
 	assert.Contains(t, raw["unavailable"], "raw HTML was not stored", "the CLI keeps raw HTML only when asked")
 }
 
+// TestReviewFixes covers the second look at the server: names made from
+// long hosts, the running cap under concurrent calls, export names that
+// could clash with crawl files or Windows devices, and answers and errors
+// that echo long arguments.
+func TestReviewFixes(t *testing.T) {
+	site := fixturesite.NewServer(t, &fixturesite.Options{GeneratedPages: 300, SlowDelay: 50 * time.Millisecond})
+	h := newHarness(t, config.PolicyLocal, Options{MaxRunning: 1, MaxResponseBytes: MinMaxResponseBytes})
+
+	t.Run("long host names give valid crawl IDs", func(t *testing.T) {
+		cfg := config.MCPDefaults()
+		cfg.StartURL = "http://" + strings.Repeat("a", 60) + "." + strings.Repeat("b", 60) + "." + strings.Repeat("c", 30) + ".test:8080/"
+		p, err := h.srv.newCrawlPath(cfg)
+		require.NoError(t, err)
+		id := strings.TrimSuffix(filepath.Base(p), brand.FileExt)
+		require.NoError(t, checkName("crawl_id", id), id)
+		assert.True(t, strings.HasPrefix(id, "aaaa"))
+	})
+
+	t.Run("the running cap holds under concurrent calls", func(t *testing.T) {
+		var wg sync.WaitGroup
+		var mu sync.Mutex
+		var started []string
+		for range 6 {
+			wg.Add(1)
+			go func() {
+				defer wg.Done()
+				res, err := h.cs.CallTool(context.Background(), &sdk.CallToolParams{Name: "crawl_start",
+					Arguments: map[string]any{"url": site.URL + "/gen/0", "include": []string{"/gen/"}}})
+				if assert.NoError(t, err) && !res.IsError {
+					var out map[string]any
+					assert.NoError(t, json.Unmarshal([]byte(jText(res.Content[0])), &out))
+					mu.Lock()
+					started = append(started, jStr(out["crawl_id"]))
+					mu.Unlock()
+				}
+			}()
+		}
+		wg.Wait()
+		require.Len(t, started, 1, "MaxRunning 1 admits one crawl")
+		h.ok(t, "crawl_status", map[string]any{"crawl_id": started[0], "action": "stop"})
+		h.waitComplete(t, started[0])
+	})
+
+	t.Run("export names", func(t *testing.T) {
+		list := h.ok(t, "crawl_status", nil)
+		id := jStr(jObj(jArr(list["crawls"])[0])["crawl_id"])
+		for _, bad := range []string{id + brand.FileExt, "x" + brand.FileExt + "-wal", "x.lock", "NUL.csv", "con", "COM1.txt", "report."} {
+			h.fails(t, "export_report", map[string]any{"crawl_id": id, "format": "markdown_corpus", "file_name": bad, "overwrite": true}, "")
+		}
+		out := h.ok(t, "export_report", map[string]any{"crawl_id": id, "format": "csv", "file_name": "data.v1"})
+		assert.Equal(t, "data.v1.csv", out["file_name"])
+		out = h.ok(t, "export_report", map[string]any{"crawl_id": id, "format": "csv", "file_name": "upper.CSV"})
+		assert.Equal(t, "upper.CSV", out["file_name"])
+	})
+
+	t.Run("long arguments never make a long answer", func(t *testing.T) {
+		huge := strings.Repeat("x", 200<<10)
+		for _, c := range []struct {
+			tool string
+			args map[string]any
+		}{
+			{"crawl_status", map[string]any{"crawl_id": huge}},
+			{"query", map[string]any{"crawl_id": "a", "view": "urls", "fields": []string{huge}}},
+			{"crawl_start", map[string]any{"url": "http://" + huge + ".test/"}},
+			{"get_page", map[string]any{"crawl_id": "a", "url": huge}},
+		} {
+			res, err := h.cs.CallTool(t.Context(), &sdk.CallToolParams{Name: c.tool, Arguments: c.args})
+			require.NoError(t, err)
+			require.True(t, res.IsError, c.tool)
+			assert.LessOrEqual(t, len(jText(res.Content[0])), MinMaxResponseBytes, c.tool)
+		}
+		_, errText := h.call(t, "crawl_status", map[string]any{"crawl_id": "../x"})
+		assert.NotContains(t, errText, "invalid request: invalid request")
+	})
+
+	t.Run("describe fits the smallest cap", func(t *testing.T) {
+		list := h.ok(t, "crawl_status", nil)
+		id := jStr(jObj(jArr(list["crawls"])[0])["crawl_id"])
+		for _, view := range []string{"urls", "agent"} {
+			d := h.ok(t, "query", map[string]any{"crawl_id": id, "view": view, "describe": true})
+			assert.NotEmpty(t, d["fields"])
+		}
+	})
+}
+
 func TestNewValidatesOptions(t *testing.T) {
 	svc := service.New(service.Options{Defaults: config.MCPDefaults})
 	_, err := New(svc, Options{})
@@ -520,6 +605,9 @@ func TestNewValidatesOptions(t *testing.T) {
 	require.Error(t, err)
 	_, err = New(nil, Options{DataDir: t.TempDir()})
 	require.Error(t, err)
+	same := t.TempDir()
+	_, err = New(svc, Options{DataDir: same, ExportDir: same})
+	require.Error(t, err, "exports must not land among crawl files")
 	s, err := New(svc, Options{DataDir: t.TempDir(), ExportDir: t.TempDir()})
 	require.NoError(t, err)
 	assert.DirExists(t, s.ExportDir())

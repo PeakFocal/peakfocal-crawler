@@ -22,10 +22,26 @@ import (
 var nameRE = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._-]{0,159}$`)
 
 func checkName(kind, name string) error {
-	if !nameRE.MatchString(name) || strings.Contains(name, "..") {
-		return fmt.Errorf("%w: %s %q must be a plain name of letters, digits, dot, dash and underscore (no path)", service.ErrInvalid, kind, name)
+	if !nameRE.MatchString(name) || strings.Contains(name, "..") || strings.HasSuffix(name, ".") || reservedName(name) {
+		shown, _ := cutString(name, 80)
+		return fmt.Errorf("%w: %s %q must be a plain name of letters, digits, dot, dash and underscore, at most %d characters (no path)",
+			service.ErrInvalid, kind, shown, maxNameLen)
 	}
 	return nil
+}
+
+// reservedName reports a name Windows reserves for devices (CON, NUL.csv,
+// COM1 ...), which cannot be a file there.
+func reservedName(name string) bool {
+	base, _, _ := strings.Cut(strings.ToUpper(name), ".")
+	switch base {
+	case "CON", "PRN", "AUX", "NUL":
+		return true
+	}
+	if len(base) == 4 && (strings.HasPrefix(base, "COM") || strings.HasPrefix(base, "LPT")) && base[3] >= '0' && base[3] <= '9' {
+		return true
+	}
+	return false
 }
 
 // inside reports whether path is dir or below it; both are clean absolute
@@ -79,13 +95,19 @@ func (s *Server) open(ctx context.Context, id string) (service.CrawlID, error) {
 	if err != nil {
 		return "", err
 	}
-	if _, err := s.svc.Open(ctx, p, service.OpenReadOnly); err != nil {
-		// A file made by an older build must be migrated first, which
-		// needs a read-write open; it fails cleanly when another process
-		// is writing the file.
-		if _, err2 := s.svc.Open(ctx, p, service.OpenReadWrite); err2 != nil {
-			return "", fmt.Errorf("open crawl %q: %w", id, err)
+	_, err = s.svc.Open(ctx, p, service.OpenReadOnly)
+	if errors.Is(err, service.ErrNeedsUpgrade) {
+		// A file made by an older build is migrated by one read-write
+		// open (which fails cleanly if another process is writing it),
+		// then read like any other, so no write lock is kept.
+		if _, err = s.svc.Open(ctx, p, service.OpenReadWrite); err == nil {
+			if err = s.svc.Close(ctx, cid); err == nil {
+				_, err = s.svc.Open(ctx, p, service.OpenReadOnly)
+			}
 		}
+	}
+	if err != nil {
+		return "", fmt.Errorf("open crawl %q: %w", id, err)
 	}
 	return cid, nil
 }
@@ -96,6 +118,12 @@ func (s *Server) open(ctx context.Context, id string) (service.CrawlID, error) {
 func (s *Server) exportPath(name string) (string, error) {
 	if err := checkName("file_name", name); err != nil {
 		return "", err
+	}
+	lower := strings.ToLower(name)
+	for _, suffix := range []string{brand.FileExt, brand.FileExt + "-wal", brand.FileExt + "-shm", ".lock"} {
+		if strings.HasSuffix(lower, suffix) {
+			return "", fmt.Errorf("%w: file_name %q would look like a crawl file; choose another name", service.ErrInvalid, name)
+		}
 	}
 	p := filepath.Join(s.exportDir, name)
 	if !inside(s.exportDir, p) || p == s.exportDir {

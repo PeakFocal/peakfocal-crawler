@@ -88,6 +88,10 @@ func (s *Server) addCrawlTools() error {
 		prop(sc, "urls").MaxItems = &n
 		prop(sc, "include").MaxItems = &p
 		prop(sc, "exclude").MaxItems = &p
+		maxLen(prop(sc, "url"), maxURLLen)
+		maxLen(prop(sc, "urls"), maxURLLen)
+		maxLen(prop(sc, "include"), maxTextLen)
+		maxLen(prop(sc, "exclude"), maxTextLen)
 	}, s.crawlStart)
 	if err != nil {
 		return err
@@ -106,6 +110,7 @@ func (s *Server) addCrawlTools() error {
 		prop(sc, "action").Enum = []any{"status", "stop"}
 		bounds(prop(sc, "offset"), 0, 1<<31-1)
 		bounds(prop(sc, "limit"), 0, 200)
+		maxLen(prop(sc, "crawl_id"), maxNameLen)
 	}, s.crawlStatus)
 }
 
@@ -154,6 +159,10 @@ func (s *Server) crawlStart(ctx context.Context, in crawlStartIn) ([]byte, error
 	if err := s.svc.ValidateConfig(ctx, cfg); err != nil {
 		return nil, err
 	}
+	// The check, the start and the record of the crawl happen under one
+	// lock, so concurrent calls cannot pass the cap together.
+	s.startMu.Lock()
+	defer s.startMu.Unlock()
 	if n := s.running(ctx); n >= s.opts.MaxRunning {
 		return nil, fmt.Errorf("%d crawls are running, the most this server allows; wait for one to finish or stop it with crawl_status: %w",
 			n, service.ErrState)
@@ -177,9 +186,10 @@ func (s *Server) crawlStart(ctx context.Context, in crawlStartIn) ([]byte, error
 	s.started[id] = cfg.Limits.MaxURLs
 	s.mu.Unlock()
 	st, _ := s.svc.Status(ctx, id)
-	return encode(crawlStartOut{CrawlID: string(id), State: string(st.State), Target: target, Mode: string(mode),
+	out := crawlStartOut{CrawlID: string(id), State: string(st.State), Target: target, Mode: string(mode),
 		MaxURLs: cfg.Limits.MaxURLs, MaxDepth: cfg.Limits.MaxDepth, Render: string(cfg.Render.Mode), NetworkPolicy: string(cfg.Network),
-		Notes: notes, Next: "poll crawl_status with this crawl_id until state is complete"})
+		Notes: notes, Next: "poll crawl_status with this crawl_id until state is complete"}
+	return fit(&out, s.opts.MaxResponseBytes, func() bool { return cutLongestOf(&out.Target) })
 }
 
 // limit applies an agent's requested cap: 0 means the operator's limit,
@@ -214,8 +224,24 @@ func (s *Server) running(ctx context.Context) int {
 
 // newCrawlPath names a new crawl file in the data directory after the
 // target host and the time, with a numeric suffix when that name is taken.
+// The name is always a valid crawl ID: a long host is shortened and ".."
+// collapsed.
 func (s *Server) newCrawlPath(cfg config.CrawlConfig) (string, error) {
-	base := strings.TrimSuffix(service.DefaultFileName(cfg, time.Now()), brand.FileExt)
+	now := time.Now()
+	stamp := now.UTC().Format("20060102-150405")
+	base := strings.TrimSuffix(service.DefaultFileName(cfg, now), brand.FileExt)
+	host := strings.TrimSuffix(base, "-"+stamp)
+	for strings.Contains(host, "..") {
+		host = strings.ReplaceAll(host, "..", ".")
+	}
+	if len(host) > 100 {
+		host = host[:100]
+	}
+	host = strings.Trim(host, "-.")
+	base = host + "-" + stamp
+	if checkName("crawl_id", base+"-100") != nil {
+		base = "crawl-" + stamp
+	}
 	for i := 1; i <= 100; i++ {
 		name := base
 		if i > 1 {
@@ -338,7 +364,7 @@ func (s *Server) crawlStatus(ctx context.Context, in crawlStatusIn) ([]byte, err
 	default:
 		out.Next = "not running; its results so far can be read with get_findings, query and get_page"
 	}
-	return encode(out)
+	return fit(&out, s.opts.MaxResponseBytes, func() bool { return cutLongestOf(&out.StartURL, &out.StartURLError, &out.Error) })
 }
 
 // capOf is the URL cap of a crawl this server started (0 otherwise).
