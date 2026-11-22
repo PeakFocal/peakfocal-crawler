@@ -291,6 +291,7 @@ func TestAgentWorkflow(t *testing.T) {
 			{"csv", "urls", "urls.csv"}, {"ndjson", "links.ndjson", "links.ndjson"}, {"xlsx", "urls", "urls.xlsx"},
 			{"markdown_corpus", "corpus", "corpus"}, {"page_records_ndjson", "pages", "pages.ndjson"},
 			{"findings_markdown", "findings", "findings.md"},
+			{"report_markdown", "audit", "audit.md"}, {"report_html", "audit", "audit.html"},
 		} {
 			args := map[string]any{"crawl_id": id, "format": c.format, "file_name": c.name}
 			if c.format == "ndjson" {
@@ -303,11 +304,22 @@ func TestAgentWorkflow(t *testing.T) {
 			fi, err := os.Stat(p)
 			require.NoError(t, err)
 			assert.True(t, fi.IsDir() || fi.Size() > 0)
+			if strings.HasPrefix(c.format, "report_") {
+				// The answer carries the score; the file holds the report.
+				sc, ok := out["score"].(map[string]any)
+				require.True(t, ok, c.format)
+				assert.Equal(t, "proposed", sc["rubric_status"])
+				assert.Len(t, sc["categories"], 4)
+				assert.NotNil(t, sc["score"])
+				continue
+			}
 			assert.Positive(t, out["items"], c.format)
 		}
+		// A rubric file is operator-only: the tool refuses the argument.
+		h.fails(t, "export_report", map[string]any{"crawl_id": id, "format": "report_html", "file_name": "r2", "rubric_file": "/tmp/x.json"}, "")
 		h.fails(t, "export_report", map[string]any{"crawl_id": id, "format": "csv", "file_name": "urls"}, "overwrite")
 		h.ok(t, "export_report", map[string]any{"crawl_id": id, "format": "csv", "file_name": "urls", "overwrite": true})
-		h.fails(t, "export_report", map[string]any{"crawl_id": id, "format": "report_html", "file_name": "r"}, "")
+		h.fails(t, "export_report", map[string]any{"crawl_id": id, "format": "report_pdf", "file_name": "r"}, "")
 		h.fails(t, "export_report", map[string]any{"crawl_id": id, "format": "findings_markdown", "file_name": "f", "view": "urls"}, "csv, ndjson and xlsx only")
 		h.fails(t, "export_report", map[string]any{"crawl_id": id, "format": "csv", "file_name": "u2", "fields": []string{"nope"}}, "invalid request")
 	})

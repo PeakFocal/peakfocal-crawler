@@ -16,22 +16,23 @@ import (
 	"github.com/cnu/sitewise/internal/service"
 )
 
-// exportFormats are the formats export_report writes. The audit report
-// (report_markdown, report_html) is added in Phase 4.
+// exportFormats are the formats export_report writes, the AI Readiness
+// Audit report (report_markdown, report_html) included.
 func exportFormats() []service.ExportFormat {
 	return []service.ExportFormat{service.ExportCSV, service.ExportNDJSON, service.ExportXLSX, service.ExportMarkdownCorpus,
-		service.ExportPageRecords, service.ExportFindingsMarkdown}
+		service.ExportPageRecords, service.ExportFindingsMarkdown, service.ExportReportMarkdown, service.ExportReportHTML}
 }
 
 // extensions are added to a file name that has none.
 var extensions = map[service.ExportFormat]string{
 	service.ExportCSV: ".csv", service.ExportNDJSON: ".ndjson", service.ExportXLSX: ".xlsx",
 	service.ExportPageRecords: ".ndjson", service.ExportFindingsMarkdown: ".md",
+	service.ExportReportMarkdown: ".md", service.ExportReportHTML: ".html",
 }
 
 type exportIn struct {
 	CrawlID   string   `json:"crawl_id" jsonschema:"The crawl to export."`
-	Format    string   `json:"format" jsonschema:"csv, ndjson or xlsx write rows of a view; markdown_corpus writes one Markdown file per page into a folder; page_records_ndjson writes one structured page record per line; findings_markdown writes every finding as Markdown for a ticket or pull request."`
+	Format    string   `json:"format" jsonschema:"csv, ndjson or xlsx write rows of a view; markdown_corpus writes one Markdown file per page into a folder; page_records_ndjson writes one structured page record per line; findings_markdown writes every finding as Markdown for a ticket or pull request; report_markdown and report_html write the AI Readiness Audit report (score, quick wins, blockers, findings, action list, methodology) as Markdown or as one self-contained HTML file, and the answer carries the score."`
 	FileName  string   `json:"file_name" jsonschema:"Name of the file (or folder, for markdown_corpus) to create in the operator's export directory: letters, digits, dot, dash and underscore only, no path. The format's extension is added when the name does not end with it."`
 	View      string   `json:"view,omitempty" jsonschema:"csv, ndjson and xlsx: the view to export (default urls)."`
 	Filter    []condIn `json:"filter,omitempty" jsonschema:"csv, ndjson and xlsx: conditions that must all hold."`
@@ -47,6 +48,38 @@ type exportOut struct {
 	Path     string `json:"path"`
 	Items    int64  `json:"items"`
 	Bytes    int64  `json:"bytes"`
+	// Score summarises the AI Readiness score of a report export.
+	Score *scoreOut `json:"score,omitempty"`
+}
+
+// scoreOut is the compact score a report export answers with; the
+// report file holds the rest.
+type scoreOut struct {
+	Score         *int          `json:"score"`
+	Withheld      string        `json:"withheld,omitempty"`
+	Coverage      float64       `json:"coverage"`
+	RubricVersion string        `json:"rubric_version"`
+	RubricStatus  string        `json:"rubric_status"`
+	Categories    []categoryOut `json:"categories"`
+	NotAssessed   int           `json:"checks_not_assessed"`
+	Technical     int           `json:"technical_findings"`
+}
+
+type categoryOut struct {
+	ID    string `json:"id"`
+	Score *int   `json:"score"`
+}
+
+func newScoreOut(r *service.ScoreResult) *scoreOut {
+	if r == nil {
+		return nil
+	}
+	out := &scoreOut{Score: r.Score, Withheld: r.Withheld, Coverage: r.Coverage, RubricVersion: r.RubricVersion,
+		RubricStatus: r.RubricStatus, Categories: []categoryOut{}, NotAssessed: len(r.NotAssessed), Technical: r.Technical.Findings}
+	for _, c := range r.Categories {
+		out.Categories = append(out.Categories, categoryOut{ID: c.ID, Score: c.Score})
+	}
+	return out
 }
 
 func (s *Server) addExportTool() error {
@@ -128,7 +161,7 @@ func (s *Server) export(ctx context.Context, in exportIn) ([]byte, error) {
 		return nil, fmt.Errorf("export %s: %w", name, err)
 	}
 	return fit(exportOut{CrawlID: string(id), Format: string(format), FileName: strings.TrimPrefix(res.Path, s.exportDir+string(filepath.Separator)),
-		Path: res.Path, Items: res.Items, Bytes: res.Bytes}, s.opts.MaxResponseBytes, nil)
+		Path: res.Path, Items: res.Items, Bytes: res.Bytes, Score: newScoreOut(res.Score)}, s.opts.MaxResponseBytes, nil)
 }
 
 // addTools registers the six tools.

@@ -71,7 +71,7 @@ Every tool has a JSON schema inferred from a typed Go struct; unknown arguments 
 
 Views of `query`: `urls`, `links`, `images`, `redirects`, `headings`, `hreflang`, `structured_data`, `sitemap`, `duplicates`, `findings`, `finding_urls`, `render`, `render_diff`, `chains`, `agent` (per page: token estimates, Markdown negotiation and parity, usage-preference headers, accessibility counts), `llms_links` and `ai_access` (what each origin's robots.txt says to each AI user agent in the list, with the flags, usage preferences and llms.txt check in a summary on the first page; offset and limit only).
 
-Export formats: `csv`, `ndjson`, `xlsx` (rows of a view), `markdown_corpus` (a folder with one Markdown file per page), `page_records_ndjson` (one page record per line) and `findings_markdown`. The audit report (`report_markdown`, `report_html`) is added to the same enum in Phase 4.
+Export formats: `csv`, `ndjson`, `xlsx` (rows of a view), `markdown_corpus` (a folder with one Markdown file per page), `page_records_ndjson` (one page record per line), `findings_markdown`, and the AI Readiness Audit report as `report_markdown` or `report_html` (one self-contained file). A report export answers with a compact score (overall and per category, coverage, rubric version and status, the number of checks not assessed and of technical findings). The rubric file is operator-only: no tool argument chooses it. The report's generated-at time is the current time unless the server runs with `SOURCE_DATE_EPOCH` set.
 
 ## Defaults for agent crawls
 
