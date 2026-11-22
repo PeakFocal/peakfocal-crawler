@@ -256,7 +256,12 @@ func mdCode(s string) string {
 
 // mdURL prints crawled text (a URL, an observation) as a code span, so it
 // can never turn into Markdown markup, a live link or a mention.
-func mdURL(s string) string { return "`" + mdCode(s) + "`" }
+func mdURL(s string) string {
+	if strings.TrimSpace(s) == "" {
+		return "(none)"
+	}
+	return "`" + mdCode(s) + "`"
+}
 
 // mdCell is mdURL for a table cell: GitHub splits cells on a pipe even
 // inside a code span unless it is escaped.
