@@ -88,7 +88,7 @@ func TestAgentCommands(t *testing.T) {
 func TestCrawlAgentFlags(t *testing.T) {
 	site := fixturesite.NewServer(t, &fixturesite.Options{SlowDelay: 50 * time.Millisecond, OversizeBytes: 300 << 10})
 	file := filepath.Join(t.TempDir(), "off.sitewise")
-	code, _, errOut := runCLI(t, "crawl", site.URL+"/markdown/negotiated", "-o", file, "--max-depth", "0", "--quiet",
+	code, _, errOut := runCLI(t, "crawl", site.URL+"/markdown/negotiated", "-o", file, "--max-depth", "1", "--quiet",
 		"--no-markdown", "--no-markdown-probe", "--no-llms-txt")
 	require.Equal(t, exitOK, code, errOut)
 	assert.Zero(t, site.Hits("/llms.txt"))

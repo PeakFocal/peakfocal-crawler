@@ -139,7 +139,7 @@ func TestAgentChecksOff(t *testing.T) {
 	c.Agent = config.Agent{}
 	c.Store.Markdown = false
 	c.StartURL = site.URL + "/markdown/negotiated"
-	c.Limits.MaxDepth = 0
+	c.Limits.MaxDepth = 1
 	h := newHarness(t, c)
 	require.Equal(t, Completed, h.run(t, t.Context()))
 	row := h.url(t, site.URL+"/markdown/negotiated")
@@ -160,8 +160,7 @@ func TestAgentChecksOff(t *testing.T) {
 func TestRenderedAgentFacts(t *testing.T) {
 	site := fastSite(t, 0)
 	c := fixtureConfig(site)
-	c.StartURL = site.URL + "/a11y/controls"
-	c.Limits.MaxDepth = 0
+	c.Mode, c.URLs = config.ModeList, []string{site.URL + "/a11y/controls"}
 	c.Render.Mode = config.RenderAll
 	tree := render.AXTree{Nodes: []render.AXNode{
 		{ID: "1", Role: "RootWebArea", Name: "Controls", DOM: 1},
