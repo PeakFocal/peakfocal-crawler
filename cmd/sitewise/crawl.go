@@ -47,6 +47,8 @@ type crawlFlags struct {
 	renderTimeout, renderWaitCap, idleWait time.Duration
 	loadMedia, storeRendered, screenshots  bool
 	noSandbox, checkImages                 bool
+
+	noMarkdown, noMarkdownProbe, noLLMsTxt bool
 }
 
 func (f *crawlFlags) register(cmd *cobra.Command) {
@@ -94,6 +96,9 @@ func (f *crawlFlags) register(cmd *cobra.Command) {
 	fl.BoolVar(&f.screenshots, "screenshots", false, "keep a PNG of the viewport of each rendered page")
 	fl.BoolVar(&f.noSandbox, "no-sandbox", false, "run the browser without its sandbox; only for CI running as root (also "+service.EnvNoSandbox+"=1); never stored")
 	fl.BoolVar(&f.checkImages, "check-images", false, "request each image with HEAD for its status and file size")
+	fl.BoolVar(&f.noMarkdown, "no-markdown", false, "do not extract and keep the Markdown of each page's main content")
+	fl.BoolVar(&f.noMarkdownProbe, "no-markdown-probe", false, "do not ask pages for Markdown (Accept: text/markdown, alternates, .md twins)")
+	fl.BoolVar(&f.noLLMsTxt, "no-llms-txt", false, "do not fetch /llms.txt or check the URLs it lists")
 }
 
 func presetNames() string {
@@ -277,6 +282,15 @@ func (f *crawlFlags) applyRender(c *config.CrawlConfig, set func(string) bool) {
 	}
 	if set("check-images") {
 		c.Filters.CheckImages = f.checkImages
+	}
+	if set("no-markdown") {
+		c.Store.Markdown = !f.noMarkdown
+	}
+	if set("no-markdown-probe") {
+		c.Agent.MarkdownProbe = !f.noMarkdownProbe
+	}
+	if set("no-llms-txt") {
+		c.Agent.LLMsTxt = !f.noLLMsTxt
 	}
 	c.Render.NoSandbox = f.noSandbox || os.Getenv(service.EnvNoSandbox) == "1"
 }

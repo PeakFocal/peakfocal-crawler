@@ -154,9 +154,12 @@ func newExportCmd(opts *globalOptions) *cobra.Command {
 	var overwrite bool
 	cmd := &cobra.Command{
 		Use:   "export <file>",
-		Short: "Export a view of a crawl file as CSV, NDJSON or XLSX",
+		Short: "Export a view of a crawl file as CSV, NDJSON or XLSX, or the Markdown corpus or page records",
 		Long: "Write every row of a view that matches the filters, in the given sort order, to a CSV,\n" +
-			"NDJSON or XLSX file. Rows stream from the crawl file, so exports of any size use little memory.",
+			"NDJSON or XLSX file. Rows stream from the crawl file, so exports of any size use little memory.\n\n" +
+			"--format markdown writes the Markdown corpus: one .md file per page with front matter (URL, title,\n" +
+			"crawl date) into a directory. --format pages-ndjson writes one structured page record per line.\n" +
+			"Both ignore the view and filter flags.",
 		Args: usageArgs(cobra.ExactArgs(1)),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			ctx := cmd.Context()
@@ -176,12 +179,25 @@ func newExportCmd(opts *globalOptions) *cobra.Command {
 					format = "csv"
 				}
 			}
-			if format != "csv" && format != "ndjson" && format != "xlsx" {
-				return usageError{fmt.Errorf("--format %q must be csv, ndjson or xlsx", format)}
-			}
-			if output == "" {
-				base := strings.TrimSuffix(args[0], filepath.Ext(args[0]))
-				output = base + "-" + q.view + "." + format
+			svcFormat := service.ExportFormat(format)
+			base := strings.TrimSuffix(args[0], filepath.Ext(args[0]))
+			switch format {
+			case "csv", "ndjson", "xlsx":
+				if output == "" {
+					output = base + "-" + q.view + "." + format
+				}
+			case "markdown":
+				svcFormat = service.ExportMarkdownCorpus
+				if output == "" {
+					output = base + "-markdown"
+				}
+			case "pages-ndjson":
+				svcFormat = service.ExportPageRecords
+				if output == "" {
+					output = base + "-pages.ndjson"
+				}
+			default:
+				return usageError{fmt.Errorf("--format %q must be csv, ndjson, xlsx, markdown or pages-ndjson", format)}
 			}
 			svc := opts.service()
 			id, closeFn, err := openRead(ctx, svc, args[0])
@@ -189,7 +205,7 @@ func newExportCmd(opts *globalOptions) *cobra.Command {
 				return err
 			}
 			defer closeFn()
-			res, err := svc.Export(ctx, id, service.ExportRequest{Format: service.ExportFormat(format), Query: req, Path: output, Overwrite: overwrite})
+			res, err := svc.Export(ctx, id, service.ExportRequest{Format: svcFormat, Query: req, Path: output, Overwrite: overwrite})
 			if err != nil {
 				return mapErr(err)
 			}
@@ -200,13 +216,20 @@ func newExportCmd(opts *globalOptions) *cobra.Command {
 				}
 				return nil
 			}
-			_, _ = fmt.Fprintf(out, "Wrote %d rows to %s\n", res.Items, res.Path)
+			unit := "rows"
+			switch svcFormat {
+			case service.ExportMarkdownCorpus:
+				unit = "Markdown files"
+			case service.ExportPageRecords:
+				unit = "page records"
+			}
+			_, _ = fmt.Fprintf(out, "Wrote %d %s to %s\n", res.Items, unit, res.Path)
 			return nil
 		},
 	}
 	q.register(cmd)
-	cmd.Flags().StringVar(&format, "format", "", "csv, ndjson or xlsx (default from the output extension, else csv)")
-	cmd.Flags().StringVarP(&output, "output", "o", "", "output file (default <crawl file>-<view>.<format>)")
-	cmd.Flags().BoolVar(&overwrite, "overwrite", false, "replace an existing output file")
+	cmd.Flags().StringVar(&format, "format", "", "csv, ndjson, xlsx, markdown (corpus) or pages-ndjson (default from the output extension, else csv)")
+	cmd.Flags().StringVarP(&output, "output", "o", "", "output file, or directory for markdown (default <crawl file>-<view>.<format>)")
+	cmd.Flags().BoolVar(&overwrite, "overwrite", false, "replace an existing output file (markdown: write into a non-empty directory)")
 	return cmd
 }
