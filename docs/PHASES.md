@@ -131,3 +131,42 @@ Verification run on the development machine (Linux x86_64, go1.27.3, golangci-li
 | Bounded crawl stays deterministic | Pass | `service.TestGoldenCrawl` unchanged (no golden regeneration). |
 
 Gaps and follow-ups: a configured proxy is not passed to the browser; the URLs-per-second cap does not apply to subresources; rendering on macOS and Windows and the CLI kill test on Windows are not verified; Linux arm64 download path untested on that platform; the G3 view itself, the accessibility-tree checks and MCP representations are Phase 3; findings and rules are part 2.
+
+## Phase 2b: Findings and the first rules, part 2 of 2 (22 Nov 2026)
+
+Verification run on the development machine (Linux x86_64, go1.27.3, golangci-lint 2.15.0, Chromium 155.0.8059.84 at /usr/bin/chromium): `gofmt -l .` empty; `go vet ./...` and `go vet -tags chrome ./...` clean, also with `GOOS=darwin` and `GOOS=windows`; `golangci-lint run ./...` 0 issues; `CGO_ENABLED=0 go test ./...` all 22 packages with tests pass; the `chrome`-tagged tests of `internal/render`, `internal/crawl` and `cmd/sitewise` pass with Chromium (`SITEWISE_BROWSER=/usr/bin/chromium`); `go test -race` clean for rules, store, analyze, service and crawl.
+
+| Item | Result | Evidence |
+| --- | --- | --- |
+| F1 finding schema, twelve fields | Pass | `rules.Finding` with `Check` (`TestFindingCheck`, `TestFindingJSONHasTwelveFields`); every stored finding of the fixture crawl rebuilds into a valid twelve-field finding (`analyze.TestFixtureFindings`, `service.TestFindings`). Evidence carries a raw, rendered, header, robots, sitemap or response source per item and per URL. |
+| One finding per rule per crawl, naming many URLs; URLs windowed like the grid | Pass | `store.TestPageFindingsInlineAndReplaced`, `store.TestSiteFindingsAndRefresh` (counts, wording, sample in URL order, windowed URLs), `service.TestFindings` (offset and limit, `FindingURLs`, `FindingURLEvidence`), `cmd/sitewise.TestFindingsCommand` (`--urls`). |
+| F2 first 40 rules, each with a rationale link and positive and negative tests | Pass (43 rules) | Catalogue in `internal/rules/catalogue.go`; `rules.TestEveryRuleHasCases` fails if a rule lacks a positive or a negative case; `TestPageRules` and `TestSiteRules` (table-driven, hand-built stored data) plus `TestCleanPageFiresNoPageRule`; end to end, `analyze.TestFixtureFindings` checks where 35 rules fire and where 23 stay quiet on the fixture site, and the JavaScript rules are checked with a fake renderer (`crawl.TestRenderedPagesStoredBesideRaw`) and a real browser (`crawl.TestRenderedFixtureCrawl`, chrome tag). Every rationale link answered 200 on 22 Nov 2026 (one-off curl check; `TestRationaleLinksVerified` ties citations to that list). |
+| No invented rules; no robots.txt guarantee claims | Pass (by review) | Wording checked against the cited pages (decisions log); thresholds documented as defaults; `rules.TestNoRobotsGuarantees`. |
+| F4 configurable thresholds, defaults not facts | Pass | `rules.thresholds` and `rules.disabled` in the crawl configuration; `rules.TestRulesConfigValidation`, `TestRunnerAppliesSettings`, `service.TestInvalidRuleSettings`; a re-run with a changed threshold and a disabled rule (`analyze.TestFixtureFindings`, `service.TestFindings`, `cmd/sitewise.TestFindingsCommand`). |
+| Inline page rules during the crawl; cross-URL rules in the analysis pass | Pass | Page findings are written with each result (`store.TestPageFindingsInlineAndReplaced`; `crawl.TestRenderedPagesStoredBesideRaw`); site rules are the analysis pass's last step (`analyze.TestFixtureFindings`). |
+| Idempotent re-run on an existing crawl file | Pass | `analyze.TestFixtureFindings`: two re-runs give the same rule-to-URL map, per-URL evidence and finding rows as the inline run; `service.TestFindings` (`RerunRules` twice); `crawl.TestRenderedPagesStoredBesideRaw` (rendered data). |
+| `docs/RULES.md` generated; stale doc fails a test | Pass | `go generate ./internal/rules` or `make rules-doc`; `rules.TestRulesDoc`. |
+| CLI `findings`: severity, category, rule, URL filters, offset and limit, `--json` | Pass | `cmd/sitewise.TestFindingsCommand`. |
+| `findings --urls <finding id>` with the grid's windowing | Pass | `cmd/sitewise.TestFindingsCommand` (JSON, text and Markdown). |
+| F10 Markdown output (**Proposed**) | Pass (implemented as Proposed) | `findings --format md`; `cmd/sitewise.TestFindingsCommand`. |
+| Exit code 3 with `--fail-on` on `crawl`, `resume` and `findings` | Pass | `cmd/sitewise.TestCrawlQueryExport` (crawl `--fail-on warning` now exits 3), `TestFindingsCommand` (crawl `--fail-on error` and findings `--fail-on` exit 3), `TestResumeFailOn` (resume exits 3; a page with only notices passes `--fail-on error`). |
+| `query` has a findings view | Pass | `findings` and `finding_urls` views (with `severity_rank`, `title`, `observed`); `cmd/sitewise.TestFindingsCommand`. |
+| Mixed content with an HTTPS fixture | Deferred | Not built; reasons in the decisions log (subresource capture needed, images auto-upgraded by browsers). Phase 4. |
+| Throughput with inline rules | Pass | `crawl.TestThroughput`: about 1,195 URLs/s (bar 100). |
+
+Gaps and follow-ups: MIXED_CONTENT and the structured-data "common type with none" rule (Phase 4); the AI access rules (Phase 3); the rendered-HTML-only fixes noted in Phase 2a remain.
+
+## Phase 2 exit checklist (whole phase, 2a and 2b)
+
+| Exit criterion (ROADMAP Phase 2) | Result | Evidence |
+| --- | --- | --- |
+| R1 to R9 (R10 and R11 are P1) | Pass on Linux (R9 not verifiable on macOS and Windows) | Phase 2a table; R10 and R11 also done. |
+| D5 to D7 | Pass | Phase 2a table. |
+| A1 to A5 (A6 is P1); G3 data | Pass | Phase 2a table; A6 also done. |
+| F1 finding schema, F2 first 40 rules with rationale links and positive and negative tests, F4 configurable thresholds | Pass | Phase 2b table: 43 rules. |
+| E2 XLSX with a streaming writer | Pass | Phase 2a table. |
+| F10 Markdown output from `findings` (Proposed) | Pass, as Proposed | Phase 2b table. |
+| Fixture JavaScript pages produce correct rendered fields and diffs | Pass | `crawl.TestRenderedFixtureCrawl` (real browser) and the JavaScript rules on its output. |
+| Every rule has passing positive and negative tests | Pass | `rules.TestEveryRuleHasCases`, `TestPageRules`, `TestSiteRules`, `analyze.TestFixtureFindings`. |
+| No Chromium process survives a stop or a crash | Pass on Linux; not verifiable on macOS and Windows here | `render.TestPoolLeavesNoProcess`, `cmd/sitewise.TestNoBrowserSurvivesTheCLI` (chrome tag, re-run in this phase with Chromium). |
+| CLI `findings`, `browser` | Pass | `cmd/sitewise.TestFindingsCommand`, `TestBrowserCommands`. |
