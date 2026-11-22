@@ -62,7 +62,9 @@ type CheckResult struct {
 	Population int64  `json:"population,omitempty"`
 	Reason     string `json:"reason,omitempty"`
 	// Gain estimates the overall score points regained by fixing the
-	// finding (0 when the category or the score is not shown).
+	// finding, to two decimals (0 when the category or the score is not
+	// shown). Earned is rounded to two decimals too; the sums use the
+	// unrounded values.
 	Gain float64 `json:"gain"`
 }
 
@@ -107,6 +109,9 @@ type Result struct {
 
 // round1 rounds to one decimal so results print the same everywhere.
 func round1(v float64) float64 { return math.Round(v*10) / 10 }
+
+// round2 rounds to two decimals; sums use the unrounded values.
+func round2(v float64) float64 { return math.Round(v*100) / 100 }
 
 func roundInt(v float64) *int {
 	n := int(math.Round(v))
@@ -153,6 +158,7 @@ func Compute(r *Rubric, f Facts, findings []FindingCount) Result {
 				cr.assessedPoints += k.Points
 				cr.earned += ck.Earned
 				cr.Assessed++
+				ck.Earned = round2(ck.Earned)
 			} else {
 				res.NotAssessed = append(res.NotAssessed, ck)
 			}
@@ -201,7 +207,7 @@ func Compute(r *Rubric, f Facts, findings []FindingCount) Result {
 			if ck.Status == StatusNotAssessed {
 				continue
 			}
-			ck.Gain = round1((ck.Points - ck.Earned) / cr.assessedPoints * 100 * cr.Weight / sumW)
+			ck.Gain = round2((ck.Points - ck.Earned) / cr.assessedPoints * 100 * cr.Weight / sumW)
 		}
 	}
 	return res
@@ -245,7 +251,7 @@ func check(k Check, category string, f Facts, affected int64) CheckResult {
 			return notAssessed(populationText(k.Population))
 		}
 		share := math.Min(1, float64(affected)/float64(pop))
-		ck.Earned = round1(k.Points * (1 - share))
+		ck.Earned = k.Points * (1 - share)
 	}
 	switch {
 	case affected == 0:
@@ -323,7 +329,7 @@ func tierRank(t string) int {
 
 // Prioritise orders findings for the action list. The order is total and
 // uses no clock or randomness: tier (blockers, quick wins, the rest),
-// then estimated score gain (higher first, compared in tenths), impact
+// then estimated score gain (higher first, in hundredths), impact
 // (higher first), effort (lower first), severity (higher first), URL
 // count (more first) and rule id.
 func Prioritise(items []Item, res Result) []Action {
@@ -338,7 +344,7 @@ func Prioritise(items []Item, res Result) []Action {
 	slices.SortStableFunc(out, func(a, b Action) int {
 		return cmp.Or(
 			cmp.Compare(tierRank(a.Tier), tierRank(b.Tier)),
-			cmp.Compare(int64(math.Round(b.Gain*10)), int64(math.Round(a.Gain*10))),
+			cmp.Compare(int64(math.Round(b.Gain*100)), int64(math.Round(a.Gain*100))),
 			cmp.Compare(b.Impact.Rank(), a.Impact.Rank()),
 			cmp.Compare(a.Effort.Rank(), b.Effort.Rank()),
 			cmp.Compare(b.Severity.Rank(), a.Severity.Rank()),
