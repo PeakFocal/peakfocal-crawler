@@ -7,7 +7,7 @@ No telemetry, no analytics, no crash reports and no calls home. These are every 
 | Connection | When | Who it reaches |
 | --- | --- | --- |
 | Crawl requests: pages, robots.txt, sitemaps, redirects, external links (status only), image checks if turned on, the Markdown probe and `/llms.txt` | Only during a crawl you start | The sites you crawl, through your proxy if you set one, within the network policy |
-| The rendering browser's requests | Only with rendering on | The crawled sites, filtered by robots.txt and the network policy; images, fonts and media blocked by default |
+| The rendering browser's requests | Only with rendering on | The crawled sites, filtered by robots.txt and the network policy; images, fonts and media blocked by default; the browser connects directly, not through a configured proxy |
 | Browser download | Only `sitewise browser install --yes` | Google's Chrome for Testing: the version list at `googlechromelabs.github.io` and the HTTPS download address it names |
 | Inferred assessments | Only `sitewise assess --llm` with your API key | The Anthropic API (`api.anthropic.com`): the main-content Markdown of the sampled pages; `--dry-run` shows exactly what would be sent. Every page sent is recorded in the crawl file |
 | Update check | Desktop app only, once at start, when the setting is on and the build has a release address | GitHub's API (`api.github.com`): one request for the latest release; GitHub sees your IP address and the app's version |
