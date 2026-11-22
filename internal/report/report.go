@@ -97,6 +97,9 @@ type Finding struct {
 // page (Phase 4b): what was sent, the SHA-256 of the exact request, when,
 // which model answered and the outcome.
 type ContentSent struct {
+	// Run numbers the run in the send log, with its status.
+	Run       string
+	Provider  string
 	URL       string
 	What      string
 	InputHash string
@@ -119,7 +122,12 @@ type Inferred struct {
 	// Findings are the inferred findings, each naming one URL, in URL
 	// order; their text comes from the model and is printed escaped.
 	Findings []rules.Finding
-	Sent     []ContentSent
+	// Sent is the whole send log: every page sent in every run.
+	Sent []ContentSent
+	// Runs counts the runs in the send log; KeptStatus is the status of
+	// the run whose findings are shown ("" when none is kept).
+	Runs       int
+	KeptStatus string
 }
 
 // Input is everything a report is built from.

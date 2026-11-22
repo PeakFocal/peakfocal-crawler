@@ -166,7 +166,8 @@ func TestAssessEndToEnd(t *testing.T) {
 	plain, err := l.Report(t.Context(), id, ReportRequest{MarkdownPath: filepath.Join(dir, "plain.md"), Options: ReportOptions{GeneratedAt: fixedTime}})
 	require.NoError(t, err)
 	md := readFile(t, filepath.Join(dir, "plain.md"))
-	assert.Contains(t, md, "which this report leaves out")
+	assert.Contains(t, md, "This report leaves those inferred (LLM) assessments")
+	assert.Contains(t, md, "1 run that sent page content (3 page requests) to anthropic")
 	assert.NotContains(t, md, "Summary of entity")
 	with, err := l.Report(t.Context(), id, ReportRequest{MarkdownPath: filepath.Join(dir, "with.md"), HTMLPath: filepath.Join(dir, "with.html"),
 		Options: ReportOptions{GeneratedAt: fixedTime, IncludeAssessments: true}})
@@ -268,6 +269,25 @@ func TestAssessNeedsKeyAndWritableFile(t *testing.T) {
 	inf, err := l.Findings(t.Context(), id, FindingFilter{Kind: KindInferred, Limit: 1})
 	require.NoError(t, err)
 	assert.Zero(t, inf.Total)
+
+	// The page was sent all the same: the report must say so, with or
+	// without the assessments, and never claim nothing was sent.
+	dir := t.TempDir()
+	_, err = l.Report(t.Context(), id, ReportRequest{MarkdownPath: filepath.Join(dir, "plain.md"), Options: ReportOptions{GeneratedAt: fixedTime}})
+	require.NoError(t, err)
+	_, err = l.Report(t.Context(), id, ReportRequest{MarkdownPath: filepath.Join(dir, "with.md"),
+		Options: ReportOptions{GeneratedAt: fixedTime, IncludeAssessments: true}})
+	require.NoError(t, err)
+	plain, with := readFile(t, filepath.Join(dir, "plain.md")), readFile(t, filepath.Join(dir, "with.md"))
+	for _, md := range []string{plain, with} {
+		assert.NotContains(t, md, "No page content was sent")
+		assert.NotContains(t, md, "no page content was sent")
+	}
+	assert.Contains(t, plain, "1 run that sent page content (1 page request) to anthropic")
+	assert.Contains(t, with, "No run kept an assessment")
+	assert.Contains(t, with, "1 (failed)")
+	assert.Contains(t, with, "Page content sent to anthropic")
+	assert.NotContains(t, plain+with, fakeKey)
 
 	// Read-only files can be dry-run but not assessed.
 	h, err := l.get(id)

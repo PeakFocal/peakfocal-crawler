@@ -10,6 +10,7 @@ import (
 	"net/http"
 	"slices"
 	"strconv"
+	"strings"
 	"time"
 
 	"github.com/cnu/sitewise/internal/assess"
@@ -270,26 +271,36 @@ func (l *Local) Assess(ctx context.Context, id CrawlID, req AssessRequest) (Asse
 	res.NotSent = out.NotSent
 	res.InputTokens, res.OutputTokens = out.InputTokens, out.OutputTokens
 	res.Assessed, res.Rejected = out.Assessed(), out.Rejected()
-	if res.Assessed == 0 {
-		// Nothing to keep: a run that failed on every page must not wipe
-		// a good earlier run.
-		res.Note = "no assessment was kept, so the stored assessments (if any) were left as they were"
-		if runErr != nil {
-			return res, fmt.Errorf("assess: %w", runErr)
+	status := "complete"
+	switch {
+	case runErr != nil && ctx.Err() != nil:
+		status = "interrupted"
+	case runErr != nil:
+		status = "failed"
+	}
+	if len(out.Pages) > 0 {
+		// Every run that sent anything is logged, whatever it kept, so
+		// the report can disclose it. Assessments replace the stored ones
+		// only when the run kept some: a run that failed on every page
+		// never wipes a good earlier run. An interrupted or failed run
+		// that kept some does replace them (it is recorded as such).
+		replace := res.Assessed > 0
+		op, err := assessmentOp(out, status, replace)
+		if err != nil {
+			return res, err
 		}
-		return res, nil
+		if err := h.w.Exec(context.WithoutCancel(ctx), op); err != nil {
+			return res, fmt.Errorf("assess: store: %w", err)
+		}
+		res.Stored = replace
 	}
-	op, err := assessmentOp(out)
-	if err != nil {
-		return res, err
+	switch {
+	case res.Assessed == 0:
+		res.Note = "no assessment was kept, so the stored assessments (if any) were left as they were; the pages sent are recorded"
+	case runErr != nil:
+		res.Note = fmt.Sprintf("the run was %s: the %d assessments answered before it ended were stored", status, res.Assessed)
 	}
-	// An interrupted run still stores what was answered (and paid for).
-	if err := h.w.Exec(context.WithoutCancel(ctx), op); err != nil {
-		return res, fmt.Errorf("assess: store: %w", err)
-	}
-	res.Stored = true
 	if runErr != nil {
-		res.Note = fmt.Sprintf("interrupted: the %d assessments answered before the interruption were stored", res.Assessed)
 		return res, fmt.Errorf("assess: %w", runErr)
 	}
 	return res, nil
@@ -315,14 +326,14 @@ type runSettings struct {
 
 // assessmentOp turns a finished run into the store operation that
 // replaces the stored one.
-func assessmentOp(out *assess.Result) (store.ReplaceAssessments, error) {
+func assessmentOp(out *assess.Result, status string, replace bool) (store.SaveAssessmentRun, error) {
 	settings, err := json.Marshal(runSettings{Limits: out.Limits, Model: out.Model})
 	if err != nil {
-		return store.ReplaceAssessments{}, fmt.Errorf("assess: %w", err)
+		return store.SaveAssessmentRun{}, fmt.Errorf("assess: %w", err)
 	}
-	op := store.ReplaceAssessments{Run: store.AssessmentRun{Provider: out.Provider, Model: out.Model, PromptVersion: out.PromptVersion,
+	op := store.SaveAssessmentRun{Run: store.AssessmentRun{Provider: out.Provider, Model: out.Model, PromptVersion: out.PromptVersion,
 		StartedAt: out.StartedAt.UnixMilli(), EndedAt: max(out.EndedAt.UnixMilli(), out.StartedAt.UnixMilli()), Settings: string(settings),
-		InputTokens: out.InputTokens, OutputTokens: out.OutputTokens}}
+		InputTokens: out.InputTokens, OutputTokens: out.OutputTokens, Status: status}, ReplaceFindings: replace}
 	for _, p := range out.Pages {
 		op.Inputs = append(op.Inputs, store.AssessmentInput{URLID: p.URLID, What: p.What(), Chars: p.Chars, Truncated: p.Truncated,
 			InputHash: p.InputHash, SentAt: p.SentAt.UnixMilli(), Model: p.Model, Outcome: p.Outcome})
@@ -334,6 +345,9 @@ func assessmentOp(out *assess.Result) (store.ReplaceAssessments, error) {
 			InputHash: p.InputHash, AssessedAt: p.SentAt.UTC().Format(time.RFC3339)})
 		if err != nil {
 			return op, fmt.Errorf("assess: %w", err)
+		}
+		if !replace {
+			continue
 		}
 		for _, a := range p.Assessments {
 			f := a.Finding(p.URL)
@@ -359,21 +373,42 @@ func assessmentOp(out *assess.Result) (store.ReplaceAssessments, error) {
 	return op, nil
 }
 
-// inferredSection reads the stored run for the report: the section when
-// include is set, otherwise a note naming the stored run ("" when none).
+// inferredSection reads the send log and the stored assessments for the
+// report: the section when include is set, otherwise a note naming what
+// the file records ("" when no run ever sent anything).
 func inferredSection(ctx context.Context, st *store.Store, include bool) (*report.Inferred, string, error) {
-	run, err := st.Assessment(ctx)
-	if err != nil || run == nil {
+	runs, err := st.AssessmentRuns(ctx)
+	if err != nil || len(runs) == 0 {
 		return nil, "", err
 	}
-	if !include {
-		return nil, fmt.Sprintf("provider %s (model %s, prompt version %s)", run.Provider, run.Model, run.PromptVersion), nil
+	main := runs[len(runs)-1]
+	for _, r := range runs {
+		if r.FindingsKept {
+			main = r
+		}
 	}
-	inf := &report.Inferred{Provider: run.Provider, Model: run.Model, PromptVersion: run.PromptVersion,
-		StartedAt: time.UnixMilli(run.StartedAt).UTC().Format(time.RFC3339), EndedAt: time.UnixMilli(run.EndedAt).UTC().Format(time.RFC3339),
-		Findings: []rules.Finding{}, Sent: []report.ContentSent{}}
+	providers := []string{}
+	pages := 0
+	for _, r := range runs {
+		if !slices.Contains(providers, r.Provider) {
+			providers = append(providers, r.Provider)
+		}
+		pages += len(r.Inputs)
+	}
+	slices.Sort(providers)
+	if !include {
+		return nil, fmt.Sprintf("%s that sent page content (%s) to %s; latest model %s, prompt version %s",
+			countText(len(runs), "run", "runs"), countText(pages, "page request", "page requests"), strings.Join(providers, ", "),
+			runs[len(runs)-1].Model, runs[len(runs)-1].PromptVersion), nil
+	}
+	inf := &report.Inferred{Provider: main.Provider, Model: main.Model, PromptVersion: main.PromptVersion,
+		StartedAt: msRFC(main.StartedAt), EndedAt: msRFC(main.EndedAt), Findings: []rules.Finding{}, Sent: []report.ContentSent{},
+		Runs: len(runs), KeptStatus: ""}
+	if main.FindingsKept {
+		inf.KeptStatus = main.Status
+	}
 	var settings map[string]any
-	if json.Unmarshal([]byte(run.Settings), &settings) == nil {
+	if json.Unmarshal([]byte(main.Settings), &settings) == nil {
 		for k, v := range settings {
 			s := fmt.Sprint(v)
 			if f, ok := v.(float64); ok {
@@ -383,9 +418,11 @@ func inferredSection(ctx context.Context, st *store.Store, include bool) (*repor
 		}
 		slices.Sort(inf.Settings)
 	}
-	for _, in := range run.Inputs {
-		inf.Sent = append(inf.Sent, report.ContentSent{URL: in.URL, What: in.What, InputHash: in.InputHash,
-			SentAt: time.UnixMilli(in.SentAt).UTC().Format(time.RFC3339), Model: in.Model, Outcome: in.Outcome})
+	for i, r := range runs {
+		for _, in := range r.Inputs {
+			inf.Sent = append(inf.Sent, report.ContentSent{Run: fmt.Sprintf("%d (%s)", i+1, r.Status), Provider: r.Provider, URL: in.URL,
+				What: in.What, InputHash: in.InputHash, SentAt: msRFC(in.SentAt), Model: in.Model, Outcome: in.Outcome})
+		}
 	}
 	for off := 0; ; {
 		rows, total, err := st.Findings(ctx, store.FindingQuery{Kind: string(rules.KindInferred), Offset: off, Limit: 500})
@@ -409,4 +446,13 @@ func inferredSection(ctx context.Context, st *store.Store, include bool) (*repor
 		}
 	}
 	return inf, "", nil
+}
+
+func msRFC(ms int64) string { return time.UnixMilli(ms).UTC().Format(time.RFC3339) }
+
+func countText(n int, one, many string) string {
+	if n == 1 {
+		return "1 " + one
+	}
+	return strconv.Itoa(n) + " " + many
 }

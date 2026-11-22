@@ -116,6 +116,7 @@ const reportHTML = `<!DOCTYPE html>
 <section aria-labelledby="inferred">
 <h2 id="inferred">5. Inferred assessments</h2>
 {{if .Inferred}}{{with .Inferred}}<p>{{inferredintro .}}</p>
+{{with kept .}}<p>{{.}}</p>{{end}}
 {{if .Settings}}<p>Limits: {{range $i, $s := .Settings}}{{if $i}}, {{end}}{{$s}}{{end}}.</p>{{end}}
 <h3>Assessments</h3>
 {{if .Findings}}{{range .Findings}}<div class="finding sev-{{.Severity}}">
@@ -129,9 +130,9 @@ const reportHTML = `<!DOCTYPE html>
 </dl></div>
 {{end}}{{else}}<p>No assessment was kept.</p>{{end}}
 <h3>Content sent to the provider</h3>
-{{if .Sent}}<table><caption>Page content sent to {{.Provider}}</caption>
-<thead><tr><th scope="col">URL</th><th scope="col">Content sent</th><th scope="col">Input SHA-256</th><th scope="col">Sent at</th><th scope="col">Model</th><th scope="col">Outcome</th></tr></thead><tbody>
-{{range .Sent}}<tr><td><code>{{.URL}}</code></td><td>{{.What}}</td><td><code>{{.InputHash}}</code></td><td>{{.SentAt}}</td><td><code>{{.Model}}</code></td><td>{{.Outcome}}</td></tr>
+{{if .Sent}}<table><caption>Page content sent to LLM providers</caption>
+<thead><tr><th scope="col">Run</th><th scope="col">Provider</th><th scope="col">URL</th><th scope="col">Content sent</th><th scope="col">Input SHA-256</th><th scope="col">Sent at</th><th scope="col">Model</th><th scope="col">Outcome</th></tr></thead><tbody>
+{{range .Sent}}<tr><td>{{.Run}}</td><td>{{.Provider}}</td><td><code>{{.URL}}</code></td><td>{{.What}}</td><td><code>{{.InputHash}}</code></td><td>{{.SentAt}}</td><td><code>{{.Model}}</code></td><td>{{.Outcome}}</td></tr>
 {{end}}</tbody></table>{{else}}<p>No page content was sent.</p>{{end}}{{end}}
 {{else if .InferredStored}}<p>{{omitted .InferredStored}}</p>
 {{else}}<p>Not enabled. Inferred (LLM) assessments are optional, off by default and need the operator's own API key; none was configured for this report, so no page content was sent to any LLM provider. They never change the score.</p>{{end}}
@@ -262,6 +263,7 @@ func newTemplate(r *Report) (*template.Template, error) {
 		},
 		"checknote":     CheckNote,
 		"inferredintro": InferredIntro,
+		"kept":          KeptText,
 		"omitted":       InferredOmittedText,
 		"confidence":    ConfidenceText,
 		"firsturl":      firstURL,

@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"io"
 	"math"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -243,17 +244,24 @@ func (r *Report) LLMRecord() []string {
 	if len(inf.Sent) == 0 {
 		out = append(out, "No page content was sent.")
 	} else {
-		out = append(out, fmt.Sprintf("Page content sent to %s: the main-content Markdown, URL and title of %s, each listed in section 5 with the SHA-256 of the exact request. Nothing else from the crawl was sent, and the API key is never stored in the crawl file or in this report.",
-			inf.Provider, plural(int64(len(inf.Sent)), "page", "pages")))
+		var providers []string
+		for _, s := range inf.Sent {
+			if !slices.Contains(providers, s.Provider) {
+				providers = append(providers, s.Provider)
+			}
+		}
+		slices.Sort(providers)
+		out = append(out, fmt.Sprintf("Page content sent to %s: the main-content Markdown, URL and title of a page, %s in %s, each listed in section 5 with the SHA-256 of the exact request. Nothing else from the crawl was sent, and the API key is never stored in the crawl file or in this report.",
+			strings.Join(providers, ", "), plural(int64(len(inf.Sent)), "page request", "page requests"), plural(int64(max(inf.Runs, 1)), "run", "runs")))
 	}
 	out = append(out, "The score and every other section are computed from deterministic checks only; the inferred assessments never change them.")
 	return out
 }
 
-// InferredOmittedText says that the crawl file holds inferred assessments
-// this report leaves out.
+// InferredOmittedText says that the crawl file records inferred
+// assessments this report leaves out; by describes the send log.
 func InferredOmittedText(by string) string {
-	return "The crawl file holds inferred (LLM) assessments from " + by + ", which this report leaves out; generate the report with the option to include assessments to show them and the page content that was sent. They never change the score."
+	return "The crawl file records " + by + ". This report leaves those inferred (LLM) assessments and the record of what was sent out; generate the report with the option to include assessments to show them. They never change the score."
 }
 
 // InferredIntro introduces the inferred section.
@@ -262,6 +270,18 @@ func InferredIntro(inf *Inferred) string {
 		"These assessments are opinions, not crawl facts. They are reported apart from the findings, never change the score, can differ between runs and models, "+
 		"and each one quotes the passages of the page text it relied on (quotes that were not a verbatim part of the text sent were discarded).",
 		inf.Provider, inf.Model, inf.PromptVersion, orNone(inf.StartedAt), orNone(inf.EndedAt))
+}
+
+// KeptText says which run the assessments shown come from when that is
+// worth saying: none kept, or a run that did not complete.
+func KeptText(inf *Inferred) string {
+	switch {
+	case inf.KeptStatus == "" && inf.Runs > 0:
+		return "No run kept an assessment; the table below still lists every page that was sent."
+	case inf.KeptStatus != "" && inf.KeptStatus != "complete":
+		return "The assessments shown come from a run that was " + inf.KeptStatus + " before it reached every planned page."
+	}
+	return ""
 }
 
 // ConfidenceText prints an inferred finding's confidence.
@@ -275,6 +295,9 @@ func ConfidenceText(c *float64) string {
 func writeInferred(b *strings.Builder, inf *Inferred) {
 	p := func(format string, args ...any) { fmt.Fprintf(b, format, args...) }
 	p("%s\n", MarkdownText(InferredIntro(inf)))
+	if s := KeptText(inf); s != "" {
+		p("\n%s\n", MarkdownText(s))
+	}
 	if len(inf.Settings) > 0 {
 		p("\nLimits: %s.\n", MarkdownText(strings.Join(inf.Settings, ", ")))
 	}
@@ -301,10 +324,10 @@ func writeInferred(b *strings.Builder, inf *Inferred) {
 		p("No page content was sent.\n")
 		return
 	}
-	p("| URL | Content sent | Input SHA-256 | Sent at | Model | Outcome |\n| --- | --- | --- | --- | --- | --- |\n")
+	p("| Run | Provider | URL | Content sent | Input SHA-256 | Sent at | Model | Outcome |\n| --- | --- | --- | --- | --- | --- | --- | --- |\n")
 	for _, s := range inf.Sent {
-		p("| %s | %s | %s | %s | %s | %s |\n", MarkdownCell(s.URL), MarkdownText(s.What), MarkdownCell(s.InputHash), MarkdownText(orNone(s.SentAt)),
-			MarkdownCell(s.Model), MarkdownText(s.Outcome))
+		p("| %s | %s | %s | %s | %s | %s | %s | %s |\n", MarkdownText(s.Run), MarkdownText(s.Provider), MarkdownCell(s.URL), MarkdownText(s.What),
+			MarkdownCell(s.InputHash), MarkdownText(orNone(s.SentAt)), MarkdownCell(s.Model), MarkdownText(s.Outcome))
 	}
 }
 

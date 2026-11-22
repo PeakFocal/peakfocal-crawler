@@ -261,9 +261,9 @@ func fatal(err error) bool {
 }
 
 // Run sends the planned pages one at a time. It stops at the first error
-// that would fail every page (returned as the error with a nil result:
-// nothing to store) and when ctx ends (returned with the pages answered
-// so far); other failures are recorded per page.
+// that would fail every page and when ctx ends, returning the error with
+// the pages sent so far (so the caller can record what was sent and keep
+// what was answered); other failures are recorded per page.
 func Run(ctx context.Context, p llm.Provider, plan *Plan, o RunOptions) (*Result, error) {
 	now := o.Now
 	if now == nil {
@@ -303,7 +303,11 @@ func Run(ctx context.Context, p llm.Provider, plan *Plan, o RunOptions) (*Result
 					return res, fmt.Errorf("assessments interrupted: %w", ctx.Err())
 				}
 				if fatal(err) {
-					return nil, err
+					// The request was sent: record the page, then stop.
+					pr.Outcome = "error: " + cutText(err.Error(), 300)
+					res.Pages = append(res.Pages, pr)
+					res.EndedAt = now().UTC()
+					return res, err
 				}
 				pr.Outcome = "error: " + cutText(err.Error(), 300)
 				break

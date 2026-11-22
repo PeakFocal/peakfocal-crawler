@@ -138,7 +138,7 @@ func TestAssessCommand(t *testing.T) {
 	assert.Contains(t, string(with), "INFERRED\\_ENTITY\\_CLARITY")
 	after, err := os.ReadFile(filepath.Join(dir, "after.md"))
 	require.NoError(t, err)
-	assert.Contains(t, string(after), "which this report leaves out")
+	assert.Contains(t, string(after), "This report leaves those inferred")
 	crawl, err := os.ReadFile(file)
 	require.NoError(t, err)
 	assert.NotContains(t, string(crawl), cliFakeKey)

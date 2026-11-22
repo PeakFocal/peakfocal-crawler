@@ -314,11 +314,14 @@ func TestRun(t *testing.T) {
 			plan, err := NewPlan(p, []Page{page(0, pageText), page(1, pageText)}, Limits{})
 			require.NoError(t, err)
 			f := &fake{fn: func(int, llm.Request) (llm.Response, error) { return llm.Response{}, ferr }}
-			_, err = Run(t.Context(), f, plan, RunOptions{})
+			res, err := Run(t.Context(), f, plan, RunOptions{})
 			require.Error(t, err)
 			var se *llm.StatusError
 			assert.True(t, errors.Is(err, llm.ErrNoKey) || errors.As(err, &se))
 			assert.Equal(t, 1, f.calls)
+			require.NotNil(t, res)
+			require.Len(t, res.Pages, 1, "the page that was sent is reported")
+			assert.Contains(t, res.Pages[0].Outcome, "error:")
 		})
 	}
 	t.Run("cancelled", func(t *testing.T) {

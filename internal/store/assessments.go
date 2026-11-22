@@ -11,11 +11,13 @@ import (
 	"strings"
 )
 
-// Inferred assessments (Phase 4b, schema 6). A run replaces every
-// inferred finding and the record of the previous run in one
-// transaction, so the file always holds one consistent run. Deterministic
-// findings are never touched here, and the rule operations (ClearFindings,
-// RefreshFindings, page results) never touch inferred ones.
+// Inferred assessments (Phase 4b, schema 6). Every run that sent page
+// content is appended to the send log (llm_runs, llm_inputs), which is
+// never pruned, so the report can disclose everything sent. A run that
+// kept assessments also replaces every stored inferred finding, in the
+// same transaction. Deterministic findings are never touched here, and
+// the rule operations (ClearFindings, RefreshFindings, page results)
+// never touch inferred ones.
 
 // AssessmentRun is one run of the inferred assessments.
 type AssessmentRun struct {
@@ -29,6 +31,10 @@ type AssessmentRun struct {
 	Settings     string
 	InputTokens  int64
 	OutputTokens int64
+	// Status is complete, interrupted or failed.
+	Status string
+	// FindingsKept is set on the run whose findings are the stored ones.
+	FindingsKept bool
 }
 
 func (r AssessmentRun) validate() error {
@@ -39,6 +45,8 @@ func (r AssessmentRun) validate() error {
 		return errors.New("assessment run: start and end times are required")
 	case r.Settings != "" && !json.Valid([]byte(r.Settings)):
 		return errors.New("assessment run: settings are not JSON")
+	case r.Status != "" && r.Status != "complete" && r.Status != "interrupted" && r.Status != "failed":
+		return fmt.Errorf("assessment run: status %q", r.Status)
 	}
 	return nil
 }
@@ -101,15 +109,18 @@ func (f InferredFinding) validate() error {
 	return nil
 }
 
-// ReplaceAssessments stores a run of the inferred assessments in place of
-// any earlier one.
-type ReplaceAssessments struct {
-	Run      AssessmentRun
-	Inputs   []AssessmentInput
-	Findings []InferredFinding
+// SaveAssessmentRun appends a run and the pages it sent to the send log
+// and, with ReplaceFindings, replaces every stored inferred finding with
+// Findings (the run kept assessments). Without it the stored findings
+// stay as they are.
+type SaveAssessmentRun struct {
+	Run             AssessmentRun
+	Inputs          []AssessmentInput
+	Findings        []InferredFinding
+	ReplaceFindings bool
 }
 
-func (o ReplaceAssessments) apply(ctx context.Context, tx *sql.Tx) error {
+func (o SaveAssessmentRun) apply(ctx context.Context, tx *sql.Tx) error {
 	if err := o.Run.validate(); err != nil {
 		return err
 	}
@@ -123,17 +134,27 @@ func (o ReplaceAssessments) apply(ctx context.Context, tx *sql.Tx) error {
 			return err
 		}
 	}
-	if err := deleteAssessments(ctx, tx); err != nil {
-		return err
+	if len(o.Findings) > 0 && !o.ReplaceFindings {
+		return errors.New("assessment run: findings are stored only with ReplaceFindings")
 	}
 	settings := o.Run.Settings
 	if settings == "" {
 		settings = "{}"
 	}
+	status := o.Run.Status
+	if status == "" {
+		status = "complete"
+	}
+	if o.ReplaceFindings {
+		if err := clearInferred(ctx, tx); err != nil {
+			return err
+		}
+	}
 	var runID int64
 	if err := tx.QueryRowContext(ctx, `INSERT INTO llm_runs(provider, model, prompt_version, started_at, ended_at, settings,
-		input_tokens, output_tokens) VALUES (?, ?, ?, ?, ?, ?, ?, ?) RETURNING id`, o.Run.Provider, o.Run.Model, o.Run.PromptVersion,
-		o.Run.StartedAt, o.Run.EndedAt, settings, o.Run.InputTokens, o.Run.OutputTokens).Scan(&runID); err != nil {
+		input_tokens, output_tokens, status, findings_kept) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING id`, o.Run.Provider, o.Run.Model,
+		o.Run.PromptVersion, o.Run.StartedAt, o.Run.EndedAt, settings, o.Run.InputTokens, o.Run.OutputTokens, status,
+		b2i(o.ReplaceFindings)).Scan(&runID); err != nil {
 		return fmt.Errorf("assessment run: %w", err)
 	}
 	for _, in := range o.Inputs {
@@ -161,22 +182,21 @@ func (o ReplaceAssessments) apply(ctx context.Context, tx *sql.Tx) error {
 	return nil
 }
 
-// ClearAssessments removes every inferred finding and the run record.
+// ClearAssessments removes every inferred finding. The send log stays:
+// what was sent to a provider remains on record.
 type ClearAssessments struct{}
 
-func (ClearAssessments) apply(ctx context.Context, tx *sql.Tx) error {
-	return deleteAssessments(ctx, tx)
-}
+func (ClearAssessments) apply(ctx context.Context, tx *sql.Tx) error { return clearInferred(ctx, tx) }
 
-func deleteAssessments(ctx context.Context, tx *sql.Tx) error {
+func clearInferred(ctx context.Context, tx *sql.Tx) error {
 	if _, err := tx.ExecContext(ctx, "DELETE FROM finding_urls WHERE finding_id IN (SELECT id FROM findings WHERE kind = 'inferred')"); err != nil {
 		return fmt.Errorf("clear inferred findings: %w", err)
 	}
 	if _, err := tx.ExecContext(ctx, "DELETE FROM findings WHERE kind = 'inferred'"); err != nil {
 		return fmt.Errorf("clear inferred findings: %w", err)
 	}
-	if _, err := tx.ExecContext(ctx, "DELETE FROM llm_runs"); err != nil {
-		return fmt.Errorf("clear assessment runs: %w", err)
+	if _, err := tx.ExecContext(ctx, "UPDATE llm_runs SET findings_kept = 0"); err != nil {
+		return fmt.Errorf("clear inferred findings: %w", err)
 	}
 	return nil
 }
@@ -194,36 +214,58 @@ type AssessmentRunRow struct {
 	Inputs []AssessmentInputRow
 }
 
-// Assessment returns the stored run of the inferred assessments, or nil
-// when the file has none.
+// Assessment returns the run whose findings are stored, or nil when
+// none is.
 func (s *Store) Assessment(ctx context.Context) (*AssessmentRunRow, error) {
-	var r AssessmentRunRow
-	err := s.rdb.QueryRowContext(ctx, `SELECT id, provider, model, prompt_version, started_at, ended_at, settings, input_tokens,
-		output_tokens FROM llm_runs ORDER BY id DESC LIMIT 1`).Scan(&r.ID, &r.Provider, &r.Model, &r.PromptVersion, &r.StartedAt,
-		&r.EndedAt, &r.Settings, &r.InputTokens, &r.OutputTokens)
-	if errors.Is(err, sql.ErrNoRows) {
-		return nil, nil //nolint:nilnil // no run is not an error
+	runs, err := s.assessmentRuns(ctx, "WHERE findings_kept = 1")
+	if err != nil || len(runs) == 0 {
+		return nil, err
 	}
-	if err != nil {
-		return nil, fmt.Errorf("assessment run: %w", err)
-	}
-	r.Inputs = []AssessmentInputRow{}
-	err = s.eachRow(ctx, "assessment inputs", `SELECT i.url_id, u.url, i.what, i.chars, i.truncated, i.input_hash, i.sent_at,
-		COALESCE(i.model, ''), i.outcome FROM llm_inputs i JOIN urls u ON u.id = i.url_id WHERE i.run_id = ? ORDER BY u.url`,
-		[]any{r.ID}, func(rows *sql.Rows) error {
-			var in AssessmentInputRow
-			var trunc int
-			if err := rows.Scan(&in.URLID, &in.URL, &in.What, &in.Chars, &trunc, &in.InputHash, &in.SentAt, &in.Model, &in.Outcome); err != nil {
-				return fmt.Errorf("assessment inputs: %w", err)
-			}
-			in.Truncated = trunc != 0
-			r.Inputs = append(r.Inputs, in)
-			return nil
-		})
+	return &runs[len(runs)-1], nil
+}
+
+// AssessmentRuns returns the whole send log: every run, oldest first,
+// with the pages it sent in URL order.
+func (s *Store) AssessmentRuns(ctx context.Context) ([]AssessmentRunRow, error) {
+	return s.assessmentRuns(ctx, "")
+}
+
+func (s *Store) assessmentRuns(ctx context.Context, where string) ([]AssessmentRunRow, error) {
+	var runs []AssessmentRunRow
+	err := s.eachRow(ctx, "assessment runs", "SELECT id, provider, model, prompt_version, started_at, ended_at, settings, input_tokens, "+
+		"output_tokens, status, findings_kept FROM llm_runs "+where+" ORDER BY id", nil, func(rows *sql.Rows) error {
+		var r AssessmentRunRow
+		var kept int
+		if err := rows.Scan(&r.ID, &r.Provider, &r.Model, &r.PromptVersion, &r.StartedAt, &r.EndedAt, &r.Settings, &r.InputTokens,
+			&r.OutputTokens, &r.Status, &kept); err != nil {
+			return fmt.Errorf("assessment runs: %w", err)
+		}
+		r.FindingsKept = kept != 0
+		runs = append(runs, r)
+		return nil
+	})
 	if err != nil {
 		return nil, err
 	}
-	return &r, nil
+	for i := range runs {
+		runs[i].Inputs = []AssessmentInputRow{}
+		err := s.eachRow(ctx, "assessment inputs", `SELECT i.url_id, u.url, i.what, i.chars, i.truncated, i.input_hash, i.sent_at,
+			COALESCE(i.model, ''), i.outcome FROM llm_inputs i JOIN urls u ON u.id = i.url_id WHERE i.run_id = ? ORDER BY u.url`,
+			[]any{runs[i].ID}, func(rows *sql.Rows) error {
+				var in AssessmentInputRow
+				var trunc int
+				if err := rows.Scan(&in.URLID, &in.URL, &in.What, &in.Chars, &trunc, &in.InputHash, &in.SentAt, &in.Model, &in.Outcome); err != nil {
+					return fmt.Errorf("assessment inputs: %w", err)
+				}
+				in.Truncated = trunc != 0
+				runs[i].Inputs = append(runs[i].Inputs, in)
+				return nil
+			})
+		if err != nil {
+			return nil, err
+		}
+	}
+	return runs, nil
 }
 
 // AssessablePage is a candidate page for the inferred assessments: an

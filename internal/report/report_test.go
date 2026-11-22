@@ -180,7 +180,8 @@ func inferredInput(t *testing.T) Input {
 	in.Inferred = &Inferred{Provider: "anthropic", Model: "claude-sonnet-5-5", PromptVersion: "v1",
 		StartedAt: "2026-11-22T12:00:00Z", EndedAt: "2026-11-22T12:01:00Z", Settings: []string{"max_pages = 10"},
 		Findings: []rules.Finding{mk("INFERRED_ENTITY_CLARITY", "https://h.test/b", rules.SeverityWarning), mk("INFERRED_CONTENT_USEFULNESS", "https://h.test/a", rules.SeverityNotice)},
-		Sent: []ContentSent{{URL: "https://h.test/a", What: "main-content Markdown, all 900 characters", InputHash: strings.Repeat("ab", 32),
+		Runs:     1, KeptStatus: "complete",
+		Sent: []ContentSent{{Run: "1 (complete)", Provider: "anthropic", URL: "https://h.test/a", What: "main-content Markdown, all 900 characters", InputHash: strings.Repeat("ab", 32),
 			SentAt: "2026-11-22T12:00:10Z", Model: "claude-sonnet-5-5", Outcome: "assessed: 3 kept, 0 rejected"}}}
 	return in
 }
@@ -199,7 +200,7 @@ func TestInferredSection(t *testing.T) {
 		"### Content sent to the provider", strings.Repeat("ab", 32), "confidence 0.72", "INFERRED\\_ENTITY\\_CLARITY", "Limits: max\\_pages = 10."} {
 		assert.Contains(t, sec, s)
 	}
-	assert.Contains(t, md, "Page content sent to anthropic: the main-content Markdown, URL and title of 1 page")
+	assert.Contains(t, md, "Page content sent to anthropic: the main-content Markdown, URL and title of a page, 1 page request in 1 run")
 	for _, line := range strings.Split(sec, "\n") {
 		if strings.Contains(line, "evil.test") {
 			assert.True(t, strings.Contains(line, "`") || strings.Contains(line, "\\["), "model text unescaped: %s", line)
@@ -226,9 +227,9 @@ func TestInferredSection(t *testing.T) {
 
 func TestInferredStoredButLeftOut(t *testing.T) {
 	in := input(t)
-	in.InferredStored = "anthropic (model m)"
+	in.InferredStored = "1 run that sent page content (2 page requests) to anthropic"
 	md, html := render(t, in)
-	assert.Contains(t, md, "holds inferred (LLM) assessments from anthropic (model m), which this report leaves out")
-	assert.Contains(t, html, "which this report leaves out")
+	assert.Contains(t, md, "The crawl file records 1 run that sent page content (2 page requests) to anthropic. This report leaves those")
+	assert.Contains(t, html, "This report leaves those")
 	assert.NotContains(t, md, "no page content was sent to any LLM provider", "content was sent in the stored run")
 }

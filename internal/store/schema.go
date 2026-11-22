@@ -592,12 +592,14 @@ ALTER TABLE page_fields ADD COLUMN insecure_subresources TEXT;
 
 // schemaV6 (Phase 4b) stores the optional inferred assessments (handoff
 // section 10, PRD F8): one row per run in llm_runs (provider, model,
-// prompt version, times, limits, token use), one row per page sent in
-// llm_inputs (what was sent, how many characters, whether it was cut,
-// the SHA-256 of the exact request, when, and the outcome), and the
-// provenance of each inferred finding (a JSON object naming the run,
-// provider, model, prompt version, input hash and time). The report
-// states from these rows which page content went to which provider.
+// prompt version, times, limits, token use, status, and whether its
+// findings are the stored ones), one row per page sent in llm_inputs
+// (what was sent, how many characters, whether it was cut, the SHA-256
+// of the exact request, when, and the outcome), and the provenance of
+// each inferred finding (a JSON object naming the provider, model,
+// prompt version, input hash and time). llm_runs and llm_inputs are an
+// append-only send log: every run that sent anything is kept, so the
+// report can state all page content that went to which provider.
 // Inferred findings live in findings with kind 'inferred' and a
 // confidence, beside and never mixed with the deterministic ones.
 const schemaV6 = `
@@ -610,7 +612,9 @@ CREATE TABLE llm_runs (
 	ended_at       INTEGER NOT NULL,
 	settings       TEXT    NOT NULL DEFAULT '{}',
 	input_tokens   INTEGER NOT NULL DEFAULT 0,
-	output_tokens  INTEGER NOT NULL DEFAULT 0
+	output_tokens  INTEGER NOT NULL DEFAULT 0,
+	status         TEXT    NOT NULL DEFAULT 'complete' CHECK (status IN ('complete', 'interrupted', 'failed')),
+	findings_kept  INTEGER NOT NULL DEFAULT 0
 );
 
 CREATE TABLE llm_inputs (
