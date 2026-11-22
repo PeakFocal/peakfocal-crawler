@@ -184,6 +184,7 @@ const (
 	SubVideo      = "video"
 	SubSource     = "source"
 	SubTrack      = "track"
+	SubPreload    = "preload" // link rel=preload or modulepreload
 )
 
 // Subresource is one URL a document loads (W3C Mixed Content, section 3).

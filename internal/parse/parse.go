@@ -205,6 +205,15 @@ func (w *walker) element(n *html.Node, st ctxState) ctxState {
 		if src, ok := attr(n, "src"); ok {
 			w.subresource(src, n.Data, false)
 		}
+		if poster, ok := attr(n, "poster"); ok && n.DataAtom == atom.Video {
+			w.subresource(poster, SubImage, false)
+		}
+	case atom.Input:
+		if t, _ := attr(n, "type"); strings.EqualFold(strings.TrimSpace(t), "image") {
+			if src, ok := attr(n, "src"); ok {
+				w.subresource(src, SubImage, false)
+			}
+		}
 	case atom.Source:
 		// A <source> of audio or video loads media (upgradeable); one of
 		// <picture> gives a srcset, which this parser does not expand.
@@ -280,7 +289,20 @@ func (w *walker) linkTag(n *html.Node, st ctxState) {
 	for _, rel := range rels {
 		switch rel {
 		case "stylesheet":
-			w.subresource(href, SubStylesheet, true)
+			// An alternate stylesheet is not loaded unless chosen.
+			if !slices.Contains(rels, "alternate") {
+				w.subresource(href, SubStylesheet, true)
+			}
+		case "modulepreload":
+			w.subresource(href, SubPreload, true)
+		case "preload":
+			as, _ := attr(n, "as")
+			switch strings.ToLower(strings.TrimSpace(as)) {
+			case "image", "audio", "video":
+				w.subresource(href, SubPreload, false)
+			default:
+				w.subresource(href, SubPreload, true)
+			}
 		case "canonical":
 			if st.inBody {
 				p.BodyCanonicals = append(p.BodyCanonicals, abs)

@@ -223,6 +223,10 @@ func TestSubresources(t *testing.T) {
 	doc := `<!DOCTYPE html><html><head>
 <link rel="stylesheet" href="http://cdn.test/a.css">
 <link rel="icon" href="http://cdn.test/favicon.ico">
+<link rel="alternate stylesheet" href="http://cdn.test/alt.css" title="Alt">
+<link rel="preload" as="script" href="http://cdn.test/pre.js">
+<link rel="preload" as="image" href="http://cdn.test/pre.png">
+<link rel="modulepreload" href="http://cdn.test/mod.js">
 <script src="/app.js"></script>
 <script type="application/ld+json">{}</script>
 <script>inline()</script>
@@ -232,7 +236,8 @@ func TestSubresources(t *testing.T) {
 <iframe src="http://frame.test/"></iframe>
 <object data="http://cdn.test/o.swf"></object>
 <embed src="//cdn.test/e.swf">
-<video src="http://cdn.test/v.mp4"><source src="http://cdn.test/v.webm"><track src="http://cdn.test/t.vtt"></video>
+<video src="http://cdn.test/v.mp4" poster="http://cdn.test/poster.png"><source src="http://cdn.test/v.webm"><track src="http://cdn.test/t.vtt"></video>
+<input type="image" src="http://cdn.test/go.png" alt="Go"><input type="text" src="http://cdn.test/no.png">
 <picture><source srcset="http://cdn.test/p.webp"><img src="https://cdn.test/p.png" alt=""></picture>
 <script src="javascript:void(0)"></script>
 <a href="http://cdn.test/link">a link is not a subresource</a>
@@ -248,14 +253,19 @@ func TestSubresources(t *testing.T) {
 	}
 	assert.Equal(t, []string{
 		"stylesheet http://cdn.test/a.css blockable",
+		"preload http://cdn.test/pre.js blockable",
+		"preload http://cdn.test/pre.png upgradeable",
+		"preload http://cdn.test/mod.js blockable",
 		"script https://h.test/app.js blockable",
 		"img http://cdn.test/i.png upgradeable",
 		"iframe http://frame.test/ blockable",
 		"object http://cdn.test/o.swf blockable",
 		"embed https://cdn.test/e.swf blockable",
 		"video http://cdn.test/v.mp4 upgradeable",
+		"img http://cdn.test/poster.png upgradeable",
 		"source http://cdn.test/v.webm upgradeable",
 		"track http://cdn.test/t.vtt blockable",
+		"img http://cdn.test/go.png upgradeable",
 		"img https://cdn.test/p.png upgradeable",
 	}, got)
 
