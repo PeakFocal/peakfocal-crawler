@@ -6,7 +6,7 @@
     "useIgnoreFile": true
   },
   "files": {
-    "includes": ["**", "!bindings", "!dist", "!node_modules", "!src/generated"]
+    "includes": ["**", "!bindings", "!dist", "!bench-dist", "!node_modules", "!src/generated"]
   },
   "formatter": {
     "enabled": true,

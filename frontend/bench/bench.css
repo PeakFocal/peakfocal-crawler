@@ -1,0 +1,4 @@
+/* SPDX-License-Identifier: Apache-2.0 */
+/* The app's styles; the harness's root is bench/, so point Tailwind at the app's sources. */
+@import "../src/styles.css";
+@source "../src";

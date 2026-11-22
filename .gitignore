@@ -25,3 +25,4 @@ coverage.*
 /.wails/
 /build/linux/*.desktop
 /build/linux/appimage/build/
+/frontend/bench-dist/
