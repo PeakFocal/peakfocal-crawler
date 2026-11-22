@@ -8,6 +8,7 @@ import (
 	"context"
 	"encoding/json"
 	"net"
+	"os"
 	"path/filepath"
 	"runtime"
 	"strings"
@@ -29,6 +30,7 @@ func chromeHarness(t *testing.T, c config.CrawlConfig, n netpolicy.Options) *har
 	if err != nil {
 		t.Fatalf("rendering tests need a browser: %v (set %s)", err, render.EnvBrowser)
 	}
+	c.Render.NoSandbox = os.Getenv(render.EnvNoSandbox) == "1"
 	path := filepath.Join(t.TempDir(), "crawl.sitewise")
 	st, err := store.Create(context.Background(), path, store.Options{})
 	require.NoError(t, err)

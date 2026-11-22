@@ -106,7 +106,7 @@ jobs:
             echo 0 | sudo tee /proc/sys/kernel/apparmor_restrict_unprivileged_userns
           fi
       - name: Rendering tests (chrome build tag)
-        run: go test -tags chrome -count=1 -v ./internal/render/...
+        run: go test -tags chrome -count=1 -p=1 -v ./internal/render/... ./internal/crawl/... ./cmd/sitewise/...
 
   cross-compile:
     name: build ${{ matrix.goos }}/${{ matrix.goarch }}
