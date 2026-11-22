@@ -105,22 +105,44 @@ func (d Duration) D() time.Duration { return time.Duration(d) }
 
 // CrawlConfig is every setting of one crawl.
 type CrawlConfig struct {
-	Mode       Mode     `toml:"mode" json:"mode"`
-	StartURL   string   `toml:"start_url,omitempty" json:"start_url,omitempty"`
-	URLs       []string `toml:"urls,omitempty" json:"urls,omitempty"`
-	SitemapURL string   `toml:"sitemap_url,omitempty" json:"sitemap_url,omitempty"`
-	Scope      Scope    `toml:"scope" json:"scope"`
+	// Mode is where URLs come from: follow links from start_url, crawl the
+	// urls list, or crawl the URLs of sitemap_url.
+	Mode Mode `toml:"mode" json:"mode"`
+	// StartURL is where a spider crawl starts.
+	StartURL string `toml:"start_url,omitempty" json:"start_url,omitempty"`
+	// URLs is the list a list-mode crawl fetches.
+	URLs []string `toml:"urls,omitempty" json:"urls,omitempty"`
+	// SitemapURL is the XML sitemap or sitemap index a sitemap-mode crawl
+	// reads.
+	SitemapURL string `toml:"sitemap_url,omitempty" json:"sitemap_url,omitempty"`
+	// Scope bounds which discovered URLs are crawled: the registrable
+	// domain and its subdomains, the start host only, or the start URL's
+	// folder and below.
+	Scope Scope `toml:"scope" json:"scope"`
 
-	Limits  Limits        `toml:"limits" json:"limits"`
-	Filters Filters       `toml:"filters" json:"filters"`
-	Speed   Speed         `toml:"speed" json:"speed"`
-	Robots  RobotsMode    `toml:"robots" json:"robots"`
-	Request Request       `toml:"request" json:"request"`
+	// Limits bound the crawl.
+	Limits Limits `toml:"limits" json:"limits"`
+	// Filters narrow which in-scope URLs are crawled.
+	Filters Filters `toml:"filters" json:"filters"`
+	// Speed controls politeness.
+	Speed Speed `toml:"speed" json:"speed"`
+	// Robots says how robots.txt is applied: respect it, or ignore it and
+	// record that in the crawl file and the report.
+	Robots RobotsMode `toml:"robots" json:"robots"`
+	// Request shapes outgoing requests.
+	Request Request `toml:"request" json:"request"`
+	// Network is the network policy: local allows private and loopback
+	// addresses, strict refuses them for every request, redirect and
+	// renderer subrequest.
 	Network NetworkPolicy `toml:"network_policy" json:"network_policy"`
-	Render  Render        `toml:"render" json:"render"`
-	Store   StoreOptions  `toml:"store" json:"store"`
-	Rules   RulesConfig   `toml:"rules" json:"rules"`
-	Agent   Agent         `toml:"agent" json:"agent"`
+	// Render configures JavaScript rendering.
+	Render Render `toml:"render" json:"render"`
+	// Store chooses what the crawl file keeps besides parsed fields.
+	Store StoreOptions `toml:"store" json:"store"`
+	// Rules overrides rule thresholds and disables rules.
+	Rules RulesConfig `toml:"rules" json:"rules"`
+	// Agent configures the agent-native checks that cost extra requests.
+	Agent Agent `toml:"agent" json:"agent"`
 	// Analysis tunes the cross-URL pass run when a crawl ends.
 	Analysis Analysis `toml:"analysis" json:"analysis"`
 }
@@ -142,10 +164,14 @@ type Limits struct {
 	// MaxURLs caps the URLs fetched; 0 means no cap.
 	MaxURLs int `toml:"max_urls" json:"max_urls"`
 	// MaxDepth caps clicks from the start URL; 0 means no cap.
-	MaxDepth         int      `toml:"max_depth" json:"max_depth"`
-	MaxResponseBytes int64    `toml:"max_response_bytes" json:"max_response_bytes"`
-	RequestTimeout   Duration `toml:"request_timeout" json:"request_timeout"`
-	MaxRedirects     int      `toml:"max_redirects" json:"max_redirects"`
+	MaxDepth int `toml:"max_depth" json:"max_depth"`
+	// MaxResponseBytes caps the bytes read of one response body; a larger
+	// response is recorded as too large.
+	MaxResponseBytes int64 `toml:"max_response_bytes" json:"max_response_bytes"`
+	// RequestTimeout is the time limit of one request.
+	RequestTimeout Duration `toml:"request_timeout" json:"request_timeout"`
+	// MaxRedirects caps the hops followed from one URL.
+	MaxRedirects int `toml:"max_redirects" json:"max_redirects"`
 }
 
 // Filters narrow which in-scope URLs are crawled.
@@ -166,25 +192,35 @@ type Filters struct {
 
 // Speed controls politeness.
 type Speed struct {
+	// Workers is the number of parallel requests in total.
 	Workers int `toml:"workers" json:"workers"`
+	// PerHost caps parallel requests to one host.
 	PerHost int `toml:"per_host" json:"per_host"`
 	// MaxURLsPerSecond caps the request rate; 0 means no cap.
 	MaxURLsPerSecond float64 `toml:"max_urls_per_second" json:"max_urls_per_second"`
 	// MaxRetries bounds retries after 429 and 503 (Retry-After honoured).
-	MaxRetries int      `toml:"max_retries" json:"max_retries"`
+	MaxRetries int `toml:"max_retries" json:"max_retries"`
+	// MaxBackoff caps the wait before a retry.
 	MaxBackoff Duration `toml:"max_backoff" json:"max_backoff"`
 }
 
 // Request shapes outgoing requests.
 type Request struct {
 	// UserAgent is a preset name ("default") or "custom".
-	UserAgent       string            `toml:"user_agent" json:"user_agent"`
-	CustomUserAgent string            `toml:"custom_user_agent,omitempty" json:"custom_user_agent,omitempty"`
-	Headers         map[string]string `toml:"headers,omitempty" json:"headers,omitempty"`
-	Cookies         bool              `toml:"cookies" json:"cookies"`
-	BasicAuth       BasicAuth         `toml:"basic_auth" json:"basic_auth"`
-	// Proxy is an http, https or socks5 URL without credentials; put
-	// credentials in ProxyUsername and ProxyPassword.
+	UserAgent string `toml:"user_agent" json:"user_agent"`
+	// CustomUserAgent is the user agent string when user_agent is
+	// "custom".
+	CustomUserAgent string `toml:"custom_user_agent,omitempty" json:"custom_user_agent,omitempty"`
+	// Headers are sent with every request. A header whose name mentions
+	// auth, token, key, secret, password, session, cookie, credential or
+	// signature is never saved.
+	Headers map[string]string `toml:"headers,omitempty" json:"headers,omitempty"`
+	// Cookies keeps cookies the site sets for the rest of the crawl.
+	Cookies bool `toml:"cookies" json:"cookies"`
+	// BasicAuth is HTTP basic authentication.
+	BasicAuth BasicAuth `toml:"basic_auth" json:"basic_auth"`
+	// Proxy is an http, https or socks5 URL without credentials; the
+	// proxy user name and password are given per session, never saved.
 	Proxy         string `toml:"proxy,omitempty" json:"proxy,omitempty"`
 	ProxyUsername string `toml:"-" json:"-"`
 	ProxyPassword string `toml:"-" json:"-"`
@@ -193,24 +229,32 @@ type Request struct {
 // BasicAuth credentials stay in memory only: the username is saved so a
 // profile can prompt for the password, the password never is.
 type BasicAuth struct {
+	// Username is saved; the password is asked for and kept in memory.
 	Username string `toml:"username,omitempty" json:"username,omitempty"`
 	Password string `toml:"-" json:"-"`
 }
 
 // Render configures JavaScript rendering.
 type Render struct {
-	Mode        RenderMode `toml:"mode" json:"mode"`
-	Tabs        int        `toml:"tabs" json:"tabs"`
-	Viewport    Viewport   `toml:"viewport" json:"viewport"`
-	BrowserPath string     `toml:"browser_path,omitempty" json:"browser_path,omitempty"`
+	// Mode renders no pages, every page, or only pages that look built by
+	// script.
+	Mode RenderMode `toml:"mode" json:"mode"`
+	// Tabs is the number of pages rendered at once in one browser.
+	Tabs int `toml:"tabs" json:"tabs"`
+	// Viewport is mobile (412 by 732) or desktop (1366 by 768).
+	Viewport Viewport `toml:"viewport" json:"viewport"`
+	// BrowserPath is a Chrome, Chromium or Edge binary to use instead of
+	// discovery.
+	BrowserPath string `toml:"browser_path,omitempty" json:"browser_path,omitempty"`
 	// BlockMedia blocks images, fonts and media while rendering.
 	BlockMedia bool `toml:"block_media" json:"block_media"`
 	// IdleWait is how long the network must stay quiet (at most two
-	// requests in flight) after load; WaitCap caps waiting after load;
-	// Timeout is the hard limit per page.
+	// requests in flight) after load.
 	IdleWait Duration `toml:"idle_wait" json:"idle_wait"`
-	WaitCap  Duration `toml:"wait_cap" json:"wait_cap"`
-	Timeout  Duration `toml:"timeout" json:"timeout"`
+	// WaitCap caps waiting for the network to go quiet after load.
+	WaitCap Duration `toml:"wait_cap" json:"wait_cap"`
+	// Timeout is the hard time limit of rendering one page.
+	Timeout Duration `toml:"timeout" json:"timeout"`
 	// Screenshot keeps a PNG of the viewport for each rendered page.
 	Screenshot bool `toml:"screenshot" json:"screenshot"`
 	// NoSandbox passes --no-sandbox. Only for CI running as root, so it is
@@ -220,9 +264,12 @@ type Render struct {
 
 // StoreOptions chooses what the crawl file keeps besides parsed fields.
 type StoreOptions struct {
-	RawHTML      bool `toml:"raw_html" json:"raw_html"`
+	// RawHTML keeps each page's HTML as fetched (compressed).
+	RawHTML bool `toml:"raw_html" json:"raw_html"`
+	// RenderedHTML keeps each rendered page's DOM (compressed).
 	RenderedHTML bool `toml:"rendered_html" json:"rendered_html"`
-	Markdown     bool `toml:"markdown" json:"markdown"`
+	// Markdown keeps each page's main-content Markdown.
+	Markdown bool `toml:"markdown" json:"markdown"`
 }
 
 // Agent configures the agent-native checks that cost extra requests
@@ -243,11 +290,16 @@ type Agent struct {
 // RulesConfig overrides rule thresholds ("RULE_ID.threshold" = value) and
 // disables rules by id.
 type RulesConfig struct {
+	// Thresholds maps "RULE_ID.threshold" to a value (docs/RULES.md lists
+	// each rule's thresholds and defaults).
 	Thresholds map[string]float64 `toml:"thresholds,omitempty" json:"thresholds,omitempty"`
-	Disabled   []string           `toml:"disabled,omitempty" json:"disabled,omitempty"`
+	// Disabled lists rule ids that do not run.
+	Disabled []string `toml:"disabled,omitempty" json:"disabled,omitempty"`
 }
 
 // Default returns the defaults for the CLI and desktop app.
+//
+//go:generate go test -run TestConfigDoc -update .
 func Default() CrawlConfig {
 	return CrawlConfig{
 		Mode:  ModeSpider,
