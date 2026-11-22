@@ -1,0 +1,55 @@
+// SPDX-License-Identifier: Apache-2.0
+
+package main
+
+import (
+	"fmt"
+
+	"github.com/spf13/cobra"
+
+	"github.com/cnu/sitewise/internal/service"
+)
+
+func newDiffCmd(opts *globalOptions) *cobra.Command {
+	var format, failOnNew string
+	cmd := &cobra.Command{
+		Use:   "diff <before> <after>",
+		Short: "Compare the findings of two crawl files (Proposed)",
+		Long: "Proposed (PRD F11), pending owner approval. Compare the deterministic findings of two crawl files by\n" +
+			"rule and URL: new, resolved, unchanged, and not rechecked (the after crawl did not fetch the URL or did\n" +
+			"not run the rule, so whether it is fixed is unknown). Inferred (LLM) assessments are never compared.\n" +
+			"--format md (default) or json (also --json). With --fail-on-new the command exits with code 3 when new\n" +
+			"findings at or above that severity exist.",
+		Args: usageArgs(cobra.ExactArgs(2)),
+		RunE: func(cmd *cobra.Command, args []string) error {
+			if format != "md" && format != "json" {
+				return usageError{fmt.Errorf("--format %q must be md or json", format)}
+			}
+			sev := service.Severity(failOnNew)
+			if failOnNew != "" && !sev.Valid() {
+				return usageError{fmt.Errorf("--fail-on-new %q must be error, warning or notice", failOnNew)}
+			}
+			res, err := opts.service().Diff(cmd.Context(), service.DiffRequest{Before: args[0], After: args[1]})
+			if err != nil {
+				return mapErr(err)
+			}
+			out := cmd.OutOrStdout()
+			if opts.json || format == "json" {
+				if err := writeJSON(out, res); err != nil {
+					return err
+				}
+			} else if _, err := fmt.Fprint(out, service.DiffMarkdown(res)); err != nil {
+				return fmt.Errorf("write diff: %w", err)
+			}
+			if failOnNew != "" {
+				if n := res.FailsOn(sev); n > 0 {
+					return findingsError{count: n, what: "new findings at or above the --fail-on-new severity"}
+				}
+			}
+			return nil
+		},
+	}
+	cmd.Flags().StringVar(&format, "format", "md", "md or json")
+	cmd.Flags().StringVar(&failOnNew, "fail-on-new", "", "exit with code 3 if new findings at or above this severity exist: error, warning or notice")
+	return cmd
+}

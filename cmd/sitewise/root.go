@@ -28,10 +28,17 @@ type usageError struct{ err error }
 func (e usageError) Error() string { return e.err.Error() }
 func (e usageError) Unwrap() error { return e.err }
 
-// findingsError reports that findings at or above --fail-on exist.
-type findingsError struct{ count int }
+// findingsError reports that findings at or above --fail-on (or, for
+// diff, new findings at or above --fail-on-new) exist.
+type findingsError struct {
+	count int
+	what  string // default: "findings at or above the --fail-on severity"
+}
 
 func (e findingsError) Error() string {
+	if e.what != "" {
+		return fmt.Sprintf("%d %s", e.count, e.what)
+	}
 	return fmt.Sprintf("%d findings at or above the --fail-on severity", e.count)
 }
 
@@ -40,20 +47,24 @@ func (e findingsError) Error() string {
 type globalOptions struct {
 	json bool
 	svc  *service.Local
+	// svcOpts configure the service; tests set its Go-only options (a
+	// fake LLM endpoint).
+	svcOpts service.Options
 }
 
 // service returns the in-process service, created on first use.
 func (o *globalOptions) service() *service.Local {
 	if o.svc == nil {
-		o.svc = service.New(service.Options{})
+		o.svc = service.New(o.svcOpts)
 	}
 	return o.svc
 }
 
-// newRootCmd builds the command tree. It holds no package-level state, so
-// tests can build as many independent trees as they need.
-func newRootCmd(stdout, stderr io.Writer) *cobra.Command {
-	opts := &globalOptions{}
+// newRootCmdWith builds the command tree on a service with these
+// options. It holds no package-level state, so tests can build as many
+// independent trees as they need.
+func newRootCmdWith(stdout, stderr io.Writer, svcOpts service.Options) *cobra.Command {
+	opts := &globalOptions{svcOpts: svcOpts}
 	root := &cobra.Command{
 		Use:           brand.Binary,
 		Short:         brand.ProductName + ": an agent-native SEO and AI-readiness crawler",
@@ -73,7 +84,7 @@ func newRootCmd(stdout, stderr io.Writer) *cobra.Command {
 	root.RunE = func(cmd *cobra.Command, _ []string) error { return cmd.Help() }
 
 	root.AddCommand(newVersionCmd(opts), newCrawlCmd(opts), newResumeCmd(opts), newQueryCmd(opts), newExportCmd(opts),
-		newBrowserCmd(opts), newFindingsCmd(opts), newReportCmd(opts), newAIAccessCmd(opts), newLLMsTxtCmd(opts), newMCPCmd(opts))
+		newBrowserCmd(opts), newFindingsCmd(opts), newReportCmd(opts), newAssessCmd(opts), newDiffCmd(opts), newAIAccessCmd(opts), newLLMsTxtCmd(opts), newMCPCmd(opts))
 	return root
 }
 
@@ -90,7 +101,12 @@ func usageArgs(v cobra.PositionalArgs) cobra.PositionalArgs {
 
 // run executes the CLI and maps errors to exit codes.
 func run(ctx context.Context, args []string, stdout, stderr io.Writer) int {
-	root := newRootCmd(stdout, stderr)
+	return runWith(ctx, args, stdout, stderr, service.Options{})
+}
+
+// runWith is run on a service with these options.
+func runWith(ctx context.Context, args []string, stdout, stderr io.Writer, svcOpts service.Options) int {
+	root := newRootCmdWith(stdout, stderr, svcOpts)
 	root.SetArgs(args)
 	err := root.ExecuteContext(ctx)
 	if err == nil {

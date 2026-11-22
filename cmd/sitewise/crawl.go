@@ -368,7 +368,7 @@ func failOnFindings(ctx context.Context, svc service.Service, id service.CrawlID
 		Filter: query.Filter{Conds: []query.Cond{{Field: "severity", Op: query.OpIn, Values: in},
 			// Only measured findings gate a build: inferred (LLM)
 			// assessments never do.
-			{Field: "kind", Op: query.OpEq, Values: []any{"deterministic"}}}}, Limit: 1, CountTotal: true})
+			{Field: "kind", Op: query.OpEq, Value: "deterministic"}}}, Limit: 1, CountTotal: true})
 	if err != nil {
 		return fmt.Errorf("check findings: %w", err)
 	}

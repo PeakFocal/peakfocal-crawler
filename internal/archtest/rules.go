@@ -82,7 +82,7 @@ func Check(f File) []string {
 		switch {
 		case isInterface(f.Dir):
 			own := f.Dir != "." && under(rel, f.Dir)
-			fixture := f.isTest() && under(rel, "internal/fixturesite")
+			fixture := f.isTest() && (under(rel, "internal/fixturesite") || under(rel, "internal/llm/llmtest"))
 			// The CLI starts the MCP server ("sitewise mcp"), and the
 			// desktop main starts the Wails services.
 			wiring := (under(f.Dir, "cmd/sitewise") && under(rel, "internal/mcp")) ||

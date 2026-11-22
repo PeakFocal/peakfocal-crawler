@@ -18,7 +18,7 @@ import (
 // reportFlags are the flags of the report command.
 type reportFlags struct {
 	format, out, generatedAt, rubric string
-	overwrite                        bool
+	overwrite, includeAssessments    bool
 }
 
 // paths returns the Markdown and HTML paths to write. With both formats
@@ -60,7 +60,9 @@ func newReportCmd(opts *globalOptions) *cobra.Command {
 			"self-contained HTML file, or both. The score uses deterministic findings only; checks that could\n" +
 			"not run are listed as not assessed. The rubric is proposed, pending owner approval (docs/RUBRIC.md).\n" +
 			"The same file gives the same report; --generated-at (or SOURCE_DATE_EPOCH) fixes the one timestamp\n" +
-			"that is not read from the file. --json prints the score summary and the files written.",
+			"that is not read from the file. --json prints the score summary and the files written.\n" +
+			"--include-assessments adds the inferred (LLM) assessments stored by 'assess' to section 5, with the page\n" +
+			"content that was sent to which provider; they never change the score.",
 		Args: usageArgs(cobra.ExactArgs(1)),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			ctx := cmd.Context()
@@ -81,7 +83,7 @@ func newReportCmd(opts *globalOptions) *cobra.Command {
 			}
 			defer func() { _ = svc.Close(context.WithoutCancel(ctx), id) }()
 			res, err := svc.Report(ctx, id, service.ReportRequest{MarkdownPath: md, HTMLPath: html, Overwrite: f.overwrite,
-				Options: service.ReportOptions{GeneratedAt: at, RubricFile: f.rubric}})
+				Options: service.ReportOptions{GeneratedAt: at, RubricFile: f.rubric, IncludeAssessments: f.includeAssessments}})
 			if err != nil {
 				return mapErr(err)
 			}
@@ -116,5 +118,6 @@ func newReportCmd(opts *globalOptions) *cobra.Command {
 	fl.BoolVar(&f.overwrite, "overwrite", false, "replace existing report files")
 	fl.StringVar(&f.generatedAt, "generated-at", "", "fix the report's generated-at time (RFC 3339), for reproducible reports")
 	fl.StringVar(&f.rubric, "rubric", "", "use this rubric JSON file instead of the built-in one (see docs/RUBRIC.md)")
+	fl.BoolVar(&f.includeAssessments, "include-assessments", false, "include the stored inferred (LLM) assessments in section 5")
 	return cmd
 }

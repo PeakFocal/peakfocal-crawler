@@ -129,6 +129,9 @@ var ErrNoKey = llm.ErrNoKey
 func (l *Local) lookupKey(ctx context.Context) (llm.Secret, string, error) {
 	if f := l.opts.LLM.LookupKey; f != nil {
 		k, src, err := f(ctx)
+		if errors.Is(err, llm.ErrNoKey) {
+			return llm.Secret{}, "", fmt.Errorf("%w: set %s or store the key in the OS keychain", err, llm.AnthropicKeyEnv)
+		}
 		if err != nil {
 			return llm.Secret{}, "", err
 		}
