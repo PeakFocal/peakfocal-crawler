@@ -280,6 +280,9 @@ function CredentialsDialog({ open, onOpenChange }: { open: boolean; onOpenChange
   const secrets = useApp((s) => s.secrets);
   const setSecrets = useApp((s) => s.setSecrets);
   const [headers, setHeaders] = useState("");
+  // The text is filled when the dialog opens; while it is open, typing
+  // owns it (re-serialising the parsed map would eat partial lines).
+  // biome-ignore lint/correctness/useExhaustiveDependencies: only opening the dialog resets the text
   useEffect(() => {
     if (open)
       setHeaders(
@@ -287,7 +290,7 @@ function CredentialsDialog({ open, onOpenChange }: { open: boolean; onOpenChange
           .map(([k, v]) => `${k}: ${v ?? ""}`)
           .join("\n"),
       );
-  }, [open, secrets.headers]);
+  }, [open]);
   const saveHeaders = (text: string) => {
     setHeaders(text);
     const h: Record<string, string> = {};

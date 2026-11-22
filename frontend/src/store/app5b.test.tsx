@@ -3,7 +3,7 @@
 // and handed to Go only when a crawl starts or resumes, files the
 // operating system asks to open, and the application menu.
 
-import { act, render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import { App } from "../App";
 import { parseHeaders } from "../screens/AccessSection";
@@ -79,6 +79,34 @@ describe("credentials", () => {
     app.getState().setSecrets({ basic_auth_password: "x", proxy_username: "", proxy_password: "", headers: {} });
     await app.getState().configure("https://site.test/");
     expect(hasSecrets(app.getState().secrets)).toBe(false);
+  });
+});
+
+describe("the resume credentials dialog", () => {
+  it("keeps what is typed, partial lines included, and holds it for the open crawl", async () => {
+    const api = new FakeApi();
+    const app = createAppStore(api);
+    const grid = createGridStore(api);
+    render(
+      <StoresProvider stores={{ api, app, grid }}>
+        <App />
+      </StoresProvider>,
+    );
+    await act(() => app.getState().init());
+    act(() => app.setState({ crawl: makeStatus({ id: "c9", state: "paused" as never }), screen: "start" }));
+    act(() => app.getState().setDialog("credentials"));
+    const box = screen.getByLabelText(/Secret headers/) as HTMLTextAreaElement;
+    for (const text of [
+      "A",
+      "Authorization",
+      "Authorization: Bearer t",
+      "Authorization: Bearer t\n",
+      "Authorization: Bearer t\nX-Api-Key: k",
+    ]) {
+      fireEvent.change(box, { target: { value: text } });
+      expect(box.value).toBe(text);
+    }
+    expect(app.getState().secrets.headers).toEqual({ Authorization: "Bearer t", "X-Api-Key": "k" });
   });
 });
 
