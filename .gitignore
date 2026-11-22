@@ -20,3 +20,8 @@ coverage.*
 .idea/
 .vscode/
 .DS_Store
+# Desktop build (Wails task runner state and generated files)
+/.task/
+/.wails/
+/build/linux/*.desktop
+/build/linux/appimage/build/

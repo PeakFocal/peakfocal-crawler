@@ -1,0 +1,13 @@
+[Desktop Entry]
+Version=1.0
+Name=Sitewise
+Comment=SEO and AI-readiness crawler
+# The Exec line includes %u to pass the URL to the application
+Exec=/usr/local/bin/sitewise-desktop %u
+Terminal=false
+Type=Application
+Icon=sitewise-desktop
+Categories=Utility;
+StartupWMClass=sitewise-desktop
+
+ 

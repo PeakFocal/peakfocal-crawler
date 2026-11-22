@@ -10,10 +10,13 @@ COMMIT    ?= $(shell git rev-parse --short HEAD 2>/dev/null)
 DATE      ?= $(shell date -u +%Y-%m-%dT%H:%M:%SZ)
 LDFLAGS   := -s -w -X $(PKG)/internal/brand.Version=$(VERSION) -X $(PKG)/internal/brand.Commit=$(COMMIT) -X $(PKG)/internal/brand.Date=$(DATE)
 TARGETS   := darwin/amd64 darwin/arm64 linux/amd64 linux/arm64 windows/amd64 windows/arm64
+# Build tags of the desktop app. Linux without webkitgtk-6.0 (GTK 4) builds
+# against GTK 3 with DESKTOP_TAGS=desktop,gtk3.
+DESKTOP_TAGS ?= desktop
 
 export GOFLAGS
 
-.PHONY: all build test test-chrome lint fmt vet archtest rules-doc rubric-doc cross fixture tidy clean
+.PHONY: all build test test-chrome lint fmt vet archtest rules-doc rubric-doc cross fixture tidy clean frontend bindings desktop lint-desktop brand-ts
 
 all: fmt vet lint test
 
@@ -32,7 +35,7 @@ lint:
 	$(LINT) run ./...
 
 fmt:
-	gofmt -l -w .
+	gofmt -l -w $(git ls-files '*.go')
 
 vet:
 	CGO_ENABLED=0 $(GO) vet ./...
@@ -58,6 +61,28 @@ cross:
 		CGO_ENABLED=0 GOOS=$$os GOARCH=$$arch $(GO) build -trimpath -ldflags '$(LDFLAGS)' -o dist/sitewise-$$os-$$arch$$ext ./cmd/sitewise || exit 1; \
 		CGO_ENABLED=0 GOOS=$$os GOARCH=$$arch $(GO) build ./... || exit 1; \
 	done
+
+# Front end: install the pinned packages, type-check, lint (Biome), test
+# (Vitest) and build frontend/dist.
+frontend:
+	cd frontend && pnpm install --frozen-lockfile && pnpm exec tsc && pnpm exec biome ci . && pnpm test && pnpm build
+
+# The front end's brand module, generated from internal/brand.
+brand-ts:
+	CGO_ENABLED=0 $(GO) generate ./internal/desktop
+
+# TypeScript bindings of internal/desktop (needs wails3 and the desktop
+# toolchain: cgo and the webview's development files).
+bindings:
+	wails3 generate bindings -f '-tags $(DESKTOP_TAGS)' -clean=true -ts -i
+
+# The desktop app (bin/sitewise-desktop) through the Wails task runner.
+desktop:
+	wails3 build EXTRA_TAGS=$(DESKTOP_TAGS)
+
+# Lint the files behind the desktop tag (needs frontend/dist and cgo).
+lint-desktop:
+	$(LINT) run --build-tags $(DESKTOP_TAGS) ./internal/desktop/... .
 
 # Run the fixture site standalone (used by CLI kill-and-resume tests).
 fixture:
