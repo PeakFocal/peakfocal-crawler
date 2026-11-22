@@ -163,14 +163,31 @@ func (l *Local) CheckUpdate(ctx context.Context, req UpdateRequest) (UpdateInfo,
 	return out, nil
 }
 
-// parseVersion reads v1.2.3 or 1.2.3 (a pre-release or build suffix is
-// ignored).
-func parseVersion(s string) ([3]int, bool) {
-	var v [3]int
+// version is a parsed release version; pre marks a pre-release
+// (v1.2.3-rc1), which comes before the release of the same numbers.
+type version struct {
+	n   [3]int
+	pre bool
+}
+
+// parseVersion reads v1.2.3 or 1.2.3 with an optional pre-release
+// (-rc1) or build (+abc) suffix.
+func parseVersion(s string) (version, bool) {
+	var out version
 	s = strings.TrimPrefix(strings.TrimSpace(s), "v")
-	if i := strings.IndexAny(s, "-+"); i >= 0 {
+	if i := strings.IndexByte(s, '+'); i >= 0 {
 		s = s[:i]
 	}
+	if i := strings.IndexByte(s, '-'); i >= 0 {
+		s, out.pre = s[:i], true
+	}
+	v, ok := parseNumbers(s)
+	out.n = v
+	return out, ok
+}
+
+func parseNumbers(s string) ([3]int, bool) {
+	var v [3]int
 	parts := strings.Split(s, ".")
 	if len(parts) != 3 {
 		return v, false
@@ -185,14 +202,21 @@ func parseVersion(s string) ([3]int, bool) {
 	return v, true
 }
 
-func compareVersions(a, b [3]int) int {
-	for i := range a {
-		if a[i] != b[i] {
-			if a[i] > b[i] {
+func compareVersions(a, b version) int {
+	for i := range a.n {
+		if a.n[i] != b.n[i] {
+			if a.n[i] > b.n[i] {
 				return 1
 			}
 			return -1
 		}
 	}
-	return 0
+	switch {
+	case a.pre == b.pre:
+		return 0
+	case b.pre:
+		return 1 // a release is newer than its pre-release
+	default:
+		return -1
+	}
 }
