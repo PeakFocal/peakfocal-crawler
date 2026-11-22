@@ -91,3 +91,16 @@ Resident memory of the CLI (`bin/sitewise crawl`), sampled every 200 ms from `/p
 Where the memory went: a heap profile taken at the peak of the whole-fixture crawl (`runtime/pprof`, a throwaway test) put 80% of the live heap in Markdown extraction (go-readability and html-to-markdown each building a tree of the page, about ten times the document) and the rest in the HTML parser and the response body, all for the two 20 MB pages being processed by several workers at once. It was over-buffering, not a leak. Since this phase, a document over 1 MB is parsed and extracted while no other large document is (the turn is given back before the Markdown probe's network requests), and documents over 4 MB are not extracted to Markdown (the extraction record says so, as low confidence); after the change the parser of one 20 MB page (about 130 MB) is the largest item, with a second large page's body and probe on top at times.
 
 Extrapolation: on uniform pages the peak grows by about 9 MB from 50,000 to 200,000 URLs (0.06 KB per URL), which would put a 1,000,000-URL crawl near 150 MB for the per-URL part. Large pages add a bounded transient (one document of at most the 20 MB response limit parsed at a time, about 300 to 400 MB at worst on the fixture's two 20 MB pages), and SQLite's page cache and the Go runtime's slack come on top. A 1,000,000-URL crawl was not run end to end, real sites have larger and more varied pages than `/gen`, and rendering (Chromium, excluded by the bar) was off; with those caveats the 1 GB bar looks safe by a wide margin.
+
+## Release artefact sizes (Phase 6)
+
+Measured on the machine above on 22 Nov 2026. The bar (handoff section 14) is under 40 MB per installer.
+
+| Artefact | Size | Notes |
+| --- | --- | --- |
+| CLI archives (`make release-cli`) | 9.1 to 10.2 MB each (darwin amd64 10.1, darwin arm64 9.4, linux amd64 10.0, linux arm64 9.1, windows amd64 10.2, windows arm64 9.2) | Binaries 23 to 25 MB uncompressed; reproducible (identical checksums on a second run) |
+| Linux `.deb` (amd64) | 11.3 MB | Built here with `-tags gtk3` (WebKitGTK 4.1); release builds use GTK 4 |
+| Linux `.rpm` (amd64) | 11.5 MB | As above |
+| Arch Linux package (amd64) | 11.1 MB | Made by the same Wails task; not a release artefact |
+| Linux AppImage (x86_64) | 112.7 MB | Over the bar: it bundles GTK and WebKitGTK |
+| macOS `.dmg`, Windows NSIS installers | not measured | CI only |
