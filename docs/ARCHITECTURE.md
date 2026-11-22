@@ -115,18 +115,27 @@ Page rules run earlier, inline: the crawl engine runs them on each `store.Result
 - **State.** Recent crawls (at most 20) and the active profile live in `<user config dir>/sitewise/desktop.json` (owner-only); profiles are the TOML files of `internal/config`, saved without the crawl target. New crawl files go to `~/Documents/<product>` (or `~/<product>` without a Documents folder). Nothing is sent anywhere.
 - **Security.** The window loads only the embedded `frontend/dist`; production builds carry a Content Security Policy (`default-src 'self'`, no inline or remote script, no remote fonts). Crawled HTML and every crawled value are React text nodes; Biome forbids `dangerouslySetInnerHTML` and a test scans the sources for HTML sinks, remote assets and the product name.
 
+## Desktop app (Phase 5b)
+
+- **Services.** A fifth bound service, `AnalysisAPI`, serves the analysis screens through the service in windows: findings with severity counts and shares, a finding's detail and URLs, the raw-versus-rendered comparison (stored per-field diff, `RenderInfo`, and a bounded Myers line diff of up to 512 KB of each document for the side-by-side view, `linediff.go`), saving both documents, the agent record, the AI access audit, the llms.txt draft and its saving (generated again in Go from a chosen path), the report preview (written to a temporary folder and read back), the folder tree and depths, and duplicate groups and their URLs. `CrawlAPI` gains `StartWith` and `ResumeWith` (credentials in memory, `SetSecrets`) and `PendingOpens`; `SettingsAPI` gains the update-check setting and check, `RenameProfile`, and build details in `AppInfo`; `ExportAPI` gains `StartFindingURLs` and report exports with stored assessments.
+- **Navigation.** A section names its screen (`grid` or findings, structure, duplicates, compare, agent, ai_access, report); screen-only sections have no view and no count. "Selected page" screens work on the URL selected in any list, or a typed one.
+- **Events.** `app:open-file` when the operating system asks to open a crawl file (command line, file association, a second launch forwarded by the single-instance lock) and `app:menu` for the application menu's commands and shortcuts.
+- **Security.** The HTML report is shown only in an `iframe` with `sandbox=""` and `srcdoc` carrying its own Content Security Policy; the app's policy keeps `frame-src 'none'`. Everything else crawled stays text. Secrets live in the front end's store in memory and reach Go only when a crawl starts or resumes.
+- **Update check.** `service.CheckUpdate` reads a JSON release document from `brand.UpdateURL`; the placeholder on `.invalid` counts as not configured and contacts nothing; the desktop layer never calls it when the user's switch is off.
+
 ## Service layer surface
 
-`internal/service.Service` is the only API. It embeds eight groups; see `internal/service/service.go` for signatures and doc comments.
+`internal/service.Service` is the only API. It embeds its groups; see `internal/service/service.go` for signatures and doc comments.
 
 | Group | Operations |
 | --- | --- |
-| `Lifecycle` | `Start`, `Open` (read-write or read-only), `Resume`, `Pause`, `Stop`, `Close`, `Status`, `Watch` (at most 4 updates per second), `List` |
-| `Queries` | `Rows(id, query.Request)`, `Page(id, PageRequest)` in one of seven representations, `Links(id, LinksRequest)` |
+| `Lifecycle` | `Start`, `Open` (read-write or read-only), `Resume`, `Pause`, `Stop`, `Close`, `Status`, `Watch` (at most 4 updates per second), `List`, `SetSecrets` (credentials for a reopened crawl, Phase 5b) |
+| `Queries` | `Rows(id, query.Request)`, `Page(id, PageRequest)` in one of seven representations, `Links(id, LinksRequest)`; Phase 5b: `Counts(id, view, filters)` (several counts in one pass), `RenderInfo(id, url)` (timing, console, requests, screenshot), `Structure(id, StructureRequest)` (one level of the folder tree) |
 | `FindingQueries` | `Findings(id, FindingFilter)` returning `StoredFinding` (the twelve fields plus the numeric `finding_id` and the rule title), `Finding(id, findingID)`, `FindingURLs(id, findingID, offset, limit)`, `FindingURLEvidence` (the same window with each URL's observation and evidence), `RerunRules(id, RulesRequest)` |
 | `Exports` | `Export(id, ExportRequest)`: CSV, NDJSON, XLSX, Markdown corpus, page-record NDJSON (Phase 3), findings Markdown, Markdown and HTML reports (Phase 4, with the score in `ExportResult.Score`) |
 | `Reports` | `Report(id, ReportRequest)`: the AI Readiness score and, for the paths named, the Markdown and HTML reports (Phase 4); `ReportOptions.IncludeAssessments` adds section 5 (Phase 4b) |
-| `Assessments` | `Assess(id, AssessRequest)`: plan, dry run or run of the inferred assessments; every run is added to the send log, and a run that kept assessments replaces the stored ones (Phase 4b) |
+| `Assessments` | `Assess(id, AssessRequest)`: plan, dry run or run of the inferred assessments; every run is added to the send log, and a run that kept assessments replaces the stored ones (Phase 4b); `AssessmentStatus(id)`: whether a key is present (never the key) and what is stored (Phase 5b) |
+| `Updates` | `CheckUpdate(UpdateRequest)`: the desktop app's update check; a placeholder endpoint contacts nothing (Phase 5b) |
 | `Diffs` | `Diff(DiffRequest)`: the findings-only diff of two crawl files by path (Phase 4b, Proposed) |
 | `AgentQueries` | `AIAccess(id, AIAccessRequest)`: bot matrix per crawled origin, flags, usage preferences and conflicts, llms.txt check, pages with usage headers, caveats; `DraftLLMsTxt(id, LLMsTxtRequest)` (Phase 3) |
 | `Browsers` | `DetectBrowser`, `InstallBrowser` (requires consent), `RemoveBrowser` |
@@ -140,7 +149,9 @@ Every list paginates with an offset and a limit capped at `query.MaxLimit` (1000
 
 A `query.Request` names a view, conditions (`eq`, `ne`, `lt`, `le`, `gt`, `ge`, `contains`, `not_contains`, `prefix`, `in`, `is_null`, `not_null`), up to four sort keys, the fields to return, an offset and a limit. `Request.Validate` checks every name against the view's field catalogue (`query.Fields`) before `store.Query` builds SQL; field names map to fixed column expressions inside the store, every value is a bound parameter, `LIKE` wildcards in user text are escaped, and the row id is always the last sort key so windows are stable. `CountTotal` adds a `COUNT(*)` only when asked. The CLI and MCP accept the compact syntax `status_code>=400`, `title~widget`, `url^=https://a/`, `canonical:null`, `content_type:in:text/html,application/pdf` and `-status_code` for sorting.
 
-Views: `urls`, `links`, `images`, `redirects`, `headings`, `hreflang`, `structured_data`, `sitemap`, `duplicates`, `findings`, `finding_urls`, `render`, `render_diff`, `chains` (the last two from Phase 2), `agent` and `llms_links` (Phase 3b, over the Phase 3a tables; their fields filter but do not sort, except `url` and `id`, because no index backs them and they hold at most one row per page). MCP `query` adds `ai_access`, served from the computed AI access audit rather than a table.
+Large files (Phase 5b, docs/BENCHMARKS.md): `Query` remembers the sort keys of the first and last rows of recent windows and reads a following window with a seek condition from the nearest one instead of skipping rows by offset (dropped when the file changes); a window past the middle of an exactly counted result is read from the end; a filtered window sorted by another indexed field walks the sort index or sorts the matches, whichever reads fewer rows (`store/plan.go`). `CountMany` counts several filters of one view in one pass.
+
+Views: `urls`, `links`, `images`, `redirects`, `headings`, `hreflang`, `structured_data`, `sitemap`, `duplicates`, `duplicate_groups` (Phase 5b), `findings`, `finding_urls`, `render`, `render_diff`, `chains` (the last two from Phase 2), `agent` and `llms_links` (Phase 3b, over the Phase 3a tables; their fields filter but do not sort, except `url` and `id`, because no index backs them and they hold at most one row per page). MCP `query` adds `ai_access`, served from the computed AI access audit rather than a table.
 
 ## Crawl file schema (v5)
 
