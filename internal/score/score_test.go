@@ -40,7 +40,7 @@ func det(rule string, n int64) FindingCount {
 func TestDefaultRubric(t *testing.T) {
 	r := rubric(t)
 	assert.Equal(t, "embedded", r.Source)
-	assert.Equal(t, "proposed", r.Status)
+	assert.Equal(t, "approved", r.Status)
 	require.Len(t, r.Categories, 4)
 	assert.InDelta(t, 100.0, r.TotalWeight(), 0.001, "the proposed weights add up to 100")
 	cat, err := rules.Default()

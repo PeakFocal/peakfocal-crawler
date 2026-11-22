@@ -308,7 +308,7 @@ func TestAgentWorkflow(t *testing.T) {
 				// The answer carries the score; the file holds the report.
 				sc, ok := out["score"].(map[string]any)
 				require.True(t, ok, c.format)
-				assert.Equal(t, "proposed", sc["rubric_status"])
+				assert.Equal(t, "approved", sc["rubric_status"])
 				assert.Len(t, sc["categories"], 4)
 				assert.NotNil(t, sc["score"])
 				continue
