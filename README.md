@@ -14,6 +14,7 @@ Everything needed to build the open-source Sitewise Crawler: a Go engine with a 
 | `docs/PHASES.md` | Each finished phase's checklist with pass, fail or not verifiable, and evidence. |
 | `docs/DECISIONS.md` | Running log of decisions taken while building. |
 | `docs/RULES.md` | Rule documentation generated from the rule catalogue. |
+| `docs/MCP.md` | The MCP server: flags, client configuration, the six tools, limits and safety. |
 | `docs/adr/` | Architecture decision records: 15 from the settled decisions, 6 added in Phase 0. |
 | `docs/mockups/` | Five desktop-app mockups and a README describing them and what is missing. |
 | `docs/SITEWISE_MODELS.md` | Context: Sitewise brand, how the crawler relates to the Chrome extension and a later hosted service. Not build scope. |
@@ -33,6 +34,10 @@ Requires Go 1.27 (pinned 1.27.4, handoff section 6) and, for linting, golangci-l
 | Import and licence-header guard | `make archtest` |
 | Cross-compile all six targets | `make cross` |
 | Run the fixture site | `make fixture` (main host on 127.0.0.1:8080, "external" host on 127.0.0.1:8081) |
+
+## Using it with an AI agent (MCP)
+
+`sitewise mcp` serves six tools (crawl_start, crawl_status, query, get_page, get_findings, export_report) over stdio. Add it to Claude Code with `claude mcp add sitewise -- sitewise mcp --data-dir ~/Crawls`, or see `docs/MCP.md` for Claude Desktop and the other settings. The network policy defaults to strict; pass `--network-policy local` to let the agent crawl localhost or staging hosts.
 
 On a small machine keep `GOFLAGS=-p=4` (the Makefile sets it). Tests never contact third-party sites; integration tests use the fixture server in `internal/fixturesite`.
 

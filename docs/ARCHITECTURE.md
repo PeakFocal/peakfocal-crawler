@@ -35,7 +35,7 @@ Written 22 Nov 2026 from `docs/HANDOFF.md` sections 5, 8 and 12 (copied below, s
 | `internal/analyze` | The analysis pass: duplicates, near duplicates, chains, rendered inlinks and orphans, hreflang return links, summary (Phase 2) |
 | `internal/markdown` | Readability extraction and HTML-to-Markdown conversion, low-confidence reasons, visible text, where the main content starts, the characters/4 token estimate and the parity of served Markdown with the main content (Phase 3) |
 | `internal/aiaccess` | The AI user-agent data file (embedded `agents.json`, user and environment overrides), the robots.txt access matrix and its "may be unintended" flags, Content-Signal and Content-Usage parsing (RFC 9651 dictionaries) with conflicts, llms.txt parsing and the draft generator, and the accessibility-tree checks. Pure functions over stored data; nothing here fetches (Phase 3) |
-| `internal/mcp` | MCP SDK server with no tools yet |
+| `internal/mcp` | The MCP server (Phase 3b): six tools on the official SDK, typed input schemas with enums, one JSON text answer per call capped at `--max-response-bytes` with truncation flags and next offsets, crawl IDs and export names resolved inside the operator's directories (symbolic links refused), exports as cancellable jobs, shutdown that closes every crawl. See `docs/MCP.md` |
 | `internal/fixturesite`, `cmd/fixture` | The fixture site (handoff section 14) as a library and a standalone command |
 | `internal/archtest` | The import guard |
 
@@ -106,13 +106,13 @@ Page rules run earlier, inline: the crawl engine runs them on each `store.Result
 
 Crawl ids are the crawl file's base name. Lifecycle states and allowed transitions are `service.CanTransition`: idle to running or analysing; running to pausing, stopping or analysing; pausing to paused or stopping; paused to running or stopping; stopping to analysing; analysing to complete; complete to running (resume with raised limits).
 
-Every list paginates with an offset and a limit capped at `query.MaxLimit` (1000); page content is capped at `PageRequest.MaxBytes` (default 256 KB). Errors wrap `ErrNotFound`, `ErrInvalid`, `ErrState`, `ErrConsent` or `ErrNotImplemented`. MCP tools map onto these: `crawl_start` and `crawl_status` to Lifecycle, `query` to `Rows`, `get_page` to `Page`, `get_findings` to FindingQueries, `export_report` to `Export`.
+Every list paginates with an offset and a limit capped at `query.MaxLimit` (1000); page content is capped at `PageRequest.MaxBytes` (default 256 KB) and paged with `PageRequest.Offset` (bytes, Phase 3b). Errors wrap `ErrNotFound`, `ErrInvalid`, `ErrState`, `ErrConsent` or `ErrNotImplemented`. MCP tools map onto these: `crawl_start` and `crawl_status` to Lifecycle, `query` to `Rows`, `get_page` to `Page`, `get_findings` to FindingQueries, `export_report` to `Export`.
 
 ## Windowed queries
 
 A `query.Request` names a view, conditions (`eq`, `ne`, `lt`, `le`, `gt`, `ge`, `contains`, `not_contains`, `prefix`, `in`, `is_null`, `not_null`), up to four sort keys, the fields to return, an offset and a limit. `Request.Validate` checks every name against the view's field catalogue (`query.Fields`) before `store.Query` builds SQL; field names map to fixed column expressions inside the store, every value is a bound parameter, `LIKE` wildcards in user text are escaped, and the row id is always the last sort key so windows are stable. `CountTotal` adds a `COUNT(*)` only when asked. The CLI and MCP accept the compact syntax `status_code>=400`, `title~widget`, `url^=https://a/`, `canonical:null`, `content_type:in:text/html,application/pdf` and `-status_code` for sorting.
 
-Views: `urls`, `links`, `images`, `redirects`, `headings`, `hreflang`, `structured_data`, `sitemap`, `duplicates`, `findings`, `finding_urls`, `render`, `render_diff`, `chains` (the last two from Phase 2).
+Views: `urls`, `links`, `images`, `redirects`, `headings`, `hreflang`, `structured_data`, `sitemap`, `duplicates`, `findings`, `finding_urls`, `render`, `render_diff`, `chains` (the last two from Phase 2), `agent` and `llms_links` (Phase 3b, over the Phase 3a tables; their fields filter but do not sort, except `url` and `id`, because no index backs them and they hold at most one row per page). MCP `query` adds `ai_access`, served from the computed AI access audit rather than a table.
 
 ## Crawl file schema (v4)
 
