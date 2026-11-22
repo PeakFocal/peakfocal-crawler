@@ -476,7 +476,7 @@ type findingsIn struct {
 	CrawlID     string   `json:"crawl_id" jsonschema:"The crawl to read."`
 	MinSeverity string   `json:"min_severity,omitempty" jsonschema:"Keep findings at or above this severity."`
 	Categories  []string `json:"categories,omitempty" jsonschema:"Keep findings in these categories."`
-	Kind        string   `json:"kind,omitempty" jsonschema:"deterministic or inferred (inferred findings arrive with the audit report)."`
+	Kind        string   `json:"kind,omitempty" jsonschema:"deterministic (the default when empty) or inferred (LLM assessments stored by the CLI's assess command; never in the score)."`
 	RuleID      string   `json:"rule_id,omitempty" jsonschema:"Keep one rule, e.g. TITLE_MISSING."`
 	URL         string   `json:"url,omitempty" jsonschema:"Keep findings that name this URL."`
 	FindingID   int64    `json:"finding_id,omitempty" jsonschema:"Page through this finding's URLs with their evidence instead of listing findings."`

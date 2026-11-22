@@ -49,8 +49,16 @@ func (l *Local) ValidateConfig(_ context.Context, c config.CrawlConfig) error {
 	return validateRules(c.Rules)
 }
 
+// findingQuery maps a filter to the store's query. An empty kind means
+// deterministic findings: inferred (LLM) assessments are listed only
+// when asked for by kind, so a listing or a --fail-on gate never mixes
+// an opinion with a measured finding.
 func findingQuery(f FindingFilter) (store.FindingQuery, error) {
-	q := store.FindingQuery{Kind: string(f.Kind), RuleID: f.RuleID}
+	kind := f.Kind
+	if kind == "" {
+		kind = rules.KindDeterministic
+	}
+	q := store.FindingQuery{Kind: string(kind), RuleID: f.RuleID}
 	if f.MinSeverity != "" {
 		if !f.MinSeverity.Valid() {
 			return q, fmt.Errorf("%w: severity %q must be error, warning or notice", ErrInvalid, f.MinSeverity)
@@ -286,7 +294,7 @@ func (l *Local) RerunRules(ctx context.Context, id CrawlID, req RulesRequest) (R
 		h.eng = nil
 	}
 	h.mu.Unlock()
-	_, total, err := h.st.Findings(ctx, store.FindingQuery{})
+	_, total, err := h.st.Findings(ctx, store.FindingQuery{Kind: string(rules.KindDeterministic)})
 	if err != nil {
 		return RulesResult{}, err
 	}

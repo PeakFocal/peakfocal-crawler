@@ -159,3 +159,9 @@ func (Unimplemented) SaveProfile(context.Context, string, config.CrawlConfig) er
 
 // DeleteProfile implements Profiles.
 func (Unimplemented) DeleteProfile(context.Context, string) error { return notYet("delete profile") }
+
+// Assess implements Assessments.
+func (Unimplemented) Assess(context.Context, CrawlID, AssessRequest) (AssessResult, error) {
+	return AssessResult{}, notYet("assess")
+}
+

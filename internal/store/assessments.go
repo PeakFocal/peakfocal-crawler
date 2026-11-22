@@ -225,3 +225,46 @@ func (s *Store) Assessment(ctx context.Context) (*AssessmentRunRow, error) {
 	}
 	return &r, nil
 }
+
+// AssessablePage is a candidate page for the inferred assessments: an
+// internal, indexable HTML page that answered 200, with its stored
+// main-content Markdown.
+type AssessablePage struct {
+	URLID int64
+	URL   string
+	Title *string
+	Body  BodyRow
+}
+
+// EachAssessablePage streams the candidate pages in URL order, so the
+// same crawl file and limits always select the same pages.
+func (s *Store) EachAssessablePage(ctx context.Context, fn func(AssessablePage) error) error {
+	last := ""
+	for {
+		var batch []AssessablePage
+		err := s.eachRow(ctx, "assessable pages", `SELECT u.id, u.url, u.title, b.encoding, b.size, b.data
+			FROM bodies b JOIN urls u ON u.id = b.url_id
+			WHERE b.kind = 'markdown' AND u.is_internal = 1 AND u.status_code = 200 AND u.indexable = 1 AND u.url > ?
+			ORDER BY u.url LIMIT 200`, []any{last}, func(r *sql.Rows) error {
+			var p AssessablePage
+			if err := r.Scan(&p.URLID, &p.URL, &p.Title, &p.Body.Encoding, &p.Body.Size, &p.Body.Data); err != nil {
+				return fmt.Errorf("assessable pages: %w", err)
+			}
+			p.Body.URLID, p.Body.Kind = p.URLID, BodyMarkdown
+			batch = append(batch, p)
+			return nil
+		})
+		if err != nil {
+			return err
+		}
+		if len(batch) == 0 {
+			return nil
+		}
+		for _, p := range batch {
+			if err := fn(p); err != nil {
+				return err
+			}
+		}
+		last = batch[len(batch)-1].URL
+	}
+}

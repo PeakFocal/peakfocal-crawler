@@ -60,6 +60,12 @@ type (
 	PageData = parse.PageData
 )
 
+// Finding kinds: measured findings and LLM assessments (ADR 0014).
+const (
+	KindDeterministic = rules.KindDeterministic
+	KindInferred      = rules.KindInferred
+)
+
 // StoredFinding is a finding as stored in a crawl file: the twelve fields
 // plus the numeric id that FindingQueries.Finding and FindingURLs take.
 type StoredFinding struct {
@@ -396,8 +402,10 @@ type FindingFilter struct {
 	// MinSeverity keeps findings at or above it; empty keeps all.
 	MinSeverity Severity   `json:"min_severity,omitempty"`
 	Categories  []Category `json:"categories,omitempty"`
-	Kind        Kind       `json:"kind,omitempty"`
-	RuleID      string     `json:"rule_id,omitempty"`
+	// Kind selects deterministic or inferred findings; empty means
+	// deterministic (inferred assessments are listed only when asked).
+	Kind   Kind   `json:"kind,omitempty"`
+	RuleID string `json:"rule_id,omitempty"`
 	// URL keeps findings that name this URL.
 	URL    string `json:"url,omitempty"`
 	Offset int    `json:"offset,omitempty"`

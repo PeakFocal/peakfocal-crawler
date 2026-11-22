@@ -36,6 +36,10 @@ type ReportOptions struct {
 	// else the current time; nothing else in a report depends on the
 	// clock, so a fixed time gives a byte-identical report.
 	GeneratedAt time.Time `json:"generated_at,omitzero"`
+	// IncludeAssessments adds the stored inferred assessments (section
+	// 5) and the record of what was sent to which provider. Without it a
+	// report contains no LLM output; the score is the same either way.
+	IncludeAssessments bool `json:"include_assessments,omitempty"`
 	// RubricFile replaces the embedded rubric (a JSON file like
 	// internal/score/rubric.json). A path on this machine: only the local
 	// operator may set it; MCP never passes it from a client.
@@ -269,6 +273,10 @@ func (l *Local) buildReport(ctx context.Context, h *handle, opts ReportOptions) 
 	if err != nil {
 		return nil, err
 	}
+	inferred, inferredStored, err := inferredSection(ctx, st, opts.IncludeAssessments)
+	if err != nil {
+		return nil, err
+	}
 	facts := score.Facts{
 		FindingsIncomplete: meta[store.MetaRulesState] == "running",
 		// A resumed crawl keeps the summary of an earlier analysis pass;
@@ -308,9 +316,11 @@ func (l *Local) buildReport(ctx context.Context, h *handle, opts ReportOptions) 
 			Pages: pages.Pages, HTMLPages: pages.HTML, Rendered: pages.Rendered, Failed: counts.Failed, Skipped: counts.Skipped,
 			SitemapURLs: sitemapURLs, FindingsIncomplete: facts.FindingsIncomplete,
 		},
-		Rubric:   rub,
-		Score:    score.Compute(rub, facts, counted),
-		Findings: findings,
+		Rubric:         rub,
+		Score:          score.Compute(rub, facts, counted),
+		Findings:       findings,
+		Inferred:       inferred,
+		InferredStored: inferredStored,
 	}
 	rep := report.Build(in)
 	return &rep, nil

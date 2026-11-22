@@ -31,6 +31,7 @@ type Service interface {
 	Profiles
 	AgentQueries
 	Reports
+	Assessments
 }
 
 // Reports build the AI Readiness Audit (handoff section 10): the score

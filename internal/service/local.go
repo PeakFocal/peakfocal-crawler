@@ -62,6 +62,9 @@ type Options struct {
 	// (tests that crawl the https fixture host). Go option only: never
 	// set from a profile, flag or tool argument, never stored.
 	TLSRootCAs *x509.CertPool
+	// LLM configures the provider of the inferred assessments (Go
+	// option only).
+	LLM LLMOptions
 }
 
 // Secrets are the settings never stored in a crawl file or profile. A
@@ -720,7 +723,7 @@ func (l *Local) status(ctx context.Context, h *handle) Status {
 			s.State = stateFromMeta(v)
 		}
 	}
-	if _, n, err := h.st.Findings(ctx, store.FindingQuery{}); err == nil {
+	if _, n, err := h.st.Findings(ctx, store.FindingQuery{Kind: "deterministic"}); err == nil {
 		s.Counters.Findings = n
 	}
 	if v, err := h.st.MetaValue(ctx, store.MetaRulesState); err == nil && v == "running" && s.State != StateAnalysing {
