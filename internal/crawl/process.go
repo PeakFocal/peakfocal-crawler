@@ -199,8 +199,8 @@ func (e *Engine) process(ctx context.Context, cl store.Claimed) (store.Op, store
 		if err != nil {
 			return nil, "", nil
 		}
-		defer release()
 		p, err := parse.Parse(ctx, bytes.NewReader(resp.Body), u, parse.SourceRaw)
+		release()
 		if err != nil {
 			if ctx.Err() != nil {
 				return nil, "", nil

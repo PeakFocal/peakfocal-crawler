@@ -148,12 +148,18 @@ func (e *Engine) agentFacts(ctx context.Context, res *store.Result, cl store.Cla
 
 // extract extracts the main content of a document as Markdown. A
 // document over markdown.MaxExtractBytes is not extracted: a low
-// confidence result says why.
+// confidence result says why. A large document waits for its turn
+// (largeTurn) for the extraction only.
 func (e *Engine) extract(ctx context.Context, body []byte, u *url.URL, page *parse.PageData) (markdown.Result, error) {
 	if w := markdown.TooLarge(len(body)); w != "" {
 		return markdown.Result{Method: markdown.MethodReadability, Version: markdown.ExtractorVersion, LowConfidence: true,
 			Warnings: []string{w}}, nil
 	}
+	release, err := e.largeTurn(ctx, len(body))
+	if err != nil {
+		return markdown.Result{}, fmt.Errorf("extract: %w", err)
+	}
+	defer release()
 	m, err := markdown.ExtractWith(ctx, bytes.NewReader(body), u,
 		markdown.Hints{PageWords: page.WordCount, PageHeadings: headingsBelowH1(page)})
 	if err != nil {
@@ -164,10 +170,11 @@ func (e *Engine) extract(ctx context.Context, body []byte, u *url.URL, page *par
 
 // largeTurn waits for the turn of a document over
 // markdown.LargeDocBytes: parsing one and extracting its Markdown builds
-// trees several times its size, so large documents are processed one at
-// a time and a crawl's memory does not grow with the number of workers
-// that meet large pages at once. Smaller documents never wait. Call the
-// returned function when done.
+// trees several times its size, so large documents are parsed and
+// extracted one at a time (the slot is held for those steps only, never
+// across network requests) and a crawl's memory does not grow with the
+// number of workers that meet large pages at once. Smaller documents
+// never wait. Call the returned function when done.
 func (e *Engine) largeTurn(ctx context.Context, n int) (func(), error) {
 	if n <= markdown.LargeDocBytes || e.bigDoc == nil {
 		return func() {}, nil
