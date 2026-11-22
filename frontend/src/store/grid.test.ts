@@ -132,6 +132,38 @@ describe("grid store", () => {
     expect(api.callsOf("counts")).toHaveLength(1);
   });
 
+  it("ignores an attach overtaken by a newer one or a detach", async () => {
+    vi.useFakeTimers();
+    const g = createGridStore(api);
+    const first = g.getState().attach("c1");
+    const second = g.getState().attach("c1");
+    await vi.runOnlyPendingTimersAsync();
+    await Promise.all([first, second]);
+    api.calls = [];
+    api.fireChanged({ id: "c1", discovered: 1, done: 1, findings: 0 });
+    await vi.advanceTimersByTimeAsync(10);
+    expect(api.callsOf("rows"), "one listener, not two").toHaveLength(1);
+    const third = g.getState().attach("c1");
+    g.getState().detach();
+    await third;
+    api.calls = [];
+    api.fireChanged({ id: "c1", discovered: 2, done: 2, findings: 0 });
+    await vi.advanceTimersByTimeAsync(REFRESH_MS * 2);
+    expect(api.callsOf("rows"), "a detached store does not listen").toHaveLength(0);
+  });
+
+  it("fills in the URL of a row selected before its block arrived", async () => {
+    api.total = 10_000;
+    const g = createGridStore(api);
+    await g.getState().attach("c1");
+    await flush();
+    g.getState().select(5_000);
+    expect(g.getState().selected).toEqual({ index: 5_000, url: null });
+    g.getState().ensureRange(4_990, 5_020);
+    await flush();
+    expect(g.getState().selected).toEqual({ index: 5_000, url: "https://site.test/p/5000" });
+  });
+
   it("selects a row by its page URL", async () => {
     const g = createGridStore(api);
     await g.getState().attach("c1");

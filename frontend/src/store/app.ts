@@ -110,7 +110,7 @@ export function createAppStore(api: Api) {
           }),
           api.onState((c) => {
             const cur = get().crawl;
-            if (cur && cur.id === c.id) set({ crawl: { ...cur, state: c.to, error: c.error ?? cur.error } });
+            if (cur && cur.id === c.id) set({ crawl: { ...cur, state: c.to, error: c.error } });
           }),
           api.onJob((j) => set({ jobs: { ...get().jobs, [j.job_id]: j } })),
         );

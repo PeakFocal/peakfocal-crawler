@@ -78,6 +78,7 @@ export function Status(id: service$0.CrawlID): $CancellablePromise<service$0.Sta
  * Stop ends the crawl and runs the analysis pass in the background; the
  * job's progress arrives as events and the state as crawl:state events.
  * It returns the job id.
+ * A second Stop while the first one's job runs is refused.
  */
 export function Stop(id: service$0.CrawlID): $CancellablePromise<string> {
     return $Call.ByID(936567960, id);

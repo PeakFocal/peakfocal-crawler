@@ -75,9 +75,14 @@ describe("source guards", () => {
       const s = readFileSync(f, "utf8");
       expect(s.toLowerCase().includes("silanthi"), `${f} uses the old placeholder name`).toBe(false);
       expect(s.includes(brand.name), `${f} spells the product name; import it from generated/brand`).toBe(false);
+      // The Go module path (in generated binding imports) is not a use of the name.
+      const code = s.replaceAll("github.com/cnu/sitewise", "");
+      expect(code.toLowerCase().includes(brand.binary), `${f} spells the product name in lower case`).toBe(false);
     }
-    const html = readFileSync(join(root, "index.html"), "utf8");
-    expect(html.includes(brand.name)).toBe(false);
+    for (const f of ["index.html", "vite.config.ts", "package.json"]) {
+      const s = readFileSync(join(root, f), "utf8").toLowerCase();
+      expect(s.includes(brand.binary), `${f} spells the product name`).toBe(false);
+    }
   });
 
   it("loads nothing from another origin", () => {

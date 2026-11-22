@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 import { CircleCheck, CircleX, LoaderCircle, X } from "lucide-react";
 import { count } from "../lib/format";
-import { useApp } from "../store/context";
+import { useApi, useApp } from "../store/context";
 
 const kindLabel: Record<string, string> = {
   export: "Export",
@@ -13,6 +13,7 @@ const kindLabel: Record<string, string> = {
 export function Jobs() {
   const jobs = useApp((s) => s.jobs);
   const dismiss = useApp((s) => s.dismissJob);
+  const api = useApi();
   const list = Object.values(jobs);
   if (list.length === 0) return null;
   return (
@@ -52,6 +53,15 @@ export function Jobs() {
               </p>
             ) : null}
           </div>
+          {j.stage === "running" && j.kind !== "analysis" ? (
+            <button
+              type="button"
+              className="text-xs text-muted hover:text-text"
+              onClick={() => void api.cancelJob(j.job_id)}
+            >
+              Cancel
+            </button>
+          ) : null}
           {j.stage !== "running" ? (
             <button
               type="button"

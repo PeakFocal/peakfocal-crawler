@@ -15,6 +15,12 @@ import { createGridStore } from "./store/grid";
 
 document.title = brand.name;
 
+// The window shows bundled assets only: a file or link dropped on it must
+// not navigate it away.
+for (const type of ["dragover", "drop"] as const) {
+  window.addEventListener(type, (e) => e.preventDefault());
+}
+
 const stores = { api: wailsApi, app: createAppStore(wailsApi), grid: createGridStore(wailsApi) };
 void stores.app.getState().init();
 

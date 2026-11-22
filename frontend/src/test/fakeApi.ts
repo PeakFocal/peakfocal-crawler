@@ -62,7 +62,7 @@ export function makeConfig(): config.CrawlConfig {
 export function makeStatus(over: Partial<Status> = {}): Status {
   return {
     id: "c1",
-    path: "/tmp/c1.sitewise",
+    path: "/tmp/c1.crawl",
     state: "running",
     read_only: false,
     start_url: "https://site.test/",

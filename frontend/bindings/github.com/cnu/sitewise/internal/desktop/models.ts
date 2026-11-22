@@ -307,6 +307,13 @@ export interface SourceView {
     "offset": number;
     "total_bytes": number;
     "truncated": boolean;
+
+    /**
+     * NextOffset is where the next slice starts (Offset plus the bytes
+     * of Content as stored, which may differ from its length once
+     * encoded for the interface).
+     */
+    "next_offset": number;
     "unavailable"?: string;
 }
 

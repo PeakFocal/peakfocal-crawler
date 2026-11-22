@@ -41,7 +41,6 @@ export interface GridState {
   counts: Record<string, number>;
   /** Bumped whenever the held rows change, to re-render. */
   version: number;
-  loading: boolean;
   error: string | null;
   selected: Selection | null;
 
@@ -64,6 +63,10 @@ export interface GridState {
 
 export function createGridStore(api: Api, cache = new WindowCache()) {
   let unsubscribe: Unsubscribe[] = [];
+  // Each attach gets a token; one that finishes after a newer attach or a
+  // detach (a quick close and reopen, or React's double mount in
+  // development) does nothing.
+  let attachToken = 0;
   let lastRange: [number, number] = [0, 0];
   let countTotal = true;
 
@@ -79,7 +82,6 @@ export function createGridStore(api: Api, cache = new WindowCache()) {
       }
       const wantCount = countTotal;
       countTotal = false;
-      set({ loading: true });
       try {
         const w = await api.rows({
           crawl_id: s.crawlId,
@@ -98,15 +100,21 @@ export function createGridStore(api: Api, cache = new WindowCache()) {
           columns: w.columns ?? [],
           inspectColumn: w.inspect_column,
           version: get().version + 1,
-          loading: false,
           error: null,
         };
         if (wantCount && w.total >= 0) patch.total = w.total;
+        // A row selected before its block arrived gets its URL now.
+        const sel = get().selected;
+        if (sel && sel.url === null && Math.floor(sel.index / cache.blockSize) === block) {
+          const r = cache.row(sel.index);
+          const col = patch.inspectColumn ?? -1;
+          patch.selected = { index: sel.index, url: r && col >= 0 ? (r[col] ?? null) : null };
+        }
         set(patch);
       } catch (e) {
         cache.fail(block, generation);
         if (wantCount) countTotal = true;
-        set({ loading: false, error: errorText(e) });
+        set({ error: errorText(e) });
       }
     };
 
@@ -159,18 +167,19 @@ export function createGridStore(api: Api, cache = new WindowCache()) {
       total: -1,
       counts: {},
       version: 0,
-      loading: false,
       error: null,
       selected: null,
 
       async attach(crawlId) {
         get().detach();
+        const token = ++attachToken;
         set({ crawlId, sectionId: "all", typeFilter: "all", search: "", sort: [], selected: null });
         try {
           const [sections, typeFilters] = await Promise.all([api.sections(), api.typeFilters()]);
+          if (token !== attachToken) return;
           set({ sections, typeFilters });
         } catch (e) {
-          set({ error: errorText(e) });
+          if (token === attachToken) set({ error: errorText(e) });
           return;
         }
         const onProgress = (id: CrawlID) => {
@@ -187,6 +196,7 @@ export function createGridStore(api: Api, cache = new WindowCache()) {
       },
 
       detach() {
+        attachToken++;
         for (const u of unsubscribe) u();
         unsubscribe = [];
         refreshRows.cancel();

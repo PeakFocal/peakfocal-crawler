@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 import { Download, Pause, Play, Square, X } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Logo } from "../components/Logo";
 import { Button } from "../components/ui";
 import { count } from "../lib/format";
@@ -15,12 +15,16 @@ export function TopBar() {
   const closeCrawl = useApp((s) => s.closeCrawl);
   const busy = useApp((s) => s.busy);
   const [exporting, setExporting] = useState(false);
+  // Stop waits for the analysis pass; one click is enough.
+  const [stopping, setStopping] = useState(false);
+  const state = crawl?.state;
+  // biome-ignore lint/correctness/useExhaustiveDependencies: a state change ends the wait for Stop
+  useEffect(() => setStopping(false), [state]);
   if (!crawl) return null;
   const c = crawl.counters;
   const fetched = c.done + c.failed;
   const found = Math.max(c.discovered - c.skipped, fetched);
   const share = found > 0 ? Math.min(1, fetched / found) : 0;
-  const state = crawl.state;
   const running = state === "running";
   const canResume = !crawl.read_only && (state === "paused" || state === "idle");
   const canStop = !crawl.read_only && (running || state === "paused" || state === "pausing");
@@ -47,7 +51,13 @@ export function TopBar() {
           <Play className="size-4" aria-hidden /> {state === "idle" ? "Resume" : "Continue"}
         </Button>
       )}
-      <Button onClick={() => void stop()} disabled={!canStop}>
+      <Button
+        onClick={() => {
+          setStopping(true);
+          void stop();
+        }}
+        disabled={!canStop || stopping}
+      >
         <Square className="size-4" aria-hidden /> Stop
       </Button>
       <div className="w-56">

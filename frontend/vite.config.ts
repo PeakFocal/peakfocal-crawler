@@ -26,7 +26,7 @@ export const contentSecurityPolicy = [
 
 function csp(): Plugin {
   return {
-    name: "sitewise-csp",
+    name: "content-security-policy",
     apply: "build",
     transformIndexHtml(html) {
       return html.replace(

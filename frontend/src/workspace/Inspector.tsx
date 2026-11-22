@@ -49,9 +49,10 @@ export function Inspector() {
   const api = useApi();
   const crawlId = useApp((s) => s.crawl?.id ?? null);
   const url = useGrid((s) => s.selected?.url ?? null);
-  const version = useGrid((s) => s.version);
+  // The analysis pass changes findings and inlinks: reload on state changes.
+  const crawlState = useApp((s) => s.crawl?.state ?? "");
   const [tab, setTab] = useState("details");
-  const key = crawlId && url ? `${crawlId}|${url}` : null;
+  const key = crawlId && url ? `${crawlId}|${url}|${crawlState}` : null;
   const details = useLoad<PageDetails>(key, () => api.details(crawlId ?? "", url ?? ""));
 
   if (!url || !crawlId) {
@@ -99,10 +100,10 @@ export function Inspector() {
             <DetailsTab d={details} />
           </Tabs.Content>
           <Tabs.Content value="inlinks">
-            <LinksTab api={api} crawlId={crawlId} url={url} dir="in" version={version} />
+            <LinksTab api={api} crawlId={crawlId} url={url} dir="in" version={crawlState} />
           </Tabs.Content>
           <Tabs.Content value="outlinks">
-            <LinksTab api={api} crawlId={crawlId} url={url} dir="out" version={version} />
+            <LinksTab api={api} crawlId={crawlId} url={url} dir="out" version={crawlState} />
           </Tabs.Content>
           <Tabs.Content value="headers">
             <HeadersTab d={details} />
@@ -272,12 +273,12 @@ function LinksTab({
   crawlId: string;
   url: string;
   dir: "in" | "out";
-  version: number;
+  version: string;
 }) {
   const [offset, setOffset] = useState(0);
   // biome-ignore lint/correctness/useExhaustiveDependencies: a new URL starts at the first page
   useEffect(() => setOffset(0), [url]);
-  const d = useLoad<Window<Link>>(`${crawlId}|${url}|${dir}|${offset}|${Math.floor(version / 50)}`, () =>
+  const d = useLoad<Window<Link>>(`${crawlId}|${url}|${dir}|${offset}|${version}`, () =>
     api.links(crawlId, url, dir === "in" ? LinkDirection.LinksIn : LinkDirection.LinksOut, offset, LINKS_PAGE),
   );
   return (
@@ -372,11 +373,7 @@ export function SourceTab({ api, crawlId, url }: { api: Api; crawlId: string; ur
                   <Button className="h-7 px-3 text-xs" disabled={s.offset === 0} onClick={() => setOffset(0)}>
                     Start
                   </Button>
-                  <Button
-                    className="h-7 px-3 text-xs"
-                    disabled={!s.truncated}
-                    onClick={() => setOffset(s.offset + new TextEncoder().encode(s.content).length)}
-                  >
+                  <Button className="h-7 px-3 text-xs" disabled={!s.truncated} onClick={() => setOffset(s.next_offset)}>
                     Next part
                   </Button>
                 </div>
