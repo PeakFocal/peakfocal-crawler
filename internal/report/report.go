@@ -14,6 +14,7 @@ package report
 
 import (
 	"slices"
+	"strings"
 	"time"
 
 	"github.com/cnu/sitewise/internal/rules"
@@ -92,20 +93,33 @@ type Finding struct {
 	GroupedURLs int
 }
 
-// ContentSent records page content sent to an LLM provider (Phase 4b).
+// ContentSent records the page content sent to an LLM provider for one
+// page (Phase 4b): what was sent, the SHA-256 of the exact request, when,
+// which model answered and the outcome.
 type ContentSent struct {
-	URL  string
-	What string
+	URL       string
+	What      string
+	InputHash string
+	SentAt    string // RFC 3339 UTC
+	Model     string
+	Outcome   string
 }
 
-// Inferred is the inferred-assessments section (Phase 4b fills it). Nil
-// means inferred assessments were not enabled.
+// Inferred is the inferred-assessments section (Phase 4b), read from the
+// run stored in the crawl file. Nil means none is included.
 type Inferred struct {
 	Provider      string
 	Model         string
 	PromptVersion string
-	Findings      []rules.Finding
-	Sent          []ContentSent
+	// StartedAt and EndedAt are RFC 3339 UTC.
+	StartedAt string
+	EndedAt   string
+	// Settings are the run's limits, one "name = value" each.
+	Settings []string
+	// Findings are the inferred findings, each naming one URL, in URL
+	// order; their text comes from the model and is printed escaped.
+	Findings []rules.Finding
+	Sent     []ContentSent
 }
 
 // Input is everything a report is built from.
@@ -117,6 +131,10 @@ type Input struct {
 	Score       score.Result
 	Findings    []Finding
 	Inferred    *Inferred
+	// InferredStored names the provider and model of inferred
+	// assessments the crawl file holds when Inferred is nil (the report
+	// was asked to leave them out); empty when it holds none.
+	InferredStored string
 }
 
 // Report is a built report, ready to write.
@@ -221,8 +239,26 @@ func Build(in Input) Report {
 			rep.ByCategory = append(rep.ByCategory, cf)
 		}
 	}
+	if in.Inferred != nil {
+		inf := *in.Inferred
+		inf.Findings = slices.Clone(inf.Findings)
+		slices.SortStableFunc(inf.Findings, func(a, b rules.Finding) int {
+			if c := strings.Compare(firstURL(a), firstURL(b)); c != 0 {
+				return c
+			}
+			return strings.Compare(a.ID, b.ID)
+		})
+		rep.Inferred = &inf
+	}
 	rep.Limitations = limitations(in)
 	return rep
+}
+
+func firstURL(f rules.Finding) string {
+	if len(f.URLs) == 0 {
+		return ""
+	}
+	return f.URLs[0]
 }
 
 func limitations(in Input) []string {

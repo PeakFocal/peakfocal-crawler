@@ -115,8 +115,25 @@ const reportHTML = `<!DOCTYPE html>
 
 <section aria-labelledby="inferred">
 <h2 id="inferred">5. Inferred assessments</h2>
-{{if .Inferred}}<p>Provider {{.Inferred.Provider}}, model {{.Inferred.Model}}, prompt version {{.Inferred.PromptVersion}}. These assessments are inferred by a language model, cite the page they used and never change the score.</p>
-<ul>{{range .Inferred.Findings}}<li>{{.ID}}: <code>{{.Observed}}</code></li>{{end}}</ul>
+{{if .Inferred}}{{with .Inferred}}<p>{{inferredintro .}}</p>
+{{if .Settings}}<p>Limits: {{range $i, $s := .Settings}}{{if $i}}, {{end}}{{$s}}{{end}}.</p>{{end}}
+<h3>Assessments</h3>
+{{if .Findings}}{{range .Findings}}<div class="finding sev-{{.Severity}}">
+<h4>{{.ID}} on <code>{{firsturl .}}</code></h4>
+<dl class="meta">
+<dt>Judgement</dt><dd>{{.Observed}}</dd>
+<dt>Severity and confidence</dt><dd>{{.Severity}}, confidence {{confidence .Confidence}}</dd>
+{{range .Evidence}}<dt>Passage</dt><dd><code>{{.Value}}</code></dd>
+{{end}}<dt>Suggested change</dt><dd>{{.Fix}}</dd>
+<dt>Criteria</dt><dd>{{range $i, $l := .Rule.Rationale}}{{if $i}}; {{end}}<a href="{{$l.URL}}">{{$l.Title}}</a>{{end}}</dd>
+</dl></div>
+{{end}}{{else}}<p>No assessment was kept.</p>{{end}}
+<h3>Content sent to the provider</h3>
+{{if .Sent}}<table><caption>Page content sent to {{.Provider}}</caption>
+<thead><tr><th scope="col">URL</th><th scope="col">Content sent</th><th scope="col">Input SHA-256</th><th scope="col">Sent at</th><th scope="col">Model</th><th scope="col">Outcome</th></tr></thead><tbody>
+{{range .Sent}}<tr><td><code>{{.URL}}</code></td><td>{{.What}}</td><td><code>{{.InputHash}}</code></td><td>{{.SentAt}}</td><td><code>{{.Model}}</code></td><td>{{.Outcome}}</td></tr>
+{{end}}</tbody></table>{{else}}<p>No page content was sent.</p>{{end}}{{end}}
+{{else if .InferredStored}}<p>{{omitted .InferredStored}}</p>
 {{else}}<p>Not enabled. Inferred (LLM) assessments are optional, off by default and need the operator's own API key; none was configured for this report, so no page content was sent to any LLM provider. They never change the score.</p>{{end}}
 </section>
 
@@ -243,9 +260,13 @@ func newTemplate(r *Report) (*template.Template, error) {
 			}
 			return r.Rubric.Categories[i].Rationale
 		},
-		"checknote": CheckNote,
-		"pair":      func(r *Report, f *Finding) findingCtx { return findingCtx{R: r, F: f} },
-		"examples":  func(us []string) []string { return clip(us, MaxExampleURLs) },
+		"checknote":     CheckNote,
+		"inferredintro": InferredIntro,
+		"omitted":       InferredOmittedText,
+		"confidence":    ConfidenceText,
+		"firsturl":      firstURL,
+		"pair":          func(r *Report, f *Finding) findingCtx { return findingCtx{R: r, F: f} },
+		"examples":      func(us []string) []string { return clip(us, MaxExampleURLs) },
 		"more": func(f *Finding) int {
 			if f.URLCount > len(f.URLs) && len(f.URLs) > 0 {
 				return f.URLCount - min(len(f.URLs), MaxExampleURLs)

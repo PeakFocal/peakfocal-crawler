@@ -155,7 +155,7 @@ func TestRobotsIgnoredAndInferred(t *testing.T) {
 	in.Inferred = &Inferred{Provider: "p", Model: "m", PromptVersion: "1"}
 	md, html := render(t, in)
 	assert.Contains(t, md, "robots.txt was IGNORED for this crawl")
-	assert.Contains(t, md, "Provider p, model m, prompt version 1.")
+	assert.Contains(t, md, "provider p, model m, prompt version 1")
 	assert.Contains(t, html, "robots.txt was IGNORED for this crawl")
 	assert.NotContains(t, md, "No page content was sent to any LLM provider: inferred")
 }
@@ -165,4 +165,68 @@ func TestDeterministicOutput(t *testing.T) {
 	md2, html2 := render(t, input(t))
 	assert.Equal(t, md1, md2)
 	assert.Equal(t, html1, html2)
+}
+
+func inferredInput(t *testing.T) Input {
+	t.Helper()
+	in := input(t)
+	conf := 0.72
+	link := []rules.Link{{Title: "Helpful content", URL: "https://developers.google.com/search/docs/fundamentals/creating-helpful-content"}}
+	mk := func(id, url string, sev rules.Severity) rules.Finding {
+		return rules.Finding{ID: id, Category: rules.CategoryOnPage, Severity: sev, Kind: rules.KindInferred, URLs: []string{url}, URLCount: 1,
+			Observed: "rated weak: " + hostile, Evidence: []rules.Evidence{{URL: url, Source: "markdown", Field: "passage", Value: hostile}},
+			Rule: rules.RuleRef{Rationale: link}, Why: "why", Fix: "Add [a link](javascript:alert(9)) " + hostile, Validate: "v", Confidence: &conf}
+	}
+	in.Inferred = &Inferred{Provider: "anthropic", Model: "claude-sonnet-5-5", PromptVersion: "v1",
+		StartedAt: "2026-11-22T12:00:00Z", EndedAt: "2026-11-22T12:01:00Z", Settings: []string{"max_pages = 10"},
+		Findings: []rules.Finding{mk("INFERRED_ENTITY_CLARITY", "https://h.test/b", rules.SeverityWarning), mk("INFERRED_CONTENT_USEFULNESS", "https://h.test/a", rules.SeverityNotice)},
+		Sent: []ContentSent{{URL: "https://h.test/a", What: "main-content Markdown, all 900 characters", InputHash: strings.Repeat("ab", 32),
+			SentAt: "2026-11-22T12:00:10Z", Model: "claude-sonnet-5-5", Outcome: "assessed: 3 kept, 0 rejected"}}}
+	return in
+}
+
+func TestInferredSection(t *testing.T) {
+	in := inferredInput(t)
+	rep := Build(in)
+	require.Len(t, rep.Inferred.Findings, 2)
+	assert.Equal(t, "https://h.test/a", rep.Inferred.Findings[0].URLs[0], "inferred findings in URL order")
+	require.Len(t, rep.Findings, 3, "inferred findings never join the deterministic ones")
+	assert.Equal(t, in.Score, rep.Score, "the score is what the caller computed")
+
+	md, html := render(t, in)
+	sec := md[strings.Index(md, "## 5. Inferred assessments"):strings.Index(md, "## 6. Prioritised action list")]
+	for _, s := range []string{"provider anthropic, model claude-sonnet-5-5, prompt version v1", "never change the score",
+		"### Content sent to the provider", strings.Repeat("ab", 32), "confidence 0.72", "INFERRED\\_ENTITY\\_CLARITY", "Limits: max\\_pages = 10."} {
+		assert.Contains(t, sec, s)
+	}
+	assert.Contains(t, md, "Page content sent to anthropic: the main-content Markdown, URL and title of 1 page")
+	for _, line := range strings.Split(sec, "\n") {
+		if strings.Contains(line, "evil.test") {
+			assert.True(t, strings.Contains(line, "`") || strings.Contains(line, "\\["), "model text unescaped: %s", line)
+		}
+	}
+	assert.NotRegexp(t, `[^\\]\]\(javascript:`, sec, "model text never becomes a link")
+	assert.Contains(t, sec, `\[a link\](javascript:`, "brackets are escaped")
+
+	for _, bad := range []string{"<script", "<img", `href="javascript:`, `href="http://`} {
+		assert.NotContains(t, html, bad)
+	}
+	for _, m := range regexp.MustCompile(`href="([^"]*)"`).FindAllStringSubmatch(html, -1) {
+		assert.True(t, strings.HasPrefix(m[1], "#") || strings.HasPrefix(m[1], "https://developers.google.com/"), m[1])
+	}
+	assert.Contains(t, html, "Content sent to the provider")
+	assert.Contains(t, html, "confidence 0.72")
+
+	md2, html2 := render(t, inferredInput(t))
+	assert.Equal(t, md, md2)
+	assert.Equal(t, html, html2)
+}
+
+func TestInferredStoredButLeftOut(t *testing.T) {
+	in := input(t)
+	in.InferredStored = "anthropic (model m)"
+	md, html := render(t, in)
+	assert.Contains(t, md, "holds inferred (LLM) assessments from anthropic (model m), which this report leaves out")
+	assert.Contains(t, html, "which this report leaves out")
+	assert.NotContains(t, md, "no page content was sent to any LLM provider", "content was sent in the stored run")
 }

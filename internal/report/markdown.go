@@ -226,13 +226,79 @@ func (r *Report) RobotsRecord() string {
 // LLMRecord states which page content was sent to which LLM provider.
 func (r *Report) LLMRecord() []string {
 	if r.Inferred == nil {
+		if r.InferredStored != "" {
+			return []string{"No part of this report comes from an LLM. " + InferredOmittedText(r.InferredStored)}
+		}
 		return []string{"No page content was sent to any LLM provider: inferred assessments were not enabled for this report, and no part of it comes from an LLM."}
 	}
-	out := []string{fmt.Sprintf("Inferred assessments used provider %s, model %s, prompt version %s.", r.Inferred.Provider, r.Inferred.Model, r.Inferred.PromptVersion)}
-	if len(r.Inferred.Sent) == 0 {
+	inf := r.Inferred
+	out := []string{fmt.Sprintf("Inferred assessments (section 5) used provider %s, model %s, prompt version %s.", inf.Provider, inf.Model, inf.PromptVersion)}
+	if len(inf.Sent) == 0 {
 		out = append(out, "No page content was sent.")
+	} else {
+		out = append(out, fmt.Sprintf("Page content sent to %s: the main-content Markdown, URL and title of %s, each listed in section 5 with the SHA-256 of the exact request. Nothing else from the crawl was sent, and the API key is never stored in the crawl file or in this report.",
+			inf.Provider, plural(int64(len(inf.Sent)), "page", "pages")))
 	}
+	out = append(out, "The score and every other section are computed from deterministic checks only; the inferred assessments never change them.")
 	return out
+}
+
+// InferredOmittedText says that the crawl file holds inferred assessments
+// this report leaves out.
+func InferredOmittedText(by string) string {
+	return "The crawl file holds inferred (LLM) assessments from " + by + ", which this report leaves out; generate the report with the option to include assessments to show them and the page content that was sent. They never change the score."
+}
+
+// InferredIntro introduces the inferred section.
+func InferredIntro(inf *Inferred) string {
+	return fmt.Sprintf("Inferred by a language model: provider %s, model %s, prompt version %s, run from %s to %s. "+
+		"These assessments are opinions, not crawl facts. They are reported apart from the findings, never change the score, can differ between runs and models, "+
+		"and each one quotes the passages of the page text it relied on (quotes that were not a verbatim part of the text sent were discarded).",
+		inf.Provider, inf.Model, inf.PromptVersion, orNone(inf.StartedAt), orNone(inf.EndedAt))
+}
+
+// ConfidenceText prints an inferred finding's confidence.
+func ConfidenceText(c *float64) string {
+	if c == nil {
+		return "(none)"
+	}
+	return strconv.FormatFloat(*c, 'f', 2, 64)
+}
+
+func writeInferred(b *strings.Builder, inf *Inferred) {
+	p := func(format string, args ...any) { fmt.Fprintf(b, format, args...) }
+	p("%s\n", MarkdownText(InferredIntro(inf)))
+	if len(inf.Settings) > 0 {
+		p("\nLimits: %s.\n", MarkdownText(strings.Join(inf.Settings, ", ")))
+	}
+	p("\n### Assessments\n\n")
+	if len(inf.Findings) == 0 {
+		p("No assessment was kept.\n")
+	}
+	for _, f := range inf.Findings {
+		p("- %s on %s (%s, confidence %s): %s\n", MarkdownText(f.ID), MarkdownCode(firstURL(f)), f.Severity, ConfidenceText(f.Confidence), MarkdownText(f.Observed))
+		for _, e := range f.Evidence {
+			p("  - Passage: %s\n", MarkdownCode(e.Value))
+		}
+		p("  - Suggested change: %s\n", MarkdownText(f.Fix))
+		if len(f.Rule.Rationale) > 0 {
+			links := make([]string, len(f.Rule.Rationale))
+			for i, l := range f.Rule.Rationale {
+				links[i] = "[" + MarkdownText(l.Title) + "](" + l.URL + ")"
+			}
+			p("  - Criteria: %s\n", strings.Join(links, "; "))
+		}
+	}
+	p("\n### Content sent to the provider\n\n")
+	if len(inf.Sent) == 0 {
+		p("No page content was sent.\n")
+		return
+	}
+	p("| URL | Content sent | Input SHA-256 | Sent at | Model | Outcome |\n| --- | --- | --- | --- | --- | --- |\n")
+	for _, s := range inf.Sent {
+		p("| %s | %s | %s | %s | %s | %s |\n", MarkdownCell(s.URL), MarkdownText(s.What), MarkdownCell(s.InputHash), MarkdownText(orNone(s.SentAt)),
+			MarkdownCell(s.Model), MarkdownText(s.Outcome))
+	}
 }
 
 // plural writes a count with the singular or plural noun.
@@ -295,17 +361,13 @@ func WriteMarkdown(w io.Writer, r *Report) error {
 	}
 
 	p("\n## 5. Inferred assessments\n\n")
-	if r.Inferred == nil {
+	switch {
+	case r.Inferred == nil && r.InferredStored != "":
+		p("%s\n", MarkdownText(InferredOmittedText(r.InferredStored)))
+	case r.Inferred == nil:
 		p("Not enabled. Inferred (LLM) assessments are optional, off by default and need the operator's own API key; none was configured for this report, so no page content was sent to any LLM provider. They never change the score.\n")
-	} else {
-		p("Provider %s, model %s, prompt version %s. These assessments are inferred by a language model, cite the page they used and never change the score.\n", MarkdownText(r.Inferred.Provider), MarkdownText(r.Inferred.Model), MarkdownText(r.Inferred.PromptVersion))
-		for _, f := range r.Inferred.Findings {
-			urls := make([]string, len(f.URLs))
-			for i, u := range f.URLs {
-				urls[i] = MarkdownCode(u)
-			}
-			p("\n- %s: %s (%s)\n", MarkdownText(f.ID), MarkdownCode(f.Observed), strings.Join(urls, ", "))
-		}
+	default:
+		writeInferred(&b, r.Inferred)
 	}
 
 	p("\n## 6. Prioritised action list\n\n")
