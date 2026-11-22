@@ -104,11 +104,13 @@ type RedirectFact struct {
 	FinalStatus *int
 }
 
-// EachRedirect streams internal URLs that redirected.
+// EachRedirect streams internal URLs that redirected or answered a 3xx
+// status without a usable redirect.
 func (s *Store) EachRedirect(ctx context.Context, fn func(RedirectFact) error) error {
 	return s.eachRow(ctx, "redirects", `SELECT u.id, u.url, u.status_code, u.redirect_count, u.final_url, u.error, t.state, t.status_code
 		FROM urls u LEFT JOIN urls t ON t.id = u.redirect_target_id
-		WHERE u.is_internal = 1 AND u.discovered_via <> 'image' AND u.redirect_count >= 1 ORDER BY u.id`, nil,
+		WHERE u.is_internal = 1 AND u.discovered_via <> 'image' AND u.state = 'done'
+			AND (u.redirect_count >= 1 OR u.status_code BETWEEN 300 AND 399) ORDER BY u.id`, nil,
 		func(r *sql.Rows) error {
 			var f RedirectFact
 			var state *string

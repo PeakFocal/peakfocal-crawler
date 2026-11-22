@@ -150,6 +150,26 @@ func TestRenderedFixtureCrawl(t *testing.T) {
 	about := h.url(t, site.URL+"/about")
 	assert.False(t, diffOf(t, h, about.URL)[store.DiffTitle].Changed, "a static page renders the same")
 	assert.Positive(t, h.eng.Stats().Rendered)
+
+	// The JavaScript rules on a real browser's output (handoff section 10).
+	got := ruleURLs(t, h)
+	for id, paths := range map[string][]string{
+		"TITLE_CHANGED_BY_JS":     {"/js/app", "/js/canonical-change"},
+		"CANONICAL_CHANGED_BY_JS": {"/js/canonical-change"},
+		"ROBOTS_CHANGED_BY_JS":    {"/js/noindex-removed"},
+		"H1_CHANGED_BY_JS":        {"/js/app", "/js/canonical-change"},
+		"LINKS_ONLY_AFTER_JS":     {"/js/app", "/js/links-only-rendered"},
+		"JS_CONSOLE_ERRORS":       {"/js/console-error"},
+		"BLOCKED_RESOURCES":       {"/js/blocked-resource"},
+	} {
+		for _, p := range paths {
+			assert.Contains(t, got[id], site.URL+p, id)
+		}
+		assert.NotContains(t, got[id], site.URL+"/about", id)
+		assert.NotContains(t, got[id], site.URL+"/charset/latin1", id)
+	}
+	assert.NotContains(t, got["ROBOTS_CHANGED_BY_JS"], site.URL+"/js/noindex-injected")
+	assert.NotContains(t, got["TITLE_MISSING"], site.URL+"/about")
 }
 
 // TestRenderedStrictPolicy crawls the private-subresource page under the

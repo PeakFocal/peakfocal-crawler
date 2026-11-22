@@ -5,12 +5,14 @@ package crawl
 import (
 	"bytes"
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"math"
 	"net"
 	"net/http"
 	"net/url"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -300,6 +302,18 @@ func (e *Engine) fields(src store.Source, p *parse.PageData, resp *fetch.Respons
 	}
 	if len(hdrs) > 0 {
 		f.CanonicalHeader = ptr(hdrs[0])
+	}
+	// Every distinct canonical target, so the rules can see conflicts
+	// beyond the first head and header values.
+	var all []string
+	for _, c := range append(slices.Clone(heads), hdrs...) {
+		if !slices.Contains(all, c) {
+			all = append(all, c)
+		}
+	}
+	if len(all) > 0 {
+		b, _ := json.Marshal(all) // strings always marshal
+		f.Canonicals = ptr(string(b))
 	}
 	var metas []string
 	for _, m := range p.Robots {

@@ -7,7 +7,8 @@
 // near duplicates (A1, A6), redirect and canonical chains (A2), rendered
 // inlinks, pages linked only after JavaScript (G3) and orphans (A3), the
 // sitemap comparison (A4, as store.Summary counts and the sitemap view),
-// sitemap hreflang and hreflang return links (D5, A5). Every step
+// sitemap hreflang and hreflang return links (D5, A5), and finally the
+// site rules (handoff section 10). Every step
 // rebuilds its results, so the pass can run again on a resumed crawl.
 //
 // SQL stays in internal/store: this package orders the steps and does
@@ -26,6 +27,7 @@ import (
 
 	"github.com/cnu/sitewise/internal/config"
 	"github.com/cnu/sitewise/internal/parse"
+	"github.com/cnu/sitewise/internal/rules"
 	"github.com/cnu/sitewise/internal/store"
 )
 
@@ -49,6 +51,9 @@ func Run(ctx context.Context, st *store.Store, w *store.Writer, cfg config.Crawl
 		{"links", func() error { return w.Exec(ctx, store.AnalyzeLinks{Orphans: cfg.Mode != config.ModeList}) }},
 		{"hreflang", func() error { return hreflang(ctx, st, w) }},
 		{"summary", func() error { return w.Exec(ctx, store.AnalysisSummary{Spider: spider}) }},
+		// Site rules read what the steps above computed (handoff
+		// section 10); page rules ran as each result was written.
+		{"site rules", func() error { return siteRules(ctx, st, w, cfg) }},
 	}
 	for _, s := range steps {
 		t := time.Now()
@@ -231,4 +236,14 @@ func hreflang(ctx context.Context, st *store.Store, w *store.Writer) error {
 		}
 	}
 	return w.Exec(ctx, store.SetSitemapHreflangValid{Valid: valid})
+}
+
+// siteRules replaces the findings of the site rules (and refreshes every
+// finding's evidence sample).
+func siteRules(ctx context.Context, st *store.Store, w *store.Writer, cfg config.CrawlConfig) error {
+	run, err := rules.NewRunner(cfg.Rules)
+	if err != nil {
+		return err
+	}
+	return run.Site(ctx, st, w)
 }

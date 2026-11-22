@@ -30,6 +30,7 @@ import (
 	"github.com/cnu/sitewise/internal/netpolicy"
 	"github.com/cnu/sitewise/internal/render"
 	"github.com/cnu/sitewise/internal/robots"
+	"github.com/cnu/sitewise/internal/rules"
 	"github.com/cnu/sitewise/internal/store"
 	"github.com/cnu/sitewise/internal/urlx"
 )
@@ -124,6 +125,8 @@ type Engine struct {
 	limiter *rate.Limiter
 	hosts   *hosts
 	zenc    *zstd.Encoder
+	// rules runs the page rules on each result before it is written.
+	rules *rules.Runner
 
 	// Rendering (Phase 2): the renderer lives for one Run.
 	renderer     render.Renderer
@@ -161,12 +164,16 @@ func New(opts Options) (*Engine, error) {
 	if opts.Store == nil || opts.Writer == nil {
 		return nil, errors.New("crawl: a store and its writer are required")
 	}
+	runner, err := rules.NewRunner(cfg.Rules)
+	if err != nil {
+		return nil, fmt.Errorf("crawl: %w", err)
+	}
 	log := opts.Logger
 	if log == nil {
 		log = slog.New(slog.DiscardHandler)
 	}
 	e := &Engine{
-		cfg: cfg, st: opts.Store, w: opts.Writer, log: log,
+		cfg: cfg, st: opts.Store, w: opts.Writer, log: log, rules: runner,
 		norm:   urlx.Options{StripParams: cfg.Filters.StripParams},
 		token:  cfg.RobotsToken(),
 		hosts:  newHosts(cfg.Speed.PerHost),
@@ -606,6 +613,12 @@ func (e *Engine) work(ctx context.Context, cl store.Claimed) finished {
 	if op == nil {
 		f.requeue = true
 		return f
+	}
+	// Inline checks (handoff section 5): the page rules run on the result
+	// as it will be stored, and their findings are written with it.
+	if res, ok := op.(*store.Result); ok {
+		res.Findings = e.rules.Page(ctx, cl.ID, rules.PageInput{URL: cl.URL, Internal: cl.IsInternal,
+			DiscoveredVia: cl.DiscoveredVia, R: res})
 	}
 	// The result must be written even if the crawl is being cancelled:
 	// the work is done.

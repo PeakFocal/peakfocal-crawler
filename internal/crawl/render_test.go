@@ -20,6 +20,7 @@ import (
 	"github.com/cnu/sitewise/internal/parse"
 	"github.com/cnu/sitewise/internal/query"
 	"github.com/cnu/sitewise/internal/render"
+	"github.com/cnu/sitewise/internal/rules"
 	"github.com/cnu/sitewise/internal/store"
 )
 
@@ -167,6 +168,19 @@ func TestRenderedPagesStoredBesideRaw(t *testing.T) {
 	n := h.count(t, query.Request{View: query.ViewHeadings, Filter: where("source=rendered", "url="+page.URL)})
 	assert.Equal(t, int64(1), n)
 
+	// The JavaScript rules ran inline on the rendered result.
+	got := ruleURLs(t, h)
+	for _, id := range []string{"TITLE_CHANGED_BY_JS", "CANONICAL_CHANGED_BY_JS", "H1_CHANGED_BY_JS", "LINKS_ONLY_AFTER_JS",
+		"JS_CONSOLE_ERRORS", "BLOCKED_RESOURCES"} {
+		assert.Contains(t, got[id], page.URL, id)
+	}
+	assert.NotContains(t, got["ROBOTS_CHANGED_BY_JS"], page.URL, "a noindex added by JavaScript is Google's documented technique")
+	assert.NotContains(t, got["JS_CONSOLE_ERRORS"], site.URL+"/about", "a failed render has no console to judge")
+	run, err := rules.NewRunner(c.Rules)
+	require.NoError(t, err)
+	require.NoError(t, run.Rerun(ctx, h.st, h.w))
+	assert.Equal(t, got, ruleURLs(t, h), "a re-run on the file finds the same")
+
 	// A render failure is recorded with its reason and no rendered page.
 	about := h.url(t, site.URL+"/about")
 	assert.Equal(t, store.RenderFailed, about.RenderState)
@@ -275,4 +289,21 @@ func TestRendererStartFailureEndsTheRun(t *testing.T) {
 	require.NoError(t, eng.Seed(t.Context()))
 	_, err = eng.Run(t.Context())
 	require.ErrorIs(t, err, render.ErrNoBrowser)
+}
+
+// ruleURLs returns rule id -> URLs its finding names.
+func ruleURLs(t *testing.T, h *harness) map[string][]string {
+	t.Helper()
+	ctx := context.Background()
+	rows, _, err := h.st.Findings(ctx, store.FindingQuery{Limit: 1000})
+	require.NoError(t, err)
+	out := map[string][]string{}
+	for _, f := range rows {
+		us, _, err := h.st.FindingURLs(ctx, f.ID, 0, 10000)
+		require.NoError(t, err)
+		for _, u := range us {
+			out[f.RuleID] = append(out[f.RuleID], u.URL)
+		}
+	}
+	return out
 }
