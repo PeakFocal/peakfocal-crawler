@@ -37,7 +37,7 @@ JavaScript rendering is optional and needs a browser: an installed Chrome, Chrom
 
 ### macOS
 
-Open the `.dmg` and drag the app to Applications. Until the project has an Apple Developer ID, builds are not signed or notarised, so macOS refuses to open the app the first time: Control-click it in Finder, choose Open, then Open again (or run `xattr -dr com.apple.quarantine /Applications/sitewise-desktop.app`). Signed and notarised builds will open normally once certificates exist; the release workflow already has the steps.
+Open the `.dmg` and drag the app to Applications. Until the project has an Apple Developer ID, builds are not signed or notarised, so macOS refuses to open the app. After checking the checksum, remove the quarantine flag: `xattr -dr com.apple.quarantine /Applications/sitewise-desktop.app`. (Older macOS versions also offer Control-click, Open in Finder; recent versions may instead need Open Anyway in System Settings, Privacy & Security. Neither path has been tested yet.) Signed and notarised builds will open normally once certificates exist; the release workflow already has the steps.
 
 ### Windows
 
@@ -60,7 +60,7 @@ sudo dnf install ./Sitewise_<version>_linux_amd64.rpm    # Fedora
 
 The packages install `/usr/bin/sitewise-desktop`, a menu entry, an icon and the crawl-file type, so `.sitewise` files open in the app.
 
-The AppImage carries its own GTK and WebKitGTK libraries and runs on most distributions without installing anything: `chmod +x Sitewise_*.AppImage` and run it. It is much larger than the packages (about 113 MB) for that reason. Older distributions without WebKitGTK 6.0 (for example Ubuntu 22.04) should use the AppImage.
+The AppImage carries its own GTK and WebKitGTK libraries and runs on most distributions without installing anything: `chmod +x Sitewise_*.AppImage` and run it. It is much larger than the packages (about 113 MB) for that reason. It is built on Ubuntu 24.04, so distributions older than that may not run it (not tested).
 
 ## Build from source
 

@@ -23,5 +23,3 @@ The first release. The date is set when the `v0.1.0` tag is pushed. Its scope an
 - Desktop app (Wails v3, React): start screen, new-crawl settings with profiles, workspace with a virtualised grid, URL inspector, issues, raw versus rendered, agent view, AI access audit, report preview, site structure and duplicates; file association for crawl files; an update check that can be turned off.
 - Packaging: CLI archives with SHA-256 checksums for macOS, Windows and Linux on amd64 and arm64 (`make release-cli`); desktop installers (macOS universal `.dmg`, Windows NSIS installers for x64 and arm64 with the WebView2 bootstrapper, Linux AppImage, `.deb` and `.rpm`) built by a release workflow when a `v*` tag is pushed; signing and notarisation steps that switch on when their secrets exist.
 - Documentation: user guide (docs/user/), MCP setup, rules reference, AI Readiness rubric, feature matrix, contributing and security policies.
-
-[0.1.0]: https://github.com/cnu/sitewise/releases/tag/v0.1.0

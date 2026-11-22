@@ -121,7 +121,7 @@ Page rules run earlier, inline: the crawl engine runs them on each `store.Result
 - **Navigation.** A section names its screen (`grid` or findings, structure, duplicates, compare, agent, ai_access, report); screen-only sections have no view and no count. "Selected page" screens work on the URL selected in any list, or a typed one.
 - **Events.** `app:open-file` when the operating system asks to open a crawl file (command line, file association, a second launch forwarded by the single-instance lock) and `app:menu` for the application menu's commands and shortcuts.
 - **Security.** The HTML report is shown only in an `iframe` with `sandbox=""` and `srcdoc` carrying its own Content Security Policy; the app's policy keeps `frame-src 'none'`. Everything else crawled stays text. Secrets live in the front end's store in memory and reach Go only when a crawl starts or resumes.
-- **Update check.** `service.CheckUpdate` reads a JSON release document from `brand.UpdateURL`; the placeholder on `.invalid` counts as not configured and contacts nothing; the desktop layer never calls it when the user's switch is off.
+- **Update check.** `service.CheckUpdate` reads GitHub's latest-release document (or a small `{version, url, notes}` document) from `brand.UpdateEndpoint()`: `brand.UpdateURL` when a release build sets it, else the placeholder repository `brand.ReleaseRepo` only once `brand.ReleaseRepoConfirmed` is true; an empty address counts as not configured and contacts nothing; the desktop layer never calls it when the user's switch is off. The CLI never checks.
 
 ## Service layer surface
 
