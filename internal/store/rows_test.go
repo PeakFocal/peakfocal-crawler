@@ -21,6 +21,7 @@ func TestRowTypesMatchTables(t *testing.T) {
 		"bodies": BodyRow{}, "extractions": ExtractionRow{}, "render_diag": RenderDiagRow{},
 		"duplicate_groups": DuplicateGroupRow{}, "findings": FindingRow{}, "finding_urls": FindingURLRow{},
 		"render_diff": RenderDiffRow{}, "chains": ChainRow{}, "sitemap_alternates": SitemapAlternateRow{},
+		"agent_pages": AgentPageRow{}, "markdown_probes": MarkdownProbeRow{}, "robots_files": RobotsFileRow{},
 	} {
 		var n int
 		require.NoError(t, s.rdb.QueryRowContext(context.Background(), "SELECT COUNT(*) FROM pragma_table_info(?)", table).Scan(&n))

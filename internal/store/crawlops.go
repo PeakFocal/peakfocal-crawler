@@ -307,6 +307,15 @@ type Result struct {
 	Diffs        []RenderDiffRow
 	RenderedBody *BodyRow
 
+	// Agent-native facts (schema 4, handoff section 9): token estimates,
+	// headers and accessibility checks; the Markdown extraction and its
+	// body; the Markdown negotiation probe and the served Markdown.
+	Agent          *AgentPageRow
+	Extraction     *ExtractionRow
+	Markdown       *BodyRow
+	Probe          *MarkdownProbeRow
+	ServedMarkdown *BodyRow
+
 	// Findings is what the page rules found on this URL, written in the
 	// same transaction (handoff section 5, inline checks); nil leaves
 	// stored findings alone.
@@ -377,6 +386,9 @@ func (r Result) validate() error {
 			return err
 		}
 	}
+	if err := r.validateAgent(); err != nil {
+		return err
+	}
 	return r.Findings.validate(r.URLID)
 }
 
@@ -443,7 +455,7 @@ func (r Result) apply(ctx context.Context, tx *sql.Tx) error {
 	}
 	// Remove what an earlier attempt may have written, so saving is
 	// idempotent.
-	for _, q := range clearRawSQL() {
+	for _, q := range append(clearRawSQL(), clearAgentSQL()...) {
 		if _, err := tx.ExecContext(ctx, q, r.URLID); err != nil {
 			return fmt.Errorf("clear raw data of %d: %w", r.URLID, err)
 		}
@@ -472,6 +484,9 @@ func (r Result) apply(ctx context.Context, tx *sql.Tx) error {
 		return err
 	}
 	if err := r.insertChildren(ctx, tx); err != nil {
+		return err
+	}
+	if err := r.insertAgent(ctx, tx); err != nil {
 		return err
 	}
 	return savePageFindings(ctx, tx, r.URLID, r.Findings)

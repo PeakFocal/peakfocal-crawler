@@ -17,6 +17,7 @@ func migrations() []migration {
 		{version: 1, name: "initial schema", sql: schemaV1},
 		{version: 2, name: "rendering and analysis", sql: schemaV2},
 		{version: 3, name: "findings", sql: schemaV3},
+		{version: 4, name: "agent-native checks", sql: schemaV4},
 	}
 }
 
@@ -486,4 +487,92 @@ ALTER TABLE findings ADD COLUMN severity_rank INTEGER
 CREATE UNIQUE INDEX findings_rule_deterministic ON findings(rule_id) WHERE kind = 'deterministic';
 CREATE INDEX findings_severity_rank ON findings(severity_rank);
 CREATE INDEX findings_title ON findings(title);
+`
+
+// schemaV4 adds what Phase 3 stores for the agent-native checks (handoff
+// section 9): per-page facts (token estimates, where the main content
+// starts, usage-preference response headers, accessibility-tree check
+// results), the Markdown negotiation probe and parity result, the
+// source and size of each Markdown extraction, and the robots.txt and
+// llms.txt files of the crawled origins, so the AI access audit can be
+// computed again from the crawl file alone.
+const schemaV4 = `
+ALTER TABLE extractions ADD COLUMN source TEXT;
+ALTER TABLE extractions ADD COLUMN words INTEGER;
+
+CREATE TABLE agent_pages (
+	url_id               INTEGER PRIMARY KEY REFERENCES urls(id) ON DELETE CASCADE,
+	tokens_raw_html      INTEGER,
+	tokens_raw_text      INTEGER,
+	tokens_rendered_text INTEGER,
+	tokens_markdown      INTEGER,
+	main_start_bytes     INTEGER,
+	main_start_tokens    INTEGER,
+	main_start_ratio     REAL,
+	content_usage        TEXT,
+	content_signal       TEXT,
+	vary                 TEXT,
+	link_markdown        TEXT,
+	ax_checked           INTEGER NOT NULL DEFAULT 0,
+	ax_unnamed           INTEGER,
+	ax_unlabelled        INTEGER,
+	ax_click             INTEGER,
+	ax_issues            TEXT
+);
+
+CREATE TABLE markdown_probes (
+	url_id           INTEGER PRIMARY KEY REFERENCES urls(id) ON DELETE CASCADE,
+	status_code      INTEGER,
+	content_type     TEXT,
+	is_markdown      INTEGER NOT NULL DEFAULT 0,
+	vary_accept      INTEGER NOT NULL DEFAULT 0,
+	token_header     TEXT,
+	alternate_url    TEXT,
+	alternate_status INTEGER,
+	alternate_type   TEXT,
+	twin_url         TEXT,
+	twin_status      INTEGER,
+	twin_type        TEXT,
+	served_from      TEXT CHECK (served_from IN ('negotiated', 'alternate', 'twin')),
+	served_bytes     INTEGER,
+	parity_coverage  REAL,
+	parity_missing   TEXT,
+	parity_note      TEXT,
+	error            TEXT
+);
+
+CREATE TABLE robots_files (
+	id           INTEGER PRIMARY KEY,
+	origin       TEXT    NOT NULL UNIQUE,
+	url          TEXT    NOT NULL,
+	status_code  INTEGER,
+	availability TEXT    NOT NULL CHECK (availability IN ('available', 'unavailable', 'unreachable')),
+	body         TEXT,
+	error        TEXT,
+	fetched_at   INTEGER NOT NULL
+);
+
+CREATE TABLE llms_txt (
+	id           INTEGER PRIMARY KEY,
+	origin       TEXT    NOT NULL UNIQUE,
+	url          TEXT    NOT NULL,
+	status_code  INTEGER,
+	content_type TEXT,
+	body         TEXT,
+	error        TEXT,
+	fetched_at   INTEGER NOT NULL
+);
+
+CREATE TABLE llms_links (
+	id       INTEGER PRIMARY KEY,
+	llms_id  INTEGER NOT NULL REFERENCES llms_txt(id) ON DELETE CASCADE,
+	ordinal  INTEGER NOT NULL,
+	section  TEXT,
+	title    TEXT,
+	url      TEXT    NOT NULL,
+	url_hash INTEGER,
+	optional INTEGER NOT NULL DEFAULT 0
+);
+CREATE INDEX llms_links_llms ON llms_links(llms_id, ordinal);
+CREATE INDEX llms_links_hash ON llms_links(url_hash);
 `

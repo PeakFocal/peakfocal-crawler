@@ -253,6 +253,10 @@ type ExtractionRow struct {
 	Version       string
 	LowConfidence bool
 	Warnings      *string
+	// Source is the document the Markdown was extracted from (raw or
+	// rendered) and Words the main content's word count (schema 4).
+	Source *string
+	Words  *int
 }
 
 // RenderDiagRow is the render diagnostics of one page.

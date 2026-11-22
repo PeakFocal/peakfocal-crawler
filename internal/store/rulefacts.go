@@ -389,6 +389,9 @@ func (s *Store) storedPage(ctx context.Context, u URLRow) (StoredPage, error) {
 			return p, err
 		}
 	}
+	if err := s.storedAgent(ctx, &res); err != nil {
+		return p, err
+	}
 	p.Result = res
 	return p, nil
 }
