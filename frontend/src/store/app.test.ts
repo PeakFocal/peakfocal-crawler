@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 import { describe, expect, it } from "vitest";
 import type { config } from "../api/types";
-import { FakeApi, makeStatus } from "../test/fakeApi";
+import { FakeApi, makeConfig, makeStatus } from "../test/fakeApi";
 import { createAppStore, normaliseStartURL } from "./app";
 
 describe("app store", () => {
@@ -21,6 +21,18 @@ describe("app store", () => {
     expect(cfg.speed.workers).toBe(5);
     expect(app.getState().screen).toBe("workspace");
     expect(app.getState().crawl?.id).toBe("c1");
+  });
+
+  it("crawls from the URL even when the active profile was saved in list mode", async () => {
+    const api = new FakeApi();
+    const listProfile = { ...makeConfig(), mode: "list" } as config.CrawlConfig;
+    api.activeProfile = async () => ({ name: "lists", config: listProfile });
+    const app = createAppStore(api);
+    await app.getState().init();
+    await app.getState().quickStart("https://site.test/");
+    const cfg = api.callsOf("start")[0]?.args[0] as config.CrawlConfig;
+    expect(cfg.mode).toBe("spider");
+    expect(cfg.start_url).toBe("https://site.test/");
   });
 
   it("refuses an empty URL and shows Go's errors", async () => {

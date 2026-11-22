@@ -212,14 +212,13 @@ export function SettingsScreen() {
               onChange={(e) =>
                 set((c) => {
                   const workers = Math.min(100, Math.max(1, wholeNumber(e.target.value) || 1));
-                  return {
-                    ...c,
-                    speed: { ...c.speed, workers, per_host: Math.min(c.speed.per_host, workers) || workers },
-                  };
+                  // One number on this screen: the per-host cap follows it
+                  // (most crawls are of one host).
+                  return { ...c, speed: { ...c.speed, workers, per_host: workers } };
                 })
               }
             />
-            <Hint>At most {draft.speed.per_host} at a time to one host</Hint>
+            <Hint>Also the limit per host</Hint>
           </div>
           <div>
             <Label htmlFor="rate">Maximum URLs per second</Label>

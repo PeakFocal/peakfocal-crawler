@@ -63,7 +63,7 @@ export interface GridState {
 }
 
 export function createGridStore(api: Api, cache = new WindowCache()) {
-  let unsubscribe: Unsubscribe | undefined;
+  let unsubscribe: Unsubscribe[] = [];
   let lastRange: [number, number] = [0, 0];
   let countTotal = true;
 
@@ -173,19 +173,22 @@ export function createGridStore(api: Api, cache = new WindowCache()) {
           set({ error: errorText(e) });
           return;
         }
-        unsubscribe = api.onChanged((d) => {
-          if (d.id !== get().crawlId) return;
+        const onProgress = (id: CrawlID) => {
+          if (id !== get().crawlId) return;
           refreshRows();
           refreshCounts();
-        });
+        };
+        // Rows change while pages arrive, and again when the analysis
+        // pass ends (inlinks, duplicates, findings) without new pages.
+        unsubscribe = [api.onChanged((d) => onProgress(d.id)), api.onState((s) => onProgress(s.id))];
         requery();
         void loadFields();
         void get().refreshCounts();
       },
 
       detach() {
-        unsubscribe?.();
-        unsubscribe = undefined;
+        for (const u of unsubscribe) u();
+        unsubscribe = [];
         refreshRows.cancel();
         refreshCounts.cancel();
         cache.reset();

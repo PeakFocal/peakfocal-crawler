@@ -138,7 +138,9 @@ export function createAppStore(api: Api) {
         set({ busy: true, notice: null });
         try {
           const active = get().active ?? (await api.activeProfile());
-          enter(await api.start({ ...active.config, start_url: start }));
+          // The start screen crawls from a URL, whatever source the
+          // profile was saved with.
+          enter(await api.start({ ...active.config, mode: "spider" as config.CrawlConfig["mode"], start_url: start }));
         } catch (e) {
           fail(e);
         }

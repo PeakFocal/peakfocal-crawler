@@ -121,6 +121,17 @@ describe("grid store", () => {
     expect(g.getState().row(0)).toEqual(["https://site.test/p/0"]);
   });
 
+  it("re-queries when the crawl's state changes (the analysis pass fills columns)", async () => {
+    const g = createGridStore(api);
+    await g.getState().attach("c1");
+    await flush();
+    api.calls = [];
+    api.fireState({ id: "c1", from: "analysing" as never, to: "complete" as never });
+    await flush();
+    expect(api.callsOf("rows")).toHaveLength(1);
+    expect(api.callsOf("counts")).toHaveLength(1);
+  });
+
   it("selects a row by its page URL", async () => {
     const g = createGridStore(api);
     await g.getState().attach("c1");

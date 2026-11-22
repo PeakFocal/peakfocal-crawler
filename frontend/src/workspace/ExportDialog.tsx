@@ -66,8 +66,8 @@ export function ExportDialog({ open, onOpenChange }: { open: boolean; onOpenChan
             </Dialog.Close>
           </div>
           <Dialog.Description className="mt-1 text-sm text-muted">
-            The current view is {sec?.label.toLowerCase() ?? "the URL list"} with its filters and sort. Files are
-            written on this computer only.
+            The current view is “{sec?.label ?? "All URLs"}” with its filters and sort. Files are written on this
+            computer only.
           </Dialog.Description>
           <ul className="mt-4 space-y-1.5">
             {formats.map((f) => (

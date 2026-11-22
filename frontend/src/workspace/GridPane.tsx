@@ -35,19 +35,19 @@ export function GridPane() {
     return (
       <div className="flex h-full items-center justify-center p-10 text-center text-sm text-muted">
         <p className="max-w-md">
-          The {sec.label.toLowerCase()} screen arrives in the second part of the desktop app. Until then, the findings
-          are in the exports (Findings as Markdown, or the AI Readiness Audit) and in the CLI.
+          The “{sec.label}” screen arrives in the second part of the desktop app. Until then, the findings are in the
+          exports (Findings as Markdown, or the AI Readiness Audit) and in the CLI.
         </p>
       </div>
     );
   }
   const sortLabel = sort[0]
-    ? `sorted by ${fieldLabel(sort[0].field).toLowerCase()}${sort[0].desc ? ", descending" : ""}`
+    ? `sorted by ${fieldLabel(sort[0].field)}${sort[0].desc ? ", descending" : ""}`
     : "in crawl order";
 
   return (
     <div className="flex h-full min-h-0 min-w-0 flex-col">
-      <div className="flex items-center gap-2 border-b border-border px-4 py-2.5">
+      <div className="flex flex-wrap items-center gap-2 border-b border-border px-4 py-2.5">
         {sec.type_filters ? (
           <div className="flex gap-2" role="toolbar" aria-label="Content type">
             {typeFilters.map((t) => (
@@ -72,7 +72,7 @@ export function GridPane() {
         )}
         <div className="ml-auto flex items-center gap-2">
           {sec.inspect_field ? (
-            <div className="relative w-72">
+            <div className="relative w-72 min-w-40 shrink">
               <Search className="pointer-events-none absolute top-2.5 left-2.5 size-4 text-muted" aria-hidden />
               <TextInput
                 aria-label="Filter by URL"
@@ -126,7 +126,7 @@ function ColumnChooser() {
           sideOffset={6}
           className="z-50 max-h-[60vh] w-72 overflow-y-auto rounded-lg border border-border bg-surface p-2 shadow-xl"
         >
-          <p className="px-2 pt-1 pb-2 text-xs text-muted">Columns of {sec.label.toLowerCase()}</p>
+          <p className="px-2 pt-1 pb-2 text-xs text-muted">Columns of “{sec.label}”</p>
           {fields.map((f) => (
             <label
               key={f.name}

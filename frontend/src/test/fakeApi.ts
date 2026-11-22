@@ -122,6 +122,9 @@ export class FakeApi implements Api {
   fireChanged(d: DataChanged) {
     for (const l of this.listeners.changed) l(d);
   }
+  fireState(s: StateChange) {
+    for (const l of this.listeners.state) l(s);
+  }
   fireStats(s: CrawlStats) {
     for (const l of this.listeners.stats) l(s);
   }

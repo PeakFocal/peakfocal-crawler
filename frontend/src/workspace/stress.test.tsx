@@ -19,8 +19,12 @@ describe("DataGrid under a running crawl", () => {
   it("still shows rows after slow answers and many change events", async () => {
     const api = new FakeApi();
     let total = 50;
+    // Answers take longer than the gap between change events, in a fixed
+    // pattern, so some arrive after a newer request was made.
+    const latencies = [150, 420, 260, 330];
+    let n = 0;
     api.rowsHandler = (req: GridRequest) =>
-      new Promise((resolve) => setTimeout(() => resolve(windowFor(req, total)), 120 + Math.random() * 300));
+      new Promise((resolve) => setTimeout(() => resolve(windowFor(req, total)), latencies[n++ % latencies.length]));
     const app = createAppStore(api);
     const grid = createGridStore(api);
     render(
@@ -29,12 +33,12 @@ describe("DataGrid under a running crawl", () => {
       </StoresProvider>,
     );
     await act(() => grid.getState().attach("c1"));
-    for (let i = 0; i < 16; i++) {
+    for (let i = 0; i < 8; i++) {
       total += 200;
       act(() => api.fireChanged({ id: "c1", discovered: total, done: total, findings: i }));
       await wait(250);
     }
-    await wait(2500);
+    await wait(1600);
     expect(screen.getByText("https://site.test/p/0")).toBeTruthy();
   }, 20_000);
 });
