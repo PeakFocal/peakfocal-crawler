@@ -16,6 +16,7 @@ import (
 	"os"
 
 	"github.com/wailsapp/wails/v3/pkg/application"
+	"github.com/wailsapp/wails/v3/pkg/events"
 
 	"github.com/cnu/sitewise/internal/brand"
 	"github.com/cnu/sitewise/internal/desktop"
@@ -50,6 +51,12 @@ func run() error {
 	if err != nil {
 		return err
 	}
+	// A crawl file passed on the command line (the file association's
+	// launch) is opened once the interface asks for pending opens.
+	for _, p := range desktop.CrawlFilesIn(os.Args[1:]) {
+		core.RequestOpen(p)
+	}
+	var window *application.WebviewWindow
 	app := application.New(application.Options{
 		Name:        brand.Name,
 		Description: brand.ProductName,
@@ -60,10 +67,36 @@ func run() error {
 		Mac: application.MacOptions{
 			ApplicationShouldTerminateAfterLastWindowClosed: true,
 		},
+		// Crawl files open in this app (build/config.yml declares the
+		// association for the installers).
+		FileAssociations: []string{brand.FileExt},
+		// A second launch (opening another crawl file from the file
+		// manager) hands its files to the running app and exits.
+		SingleInstance: &application.SingleInstanceOptions{
+			UniqueID: desktop.AppID,
+			OnSecondInstanceLaunch: func(d application.SecondInstanceData) {
+				for _, p := range desktop.CrawlFilesIn(d.Args) {
+					core.RequestOpen(p)
+				}
+				if window != nil {
+					window.Restore()
+					window.Focus()
+				}
+			},
+		},
 		Logger: logger,
 	})
 	em.Bind(app)
-	app.Window.NewWithOptions(application.WebviewWindowOptions{
+	// macOS and the Linux and Windows argument path report the file
+	// through this event.
+	app.Event.OnApplicationEvent(events.Common.ApplicationOpenedWithFile, func(e *application.ApplicationEvent) {
+		if p := e.Context().Filename(); p != "" {
+			core.RequestOpen(p)
+		}
+	})
+	menu := desktop.Menu(app, em)
+	app.Menu.Set(menu)
+	window = app.Window.NewWithOptions(application.WebviewWindowOptions{
 		Title:            brand.Name,
 		Width:            1440,
 		Height:           900,
@@ -71,6 +104,7 @@ func run() error {
 		MinHeight:        640,
 		BackgroundColour: application.NewRGB(14, 16, 19),
 		URL:              "/",
+		Linux:            application.LinuxWindow{Menu: menu},
 	})
 	if err := app.Run(); err != nil {
 		return fmt.Errorf("desktop app: %w", err)

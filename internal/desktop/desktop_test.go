@@ -215,7 +215,15 @@ func TestSectionsAreValidQueries(t *testing.T) {
 	for _, s := range Sections() {
 		assert.False(t, ids[s.ID], "duplicate section %s", s.ID)
 		ids[s.ID] = true
-		assert.Contains(t, []string{GroupCrawl, GroupAnalysis}, s.Group)
+		assert.Contains(t, []string{GroupCrawl, GroupAnalysis, GroupPage}, s.Group)
+		assert.Contains(t, []string{ScreenGrid, ScreenFindings, ScreenStructure, ScreenDuplicates, ScreenCompare, ScreenAgent,
+			ScreenAIAccess, ScreenReport}, s.Screen, s.ID)
+		if s.View == "" {
+			assert.NotEqual(t, ScreenGrid, s.Screen, "a grid needs a view")
+			_, _, err := GridRequest{Section: s.ID}.request()
+			require.ErrorIs(t, err, service.ErrInvalid, "a screen-only section has no rows")
+			continue
+		}
 		q, _, err := GridRequest{Section: s.ID}.request()
 		require.NoError(t, err, s.ID)
 		_, err = q.Validate()

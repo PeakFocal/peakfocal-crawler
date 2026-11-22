@@ -112,11 +112,11 @@ type SourceView struct {
 // SourceBytes is how much of a document one Source call returns.
 const SourceBytes = 128 << 10
 
-// Source returns a slice of the raw HTML, the rendered HTML or the
-// Markdown of a page, from offset.
+// Source returns a slice of the raw HTML, the rendered HTML, the
+// Markdown or the accessibility tree of a page, from offset.
 func (d *DataAPI) Source(ctx context.Context, id service.CrawlID, url string, rep service.Representation, offset int) (SourceView, error) {
 	switch rep {
-	case service.RepRaw, service.RepRendered, service.RepMarkdown:
+	case service.RepRaw, service.RepRendered, service.RepMarkdown, service.RepAccessibilityTree:
 	default:
 		return SourceView{}, fmt.Errorf("source: representation %q: %w", rep, service.ErrInvalid)
 	}

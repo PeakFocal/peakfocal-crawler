@@ -6,6 +6,7 @@ package desktop
 
 import (
 	"context"
+	"runtime"
 	"sync"
 	"time"
 
@@ -20,6 +21,8 @@ func init() {
 	application.RegisterEvent[StateChange](EventCrawlState)
 	application.RegisterEvent[DataChanged](EventCrawlChanged)
 	application.RegisterEvent[JobProgress](EventJobProgress)
+	application.RegisterEvent[OpenFile](EventOpenFile)
+	application.RegisterEvent[MenuAction](EventMenu)
 }
 
 // ShutdownTimeout bounds how long closing the open crawls may take when
@@ -58,7 +61,45 @@ func Services(a *App) []application.Service {
 		application.NewService(NewDataAPI(a)),
 		application.NewService(NewSettingsAPI(a)),
 		application.NewService(NewExportAPI(a)),
+		application.NewService(NewAnalysisAPI(a)),
 	}
+}
+
+// Menu builds the application menu. Items that act on the interface emit
+// EventMenu with their action; the shortcuts are the menu's accelerators
+// (CmdOrCtrl is Command on macOS and Control elsewhere).
+func Menu(app *application.App, em Emitter) *application.Menu {
+	act := func(action string) func(*application.Context) {
+		return func(*application.Context) { em.Emit(EventMenu, MenuAction{Action: action}) }
+	}
+	m := application.NewMenu()
+	if runtime.GOOS == "darwin" {
+		m.AddRole(application.AppMenu)
+	}
+	file := m.AddSubmenu("File")
+	file.Add("New crawl…").SetAccelerator("CmdOrCtrl+N").OnClick(act(MenuNewCrawl))
+	file.Add("Open crawl file…").SetAccelerator("CmdOrCtrl+O").OnClick(act(MenuOpen))
+	file.Add("Export…").SetAccelerator("CmdOrCtrl+E").OnClick(act(MenuExport))
+	file.Add("Close crawl").SetAccelerator("CmdOrCtrl+W").OnClick(act(MenuClose))
+	file.AddSeparator()
+	file.Add("Profiles…").OnClick(act(MenuProfiles))
+	file.Add("Settings…").SetAccelerator("CmdOrCtrl+,").OnClick(act(MenuSettings))
+	if runtime.GOOS != "darwin" {
+		file.AddSeparator()
+		file.Add("Quit").SetAccelerator("CmdOrCtrl+Q").OnClick(func(*application.Context) { app.Quit() })
+	}
+	m.AddRole(application.EditMenu)
+	view := m.AddSubmenu("View")
+	view.Add("All URLs").SetAccelerator("CmdOrCtrl+1").OnClick(act(MenuViewURLs))
+	view.Add("Issues").SetAccelerator("CmdOrCtrl+2").OnClick(act(MenuViewIssues))
+	view.Add("Raw vs rendered").SetAccelerator("CmdOrCtrl+3").OnClick(act(MenuViewCompare))
+	view.Add("Agent view").SetAccelerator("CmdOrCtrl+4").OnClick(act(MenuViewAgent))
+	view.Add("AI access audit").SetAccelerator("CmdOrCtrl+5").OnClick(act(MenuViewAIAccess))
+	view.Add("Report").SetAccelerator("CmdOrCtrl+6").OnClick(act(MenuViewReport))
+	help := m.AddSubmenu("Help")
+	help.Add("Keyboard shortcuts").OnClick(act(MenuShortcuts))
+	help.Add("About").OnClick(act(MenuAbout))
+	return m
 }
 
 // ServiceStartup ties the app's background work to the application's

@@ -99,6 +99,9 @@ func (r GridRequest) build(withInspect bool) (query.Request, Section, error) {
 	if !ok {
 		return query.Request{}, Section{}, fmt.Errorf("unknown section %q: %w", r.Section, service.ErrInvalid)
 	}
+	if sec.View == "" {
+		return query.Request{}, Section{}, fmt.Errorf("section %q has no rows: %w", r.Section, service.ErrInvalid)
+	}
 	q := query.Request{View: sec.View, Offset: r.Offset, Limit: r.Limit, CountTotal: r.CountTotal}
 	q.Filter.Conds = append(q.Filter.Conds, sec.conds...)
 	if sec.TypeFilters {
@@ -218,7 +221,7 @@ func (d *DataAPI) Counts(ctx context.Context, id service.CrawlID) ([]SectionCoun
 	var order []query.View
 	groups := map[query.View]*group{}
 	for _, s := range Sections() {
-		if s.Pending && s.ID != "issues" {
+		if s.View == "" {
 			continue
 		}
 		q, _, err := GridRequest{CrawlID: id, Section: s.ID, Limit: 1}.request()

@@ -73,6 +73,10 @@ type fakeService struct {
 	mu       sync.Mutex
 	rows     []query.Request
 	counts   []query.View
+	started  []config.CrawlConfig
+	secrets  []service.Secrets
+	resumed  int
+	updates  []service.UpdateRequest
 	result   query.Result
 	rowsErr  error
 	status   service.Status
@@ -185,6 +189,44 @@ func (f *fakeService) LoadProfile(_ context.Context, name string) (config.CrawlC
 		return config.CrawlConfig{}, fmt.Errorf("profile %q: %w", name, service.ErrNotFound)
 	}
 	return c, nil
+}
+
+func (f *fakeService) ListProfiles(context.Context) ([]string, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	var out []string
+	for n := range f.profiles {
+		out = append(out, n)
+	}
+	return out, nil
+}
+
+func (f *fakeService) Start(_ context.Context, req service.StartRequest) (service.CrawlID, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.started = append(f.started, req.Config)
+	return f.status.ID, nil
+}
+
+func (f *fakeService) SetSecrets(_ service.CrawlID, s service.Secrets) error {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.secrets = append(f.secrets, s)
+	return nil
+}
+
+func (f *fakeService) Resume(context.Context, service.CrawlID) error {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.resumed++
+	return nil
+}
+
+func (f *fakeService) CheckUpdate(_ context.Context, req service.UpdateRequest) (service.UpdateInfo, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.updates = append(f.updates, req)
+	return service.UpdateInfo{Configured: true, Current: req.Current, Latest: "v9.9.9", Newer: true}, nil
 }
 
 func (f *fakeService) DeleteProfile(_ context.Context, name string) error {

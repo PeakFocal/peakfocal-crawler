@@ -33,7 +33,47 @@ const (
 	// EventJobProgress carries JobProgress for exports, the analysis pass
 	// after Stop and the browser download.
 	EventJobProgress = "job:progress"
+	// EventOpenFile carries OpenFile when the operating system asks the
+	// app to open a crawl file (file association, a second launch).
+	EventOpenFile = "app:open-file"
+	// EventMenu carries MenuAction when an application menu item or its
+	// shortcut is chosen.
+	EventMenu = "app:menu"
 )
+
+// OpenFile asks the interface to open a crawl file.
+type OpenFile struct {
+	Path string `json:"path"`
+}
+
+// Menu actions (MenuAction.Action).
+const (
+	MenuNewCrawl     = "new_crawl"
+	MenuOpen         = "open"
+	MenuExport       = "export"
+	MenuClose        = "close"
+	MenuProfiles     = "profiles"
+	MenuSettings     = "settings"
+	MenuViewURLs     = "view_urls"
+	MenuViewIssues   = "view_issues"
+	MenuViewCompare  = "view_compare"
+	MenuViewAgent    = "view_agent"
+	MenuViewAIAccess = "view_ai_access"
+	MenuViewReport   = "view_report"
+	MenuShortcuts    = "shortcuts"
+	MenuAbout        = "about"
+)
+
+// MenuActions lists every menu action, for the interface's handler.
+func MenuActions() []string {
+	return []string{MenuNewCrawl, MenuOpen, MenuExport, MenuClose, MenuProfiles, MenuSettings, MenuViewURLs, MenuViewIssues,
+		MenuViewCompare, MenuViewAgent, MenuViewAIAccess, MenuViewReport, MenuShortcuts, MenuAbout}
+}
+
+// MenuAction names a menu command the interface carries out.
+type MenuAction struct {
+	Action string `json:"action"`
+}
 
 // DefaultStatsInterval is the shortest time between two stats events of
 // one crawl: at most four a second (handoff section 11).
@@ -114,6 +154,8 @@ type Options struct {
 	Logger  *slog.Logger
 	// StatsInterval overrides DefaultStatsInterval (tests).
 	StatsInterval time.Duration
+	// UpdateURL overrides brand.UpdateURL (tests).
+	UpdateURL string
 }
 
 // App is the desktop back end shared by the bound services.
@@ -124,6 +166,8 @@ type App struct {
 	log      *slog.Logger
 	interval time.Duration
 	dataDir  string
+	// updateURL is the update check's endpoint.
+	updateURL string
 
 	mu     sync.Mutex
 	ctx    context.Context
@@ -136,6 +180,9 @@ type App struct {
 	// stopping marks crawls whose Stop job runs.
 	stopping map[service.CrawlID]bool
 	wg       sync.WaitGroup
+	// opens holds crawl files the operating system asked to open before
+	// the interface was ready to take them (PendingOpens).
+	opens []string
 }
 
 // New returns an App. Call Startup before use and Shutdown at exit; the
@@ -161,8 +208,11 @@ func New(opts Options) (*App, error) {
 	if opts.StatsInterval <= 0 {
 		opts.StatsInterval = DefaultStatsInterval
 	}
+	if opts.UpdateURL == "" {
+		opts.UpdateURL = brand.UpdateURL
+	}
 	ctx, cancel := context.WithCancel(context.Background())
-	return &App{svc: opts.Service, em: opts.Emitter, state: &stateStore{path: path}, log: opts.Logger,
+	return &App{svc: opts.Service, updateURL: opts.UpdateURL, em: opts.Emitter, state: &stateStore{path: path}, log: opts.Logger,
 		interval: opts.StatsInterval, dataDir: opts.DataDir, ctx: ctx, cancel: cancel,
 		watches: map[service.CrawlID]*watcher{}, jobs: map[string]context.CancelFunc{}, stopping: map[service.CrawlID]bool{}}, nil
 }

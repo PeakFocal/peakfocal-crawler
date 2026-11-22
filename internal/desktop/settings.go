@@ -7,6 +7,9 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"runtime"
+	"slices"
+	"strings"
 
 	"github.com/cnu/sitewise/internal/brand"
 	"github.com/cnu/sitewise/internal/config"
@@ -29,8 +32,13 @@ type AppInfo struct {
 	ProductName string `json:"product_name"`
 	Version     string `json:"version"`
 	Commit      string `json:"commit,omitempty"`
-	FileExt     string `json:"file_ext"`
-	Licence     string `json:"licence"`
+	Date        string `json:"date,omitempty"`
+	// Platform is the operating system and architecture, Go the Go
+	// version the app was built with.
+	Platform string `json:"platform"`
+	Go       string `json:"go"`
+	FileExt  string `json:"file_ext"`
+	Licence  string `json:"licence"`
 	// DataDir is where new crawl files are created.
 	DataDir string `json:"data_dir"`
 }
@@ -38,6 +46,7 @@ type AppInfo struct {
 // AppInfo returns the product name, version and data directory.
 func (s *SettingsAPI) AppInfo() AppInfo {
 	return AppInfo{Name: brand.Name, ProductName: brand.ProductName, Version: brand.Version, Commit: brand.Commit,
+		Date: brand.Date, Platform: runtime.GOOS + "/" + runtime.GOARCH, Go: runtime.Version(),
 		FileExt: brand.FileExt, Licence: Licence, DataDir: s.app.dataDir}
 }
 
@@ -95,6 +104,36 @@ func (s *SettingsAPI) DeleteProfile(ctx context.Context, name string) error {
 	return s.app.state.update(func(st *appState) {
 		if st.ActiveProfile == name {
 			st.ActiveProfile = ""
+		}
+	})
+}
+
+// RenameProfile renames a saved profile, keeping it active if it was.
+func (s *SettingsAPI) RenameProfile(ctx context.Context, from, to string) error {
+	to = strings.TrimSpace(to)
+	if to == "" || to == from {
+		return fmt.Errorf("rename profile: a new name is needed: %w", service.ErrInvalid)
+	}
+	names, err := s.app.svc.ListProfiles(ctx)
+	if err != nil {
+		return fmt.Errorf("rename profile: %w", err)
+	}
+	if slices.Contains(names, to) {
+		return fmt.Errorf("rename profile: %q exists: %w", to, service.ErrInvalid)
+	}
+	c, err := s.app.svc.LoadProfile(ctx, from)
+	if err != nil {
+		return fmt.Errorf("rename profile %s: %w", from, err)
+	}
+	if err := s.app.svc.SaveProfile(ctx, to, c); err != nil {
+		return fmt.Errorf("rename profile %s: %w", from, err)
+	}
+	if err := s.app.svc.DeleteProfile(ctx, from); err != nil {
+		return fmt.Errorf("rename profile %s: %w", from, err)
+	}
+	return s.app.state.update(func(st *appState) {
+		if st.ActiveProfile == from {
+			st.ActiveProfile = to
 		}
 	})
 }

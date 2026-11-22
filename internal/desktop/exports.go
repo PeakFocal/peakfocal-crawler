@@ -53,6 +53,9 @@ type ExportInput struct {
 	Path      string               `json:"path"`
 	Overwrite bool                 `json:"overwrite"`
 	Grid      GridRequest          `json:"grid"`
+	// IncludeAssessments adds the stored inferred assessments to a
+	// report (never calls a provider).
+	IncludeAssessments bool `json:"include_assessments,omitempty"`
 }
 
 func (e *ExportAPI) scoped(f service.ExportFormat) (ExportFormatInfo, bool) {
@@ -74,7 +77,8 @@ func (e *ExportAPI) Start(_ context.Context, in ExportInput) (string, error) {
 	if strings.TrimSpace(in.Path) == "" {
 		return "", fmt.Errorf("export needs a file: %w", service.ErrInvalid)
 	}
-	req := service.ExportRequest{Format: in.Format, Path: in.Path, Overwrite: in.Overwrite}
+	req := service.ExportRequest{Format: in.Format, Path: in.Path, Overwrite: in.Overwrite,
+		Report: service.ReportOptions{IncludeAssessments: in.IncludeAssessments}}
 	if info.Scoped {
 		g := in.Grid
 		g.CrawlID, g.Offset, g.Limit, g.CountTotal = in.CrawlID, 0, 0, false
@@ -85,12 +89,17 @@ func (e *ExportAPI) Start(_ context.Context, in ExportInput) (string, error) {
 		q.Offset, q.Limit = 0, query.DefaultLimit
 		req.Query = q
 	}
+	return e.spawn(in.CrawlID, req)
+}
+
+// spawn runs one export in the background and returns its job id.
+func (e *ExportAPI) spawn(id service.CrawlID, req service.ExportRequest) (string, error) {
 	job, ctx := e.app.newJob(JobExport)
 	if !e.app.spawn(func() {
 		defer e.app.endJob(job)
-		e.app.emitJob(JobProgress{JobID: job, Kind: JobExport, Stage: StageRunning, Total: -1, CrawlID: in.CrawlID, Path: in.Path})
-		p := JobProgress{JobID: job, Kind: JobExport, Stage: StageDone, Total: -1, CrawlID: in.CrawlID, Path: in.Path}
-		res, err := e.app.svc.Export(ctx, in.CrawlID, req)
+		e.app.emitJob(JobProgress{JobID: job, Kind: JobExport, Stage: StageRunning, Total: -1, CrawlID: id, Path: req.Path})
+		p := JobProgress{JobID: job, Kind: JobExport, Stage: StageDone, Total: -1, CrawlID: id, Path: req.Path}
+		res, err := e.app.svc.Export(ctx, id, req)
 		if err != nil {
 			p.Stage, p.Error = StageFailed, err.Error()
 		} else {
@@ -102,6 +111,19 @@ func (e *ExportAPI) Start(_ context.Context, in ExportInput) (string, error) {
 		return "", fmt.Errorf("export: %w", errClosed)
 	}
 	return job, nil
+}
+
+// StartFindingURLs exports the URLs of one finding with their evidence
+// as CSV and returns the job id.
+func (e *ExportAPI) StartFindingURLs(_ context.Context, id service.CrawlID, findingID int64, path string) (string, error) {
+	if strings.TrimSpace(path) == "" {
+		return "", fmt.Errorf("export needs a file: %w", service.ErrInvalid)
+	}
+	req := service.ExportRequest{Format: service.ExportCSV, Path: path, Overwrite: true, Query: query.Request{
+		View: query.ViewFindingURLs, Fields: []string{"url", "rule_id", "severity", "source", "observed", "evidence"},
+		Filter: query.Filter{Conds: []query.Cond{cond("finding_id", query.OpEq, findingID)}},
+		Sort:   []query.Sort{{Field: "url"}}, Limit: query.DefaultLimit}}
+	return e.spawn(id, req)
 }
 
 // Cancel cancels a running export.

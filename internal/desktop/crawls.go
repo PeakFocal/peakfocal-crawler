@@ -31,6 +31,57 @@ func (c *CrawlAPI) Start(ctx context.Context, cfg config.CrawlConfig) (service.S
 	return c.opened(ctx, id)
 }
 
+// Secrets are the credentials and sensitive headers of a crawl. They are
+// held in memory for the crawl only: never written to the crawl file, a
+// profile or the app's state file, and never sent back to the interface.
+type Secrets struct {
+	BasicAuthPassword string `json:"basic_auth_password,omitempty"`
+	ProxyUsername     string `json:"proxy_username,omitempty"`
+	ProxyPassword     string `json:"proxy_password,omitempty"`
+	// Headers are request headers whose names look sensitive (they
+	// carry a token, a key, a cookie or a password); headers that do not
+	// can be part of the crawl settings.
+	Headers map[string]string `json:"headers,omitempty"`
+}
+
+func (s Secrets) empty() bool {
+	return s.BasicAuthPassword == "" && s.ProxyUsername == "" && s.ProxyPassword == "" && len(s.Headers) == 0
+}
+
+// StartWith starts a crawl like Start, with secrets added to the
+// settings in memory.
+func (c *CrawlAPI) StartWith(ctx context.Context, cfg config.CrawlConfig, s Secrets) (service.Status, error) {
+	if s.BasicAuthPassword != "" {
+		cfg.Request.BasicAuth.Password = s.BasicAuthPassword
+	}
+	if s.ProxyUsername != "" || s.ProxyPassword != "" {
+		cfg.Request.ProxyUsername, cfg.Request.ProxyPassword = s.ProxyUsername, s.ProxyPassword
+	}
+	if len(s.Headers) > 0 {
+		h := make(map[string]string, len(cfg.Request.Headers)+len(s.Headers))
+		for k, v := range cfg.Request.Headers {
+			h[k] = v
+		}
+		for k, v := range s.Headers {
+			h[k] = v
+		}
+		cfg.Request.Headers = h
+	}
+	return c.Start(ctx, cfg)
+}
+
+// ResumeWith gives a reopened crawl its secrets again (they were never
+// stored) and resumes it.
+func (c *CrawlAPI) ResumeWith(ctx context.Context, id service.CrawlID, s Secrets) error {
+	if !s.empty() {
+		if err := c.app.svc.SetSecrets(id, service.Secrets{BasicAuthPassword: s.BasicAuthPassword,
+			ProxyUsername: s.ProxyUsername, ProxyPassword: s.ProxyPassword, Headers: s.Headers}); err != nil {
+			return fmt.Errorf("resume: %w", err)
+		}
+	}
+	return c.Resume(ctx, id)
+}
+
 // errStopping marks a second Stop of a crawl whose analysis job runs.
 var errStopping = errors.New("the crawl is already stopping")
 

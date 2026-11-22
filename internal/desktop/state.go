@@ -34,7 +34,12 @@ type Recent struct {
 type appState struct {
 	ActiveProfile string   `json:"active_profile,omitempty"`
 	Recent        []Recent `json:"recent,omitempty"`
+	// UpdateCheck is the update-check setting; absent means on (the
+	// default of PRD question 9).
+	UpdateCheck *bool `json:"update_check,omitempty"`
 }
+
+func (s appState) updateCheck() bool { return s.UpdateCheck == nil || *s.UpdateCheck }
 
 type stateStore struct {
 	path string

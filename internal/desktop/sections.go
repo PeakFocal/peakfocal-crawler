@@ -12,6 +12,20 @@ import (
 const (
 	GroupCrawl    = "crawl"
 	GroupAnalysis = "analysis"
+	// GroupPage holds the screens about the selected URL.
+	GroupPage = "page"
+)
+
+// Screens.
+const (
+	ScreenGrid       = "grid"
+	ScreenFindings   = "findings"
+	ScreenStructure  = "structure"
+	ScreenDuplicates = "duplicates"
+	ScreenCompare    = "compare"
+	ScreenAgent      = "agent"
+	ScreenAIAccess   = "ai_access"
+	ScreenReport     = "report"
 )
 
 // Section is one entry of the workspace's left navigation: a view of the
@@ -31,9 +45,11 @@ type Section struct {
 	InspectField string `json:"inspect_field,omitempty"`
 	// TypeFilters is set when the content-type chips apply.
 	TypeFilters bool `json:"type_filters"`
-	// Pending marks an entry whose screen arrives in a later part of
-	// Phase 5; the interface shows a placeholder and no grid.
-	Pending bool `json:"pending,omitempty"`
+	// Screen names the screen the entry opens: "grid" (a window of rows,
+	// the default) or one of the analysis screens: findings, structure,
+	// duplicates, compare, agent, ai_access or report. A screen-only
+	// entry has no view and no count.
+	Screen string `json:"screen"`
 
 	conds []query.Cond
 	sort  []query.Sort
@@ -49,7 +65,7 @@ func Sections() []Section {
 	pageColumns := []string{"url", "status_code", "title", "title_length", "indexability_reason", "depth", "inlinks", "response_ms", "content_length"}
 	html := []query.Cond{cond("is_internal", query.OpEq, true), cond("content_type", query.OpPrefix, "text/html")}
 	byID := []query.Sort{{Field: "id"}}
-	return []Section{
+	out := []Section{
 		{ID: "all", Label: "All URLs", Group: GroupCrawl, View: query.ViewURLs, Columns: pageColumns, InspectField: "url", TypeFilters: true, sort: byID},
 		{ID: "internal_html", Label: "Internal HTML", Group: GroupCrawl, View: query.ViewURLs, Columns: pageColumns, InspectField: "url", conds: html, sort: byID},
 		{ID: "external", Label: "External", Group: GroupCrawl, View: query.ViewURLs, InspectField: "url", TypeFilters: true,
@@ -96,14 +112,23 @@ func Sections() []Section {
 			Columns: []string{"url", "kind", "length", "final_url", "final_status", "is_loop"}},
 		{ID: "agent", Label: "Agent signals", Group: GroupCrawl, View: query.ViewAgent, InspectField: "url",
 			Columns: []string{"url", "tokens_raw_html", "tokens_markdown", "main_start_ratio", "negotiates_markdown", "served_from", "parity_coverage"}},
-		{ID: "issues", Label: "Issues", Group: GroupAnalysis, View: query.ViewFindings, Pending: true,
+		{ID: "issues", Label: "Issues", Group: GroupAnalysis, View: query.ViewFindings, Screen: ScreenFindings,
 			Columns: []string{"rule_id", "title", "severity", "category", "url_count"},
 			conds:   []query.Cond{cond("kind", query.OpEq, "deterministic")}},
-		{ID: "duplicates", Label: "Duplicates", Group: GroupAnalysis, View: query.ViewDuplicates, InspectField: "url",
-			Columns: []string{"group_id", "kind", "size", "url", "value"}},
-		{ID: "structure", Label: "Site structure", Group: GroupAnalysis, View: query.ViewURLs, Pending: true,
-			Columns: []string{"url", "depth", "inlinks"}, conds: html},
+		{ID: "structure", Label: "Site structure", Group: GroupAnalysis, Screen: ScreenStructure},
+		{ID: "duplicates", Label: "Duplicates", Group: GroupAnalysis, View: query.ViewDuplicateGroups, Screen: ScreenDuplicates,
+			Columns: []string{"id", "kind", "size", "value"}},
+		{ID: "ai_access", Label: "AI access audit", Group: GroupAnalysis, Screen: ScreenAIAccess},
+		{ID: "report", Label: "Report", Group: GroupAnalysis, Screen: ScreenReport},
+		{ID: "compare", Label: "Raw vs rendered", Group: GroupPage, Screen: ScreenCompare},
+		{ID: "agent_view", Label: "Agent view", Group: GroupPage, Screen: ScreenAgent},
 	}
+	for i := range out {
+		if out[i].Screen == "" {
+			out[i].Screen = ScreenGrid
+		}
+	}
+	return out
 }
 
 func sectionByID(id string) (Section, bool) {
