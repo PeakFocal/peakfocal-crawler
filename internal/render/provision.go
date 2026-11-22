@@ -116,11 +116,24 @@ func (p Provisioner) endpoint() string {
 	return CfTEndpoint
 }
 
+// client returns the HTTP client, refusing any redirect to a URL that is
+// not https, so no hop of the download is ever made in clear text.
 func (p Provisioner) client() *http.Client {
+	c := &http.Client{Timeout: 10 * time.Minute}
 	if p.Client != nil {
-		return p.Client
+		cc := *p.Client
+		c = &cc
 	}
-	return &http.Client{Timeout: 10 * time.Minute}
+	c.CheckRedirect = func(req *http.Request, via []*http.Request) error {
+		if req.URL.Scheme != "https" {
+			return fmt.Errorf("browser download: redirect to %s is not https", req.URL.Redacted())
+		}
+		if len(via) >= 10 {
+			return errors.New("browser download: too many redirects")
+		}
+		return nil
+	}
+	return c
 }
 
 // manifest records the managed browser.
@@ -414,10 +427,19 @@ func (p Provisioner) download(ctx context.Context, dlURL string, progress func(d
 	return name, hex.EncodeToString(h.Sum(nil)), done, nil
 }
 
+// maxExtracted bounds what an archive may unpack to (a real
+// chrome-headless-shell unpacks to a few hundred megabytes).
+const maxExtracted int64 = 2 << 30
+
 // extractZip unpacks archive into dir, refusing entries that would land
-// outside it, and returns the path of the file named bin. Reading each
-// file to the end makes archive/zip verify its CRC-32.
+// outside it and archives that unpack to more than maxExtracted, and
+// returns the path of the file named bin. Reading each file to the end
+// makes archive/zip verify its CRC-32.
 func extractZip(ctx context.Context, archive, dir, bin string) (string, error) {
+	return extractZipLimit(ctx, archive, dir, bin, maxExtracted)
+}
+
+func extractZipLimit(ctx context.Context, archive, dir, bin string, budget int64) (string, error) {
 	zr, err := zip.OpenReader(archive)
 	if err != nil {
 		return "", fmt.Errorf("browser archive: %w", err)
@@ -449,9 +471,11 @@ func extractZip(ctx context.Context, archive, dir, bin string) (string, error) {
 			// anywhere.
 			continue
 		}
-		if err := writeZipFile(f, target, mode); err != nil {
+		n, err := writeZipFile(f, target, mode, budget)
+		if err != nil {
 			return "", err
 		}
+		budget -= n
 		if filepath.Base(target) == bin {
 			found = target
 		}
@@ -462,28 +486,40 @@ func extractZip(ctx context.Context, archive, dir, bin string) (string, error) {
 	return found, nil
 }
 
-func writeZipFile(f *zip.File, target string, mode fs.FileMode) error {
+// writeZipFile writes one entry, at most budget bytes and no more than
+// the entry declares, and returns the bytes written.
+func writeZipFile(f *zip.File, target string, mode fs.FileMode, budget int64) (int64, error) {
+	if f.UncompressedSize64 > uint64(budget) { //nolint:gosec // budget is never negative here
+		return 0, fmt.Errorf("browser archive: unpacks to more than %d bytes", maxExtracted)
+	}
 	if err := os.MkdirAll(filepath.Dir(target), 0o755); err != nil {
-		return fmt.Errorf("browser archive: %w", err)
+		return 0, fmt.Errorf("browser archive: %w", err)
 	}
 	rc, err := f.Open()
 	if err != nil {
-		return fmt.Errorf("browser archive: %s: %w", f.Name, err)
+		return 0, fmt.Errorf("browser archive: %s: %w", f.Name, err)
 	}
 	defer rc.Close()
 	perm := mode.Perm() | 0o600
 	out, err := os.OpenFile(target, os.O_CREATE|os.O_TRUNC|os.O_WRONLY, perm)
 	if err != nil {
-		return fmt.Errorf("browser archive: %w", err)
+		return 0, fmt.Errorf("browser archive: %w", err)
 	}
-	if _, err := io.Copy(out, rc); err != nil { //nolint:gosec // size bounded by the download cap
+	// Read one byte past the declared size, so an entry that lies about
+	// its size is caught.
+	limit := int64(f.UncompressedSize64) + 1 //nolint:gosec // checked against budget above
+	n, err := io.Copy(out, io.LimitReader(rc, limit))
+	if err == nil && n >= limit {
+		err = errors.New("entry is larger than it declares")
+	}
+	if err != nil {
 		_ = out.Close()
-		return fmt.Errorf("browser archive: %s: %w", f.Name, err)
+		return n, fmt.Errorf("browser archive: %s: %w", f.Name, err)
 	}
 	if err := out.Close(); err != nil {
-		return fmt.Errorf("browser archive: %w", err)
+		return n, fmt.Errorf("browser archive: %w", err)
 	}
-	return nil
+	return n, nil
 }
 
 // Remove deletes the managed browser and its cache directory. Installed

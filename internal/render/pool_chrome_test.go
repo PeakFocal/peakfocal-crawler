@@ -125,6 +125,17 @@ func TestPoolRendersFixturePages(t *testing.T) {
 		require.Equal(t, StatusOK, res.Status, res.Error)
 		assert.Contains(t, res.HTML, "Text fetched from the API after load.")
 	})
+	t.Run("dialog dismissed", func(t *testing.T) {
+		start := time.Now()
+		res, err := p.Render(t.Context(), fetchRaw(t, site.URL+"/js/alert"))
+		require.NoError(t, err)
+		require.Equal(t, StatusOK, res.Status, res.Error)
+		assert.Less(t, time.Since(start), 5*time.Second, "the dialog did not stall the page")
+		assert.Contains(t, res.HTML, "<title>After the dialog</title>")
+		require.NotEmpty(t, res.Console)
+		assert.Equal(t, "dialog", res.Console[0].Type)
+		assert.Contains(t, res.Console[0].Text, "fixture: dialog")
+	})
 	t.Run("late content within the wait cap", func(t *testing.T) {
 		res, err := p.Render(t.Context(), fetchRaw(t, site.URL+"/js/slow-render"))
 		require.NoError(t, err)

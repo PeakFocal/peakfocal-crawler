@@ -322,6 +322,9 @@ document.getElementById("h").textContent = "Rendered heading";
 <script src="http://internal.test:{{PORT}}/static/private-probe.js?via=name"></script>
 <script src="/redirect/to-loopback-probe"></script>
 <script>fetch("{{BASE}}/static/private-probe.js?via=fetch").catch(function(){});</script>`}.render())
+	// Not linked either: an alert() during load must not stall rendering.
+	page("/js/alert", doc{title: "Alert on load", desc: "Opens a JavaScript dialog while loading.",
+		body: "<h1>Alert on load</h1>\n" + para(190, 60) + `<script>alert("fixture: dialog");document.title="After the dialog";</script>`}.render())
 	redirect("/redirect/to-loopback-probe", http.StatusFound, "{{BASE}}/static/private-probe.js?via=redirect")
 	add("/static/private-probe.js", resp{status: http.StatusOK, ctype: "text/javascript; charset=utf-8", body: []byte("window.probe = (window.probe || 0) + 1;\n")})
 	add("/private/tracker.js", resp{status: http.StatusOK, ctype: "text/javascript; charset=utf-8", body: []byte("window.tracked = true;\n")})

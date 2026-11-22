@@ -52,13 +52,18 @@ type Pool struct {
 	version       string
 	proxy         *policyProxy
 	closed        bool
-	starts        int
+	starts        []time.Time
 }
 
 var _ Renderer = (*Pool)(nil)
 
-// maxStarts bounds browser restarts after a crash within one pool.
-const maxStarts = 3
+// maxStarts bounds browser starts within startWindow: a browser that
+// keeps crashing ends rendering instead of being started over and over,
+// while a rare crash in a long crawl is recovered from.
+const (
+	maxStarts   = 3
+	startWindow = 10 * time.Minute
+)
 
 // Start launches the browser. Cancelling ctx kills it.
 func Start(ctx context.Context, opts Options) (*Pool, error) {
@@ -121,10 +126,18 @@ func (p *Pool) execOptions(profile string) []chromedp.ExecAllocatorOption {
 }
 
 func (p *Pool) launchLocked() error {
-	if p.starts >= maxStarts {
-		return errors.New("render: the browser crashed too often")
+	now := time.Now()
+	recent := p.starts[:0]
+	for _, s := range p.starts {
+		if now.Sub(s) < startWindow {
+			recent = append(recent, s)
+		}
 	}
-	p.starts++
+	p.starts = recent
+	if len(p.starts) >= maxStarts {
+		return fmt.Errorf("render: the browser stopped %d times within %s", maxStarts, startWindow)
+	}
+	p.starts = append(p.starts, now)
 	profile, err := newProfileDir(p.opts.TempDir)
 	if err != nil {
 		return err
@@ -312,8 +325,19 @@ func sameDocument(a, b string) bool {
 // onEvent runs in the tab's message loop: it records and returns at once;
 // paused requests are answered from their own goroutine.
 func (p *Pool) onEvent(tabCtx context.Context, st *pageState, req Request, ev any) {
-	if e, ok := ev.(*fetch.EventRequestPaused); ok {
+	switch e := ev.(type) {
+	case *fetch.EventRequestPaused:
 		go p.paused(tabCtx, st, e, req)
+		return
+	case *page.EventJavascriptDialogOpening:
+		// A dialog would stall the page until the hard timeout: dismiss
+		// it and note it.
+		go func() {
+			_, _ = chromedp.Call(tabCtx, page.HandleJavaScriptDialog, page.HandleJavaScriptDialogParams{Accept: false})
+		}()
+		st.mu.Lock()
+		st.addConsole(ConsoleEntry{Type: "dialog", Text: string(e.Type) + ": " + e.Message, URL: e.URL}, false)
+		st.mu.Unlock()
 		return
 	}
 	st.mu.Lock()
@@ -400,8 +424,15 @@ func (p *Pool) paused(ctx context.Context, st *pageState, ev *fetch.EventRequest
 	}
 	raw := ev.Request.URL
 	if ev.ResourceType == network.ResourceTypeDocument && ev.RedirectedRequestID == "" && req.Body != nil {
+		// The page's own navigation: the first document request of the
+		// main frame (whose id is the target id), or one for the page's
+		// URL in case the browser writes the frame differently.
+		mainFrame := false
+		if c := chromedp.FromContext(ctx); c != nil && c.Target != nil {
+			mainFrame = string(ev.FrameID) == string(c.Target.TargetID)
+		}
 		st.mu.Lock()
-		serve := !st.mainServed && sameDocument(raw, req.URL)
+		serve := !st.mainServed && (mainFrame || sameDocument(raw, req.URL))
 		if serve {
 			st.mainServed = true
 		}

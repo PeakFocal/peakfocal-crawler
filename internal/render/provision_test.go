@@ -256,3 +256,33 @@ func corrupt(b []byte) []byte {
 	}
 	return out
 }
+
+func TestExtractBudget(t *testing.T) {
+	dir := t.TempDir()
+	archive := filepath.Join(dir, "a.zip")
+	require.NoError(t, os.WriteFile(archive, fakeZip(t, "chrome-headless-shell-linux64", HeadlessShell, nil), 0o600))
+	_, err := extractZipLimit(context.Background(), archive, filepath.Join(dir, "out"), HeadlessShell, 1000)
+	require.ErrorContains(t, err, "unpacks to more than")
+	bin, err := extractZipLimit(context.Background(), archive, filepath.Join(dir, "ok"), HeadlessShell, maxExtracted)
+	require.NoError(t, err)
+	assert.FileExists(t, bin)
+}
+
+func TestDownloadRefusesPlainHTTPRedirects(t *testing.T) {
+	plain := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { _, _ = w.Write([]byte("x")) }))
+	t.Cleanup(plain.Close)
+	var tlsSrv *httptest.Server
+	tlsSrv = httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/json" {
+			_ = json.NewEncoder(w).Encode(map[string]any{"channels": map[string]any{"Stable": map[string]any{"version": "1",
+				"downloads": map[string]any{HeadlessShell: []map[string]string{{"platform": "linux64", "url": tlsSrv.URL + "/dl.zip"}}}}}})
+			return
+		}
+		http.Redirect(w, r, plain.URL+"/dl.zip", http.StatusFound)
+	}))
+	t.Cleanup(tlsSrv.Close)
+	p := Provisioner{System: noBrowsers("linux", "/nonexistent-root"), GOOS: "linux", GOARCH: "amd64", CacheDir: t.TempDir(),
+		Endpoint: tlsSrv.URL + "/json", Client: tlsSrv.Client()}
+	_, err := p.Install(context.Background(), InstallOptions{Consent: true})
+	require.ErrorContains(t, err, "is not https", "a redirect hop to http is never followed")
+}

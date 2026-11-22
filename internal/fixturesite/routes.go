@@ -86,7 +86,7 @@ func Routes() []Route {
 		r("client-side JavaScript", "/js/fetch-content", ok), r("client-side JavaScript", "/js/console-error", ok),
 		r("client-side JavaScript", "/js/blocked-resource", ok), r("client-side JavaScript", "/js/slow-render", ok),
 		r("client-side JavaScript", "/js/private-subresource", ok), r("client-side JavaScript", "/static/private-probe.js", ok),
-		r("client-side JavaScript", "/redirect/to-loopback-probe", found),
+		r("client-side JavaScript", "/redirect/to-loopback-probe", found), r("client-side JavaScript", "/js/alert", ok),
 		r("changed after rendering", "/js/canonical-change", ok), r("changed after rendering", "/js/noindex-injected", ok),
 		r("changed after rendering", "/js/noindex-removed", ok), r("changed after rendering", "/structured/js-injected", ok),
 		r("markdown negotiation", "/markdown/negotiated", ok), r("markdown negotiation", "/markdown/negotiated.md", ok),
