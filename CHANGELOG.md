@@ -1,0 +1,27 @@
+# Changelog
+
+All notable changes to this project are recorded here. The format follows [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/), and the project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+
+## [0.1.0] - Unreleased
+
+The first release. The date is set when the `v0.1.0` tag is pushed. Its scope and the tests behind each feature are in [docs/FEATURE_MATRIX.md](docs/FEATURE_MATRIX.md).
+
+### Added
+
+- Crawl engine: breadth-first spider, list and sitemap modes; scope by subdomains, host or folder; robots.txt respected by default, with an explicit "ignore and report" setting; limits on URLs, depth, response size (20 MB) and request time (30 s); 5 parallel requests by default with back-off on 429 and 503 and `Retry-After` honoured; manual redirects with every hop recorded and loops detected; external links checked for status only; documented URL normalisation; `local` and `strict` network policies applied to the fetcher and every renderer subrequest; HTTP basic auth, proxy and custom headers with secrets kept in memory only.
+- One SQLite crawl file per crawl (`.sitewise`) holding the frontier, so a crawl pauses, resumes and survives a crash or kill.
+- Data per URL: status, content type, size, timing, depth, indexability and its reason, title, description, headings, canonicals, meta robots and `X-Robots-Tag`, links with anchors and rel, hreflang, pagination, images, structured-data presence and parse errors, word count and content hash.
+- Analysis: exact and near duplicates, redirect and canonical chains, inlinks and orphans, sitemap comparison both ways, hreflang reciprocity.
+- JavaScript rendering with an installed Chrome, Chromium or Edge, or a downloaded `chrome-headless-shell` after consent (`sitewise browser`); off by default; per-field raw versus rendered diff, console errors, failed and blocked requests, timing, accessibility tree and screenshot.
+- Agent-native features: page records with per-field provenance, main-content Markdown, the non-rendering view, Markdown negotiation probe and parity, token estimates (labelled as estimates), accessibility-tree checks, the AI bot access matrix from an editable data file, usage-preference signals, the llms.txt check and draft generator, the Markdown corpus and NDJSON exports.
+- Findings: a catalogue of deterministic rules, each linked to published documentation, with configurable thresholds; generated rule documentation (docs/RULES.md).
+- The AI Readiness Audit: a 0 to 100 score from deterministic findings in four categories (rubric proposed, pending the owner's approval), checks that could not run reported as not assessed, and a Markdown and self-contained HTML report.
+- Optional inferred assessments (off by default, bring your own Anthropic API key), stored apart from findings and never part of the score.
+- **Proposed** features, pending the owner's approval: Markdown output from `findings`, the findings-only `diff` of two crawl files, and URLs grouped by path pattern.
+- CLI (`sitewise`): `crawl`, `resume`, `query`, `export` (CSV, XLSX, NDJSON, Markdown corpus), `findings`, `browser`, `mcp`, `report`, `assess`, `diff` and `version`; `--json` output and exit codes 0 to 3.
+- MCP server (`sitewise mcp`) on stdio with six tools: `crawl_start`, `crawl_status`, `query`, `get_page`, `get_findings`, `export_report`; network policy `strict` by default.
+- Desktop app (Wails v3, React): start screen, new-crawl settings with profiles, workspace with a virtualised grid, URL inspector, issues, raw versus rendered, agent view, AI access audit, report preview, site structure and duplicates; file association for crawl files; an update check that can be turned off.
+- Packaging: CLI archives with SHA-256 checksums for macOS, Windows and Linux on amd64 and arm64 (`make release-cli`); desktop installers (macOS universal `.dmg`, Windows NSIS installers for x64 and arm64 with the WebView2 bootstrapper, Linux AppImage, `.deb` and `.rpm`) built by a release workflow when a `v*` tag is pushed; signing and notarisation steps that switch on when their secrets exist.
+- Documentation: user guide (docs/user/), MCP setup, rules reference, AI Readiness rubric, feature matrix, contributing and security policies.
+
+[0.1.0]: https://github.com/cnu/sitewise/releases/tag/v0.1.0
