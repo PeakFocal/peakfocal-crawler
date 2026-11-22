@@ -312,7 +312,16 @@ func (s *Store) Query(ctx context.Context, req query.Request) (query.Result, err
 		if err := s.rdb.QueryRowContext(ctx, b.count, b.args...).Scan(&res.Total); err != nil {
 			return query.Result{}, fmt.Errorf("count %s: %w", req.View, err)
 		}
-		s.plans.setMatches(qkey, gen, res.Total)
+		// A commit during the count makes it inexact for the plan cache
+		// (no read from the end), and the window then belongs to the
+		// newer state.
+		after := s.generation()
+		exactAt := gen
+		if after != gen {
+			exactAt = ""
+		}
+		s.plans.setMatches(qkey, exactAt, res.Total)
+		gen = after
 	}
 	anc, reverse, skip := s.plans.anchor(qkey, gen, req.Offset, req.Limit)
 	limit := req.Limit + 1

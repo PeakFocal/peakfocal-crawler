@@ -24,16 +24,20 @@ func TestFolders(t *testing.T) {
 		('https://a.test/blog/two', 6, 'a.test', 1, 'done', 2, 200, 'text/html', 1),
 		('https://a.test/blog/2026/three', 7, 'a.test', 1, 'done', 3, 200, 'text/html', 1),
 		('https://a.test/img/x.png', 8, 'a.test', 1, 'done', 2, 200, 'image/png', NULL),
+		('https://a.test/img/big.png', 13, 'a.test', 1, 'done', 2, 200, 'image/png', NULL),
+		('https://a.test/img/gone.png', 14, 'a.test', 1, 'failed', 2, NULL, NULL, NULL),
 		('https://a.test/queued', 9, 'a.test', 1, 'queued', 1, NULL, NULL, NULL),
 		('https://b.test/', 10, 'b.test', 1, 'done', 1, 200, 'text/html', 1),
 		('https://ext.test/', 11, 'ext.test', 0, 'done', 1, 200, 'text/html', 1),
 		('https://a.testing/x', 12, 'a.testing', 1, 'done', 1, 200, 'text/html', 1)`}))
+	require.NoError(t, w.Exec(ctx, rawExec{sql: `UPDATE urls SET error = CASE url_hash WHEN 13 THEN 'response exceeded the size limit' ELSE 'connection refused' END
+		WHERE url_hash IN (13, 14)`}))
 
 	root, total, err := s.Folders(ctx, "", 0, 10)
 	require.NoError(t, err)
 	assert.Equal(t, int64(3), total, "two origins and a third host; external URLs are left out")
 	assert.Equal(t, "https://a.test/", root[0].Path)
-	assert.Equal(t, int64(9), root[0].URLs)
+	assert.Equal(t, int64(11), root[0].URLs)
 
 	a, total, err := s.Folders(ctx, "https://a.test/", 0, 10)
 	require.NoError(t, err)
@@ -54,6 +58,9 @@ func TestFolders(t *testing.T) {
 	assert.Equal(t, int64(3), blog.MaxDepth)
 	assert.Equal(t, "https://a.test/", a[0].Path, "largest first (a tie of 4), then by path")
 	assert.Equal(t, "https://a.test/img/", a[2].Path)
+	img := byPath["https://a.test/img/"]
+	assert.Equal(t, int64(3), img.URLs)
+	assert.Equal(t, int64(1), img.Errors, "a 200 with a note is not an error; a fetch that failed is")
 
 	sub, _, err := s.Folders(ctx, "https://a.test/blog/", 0, 10)
 	require.NoError(t, err)

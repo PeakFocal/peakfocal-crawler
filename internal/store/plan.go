@@ -90,7 +90,7 @@ func (p *planCache) setMatches(key, gen string, n int64) {
 func (p *planCache) exactMatches(key, gen string) (int64, bool) {
 	p.mu.Lock()
 	defer p.mu.Unlock()
-	if e, ok := p.m[key]; ok && e.matches >= 0 && e.matchesGen == gen {
+	if e, ok := p.m[key]; ok && e.matches >= 0 && gen != "" && e.matchesGen == gen {
 		return e.matches, true
 	}
 	return 0, false

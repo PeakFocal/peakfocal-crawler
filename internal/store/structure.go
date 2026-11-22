@@ -23,7 +23,8 @@ type Folder struct {
 	Leaf bool
 	URLs int64
 	// HTML counts URLs with an HTML content type, Errors those that
-	// answered 4xx or 5xx or failed, NotIndexable those not indexable.
+	// answered 4xx or 5xx or failed without an answer, NotIndexable those
+	// not indexable.
 	HTML, Errors, NotIndexable int64
 	// MinDepth and MaxDepth are the click depths of the group.
 	MinDepth, MaxDepth int64
@@ -60,7 +61,7 @@ func (s *Store) Folders(ctx context.Context, prefix string, offset, limit int) (
 	}
 	q := "SELECT node, n, html, errors, noindex, mind, maxd, COUNT(*) OVER () FROM (SELECT " + node + " AS node, COUNT(*) AS n, " +
 		"SUM(COALESCE(u.content_type LIKE 'text/html%', 0)) AS html, " +
-		"SUM(COALESCE(u.status_code >= 400, 0) OR u.error IS NOT NULL) AS errors, SUM(COALESCE(u.indexable = 0, 0)) AS noindex, MIN(u.depth) AS mind, MAX(u.depth) AS maxd FROM urls u WHERE " + where +
+		"SUM(COALESCE(u.status_code >= 400, 0) OR (u.status_code IS NULL AND u.error IS NOT NULL)) AS errors, SUM(COALESCE(u.indexable = 0, 0)) AS noindex, MIN(u.depth) AS mind, MAX(u.depth) AS maxd FROM urls u WHERE " + where +
 		" GROUP BY node) ORDER BY n DESC, node LIMIT ? OFFSET ?"
 	if prefix == "" {
 		args = append(args, limit, offset)
