@@ -151,6 +151,11 @@ type PageRequest struct {
 	Representation Representation `json:"representation"`
 	// MaxBytes caps Content; 0 means DefaultPageBytes.
 	MaxBytes int `json:"max_bytes,omitempty"`
+	// Offset is the byte offset in the content where Content starts, for
+	// the markdown, raw, rendered and accessibility_tree representations;
+	// it moves back to the start of a UTF-8 character. Page through long
+	// content with Offset = PageView.Offset + len(Content) while Truncated.
+	Offset int `json:"offset,omitempty"`
 }
 
 // RedirectHop is one hop of a page's redirect chain.
@@ -345,8 +350,12 @@ type PageView struct {
 	Links       *query.Window[Link] `json:"links,omitempty"`
 	// Extraction describes the Markdown representation's extraction.
 	Extraction *MarkdownInfo `json:"extraction,omitempty"`
-	// Truncated reports that Content was cut at MaxBytes.
+	// Truncated reports that Content was cut at MaxBytes: more follows.
 	Truncated bool `json:"truncated,omitempty"`
+	// Offset is the byte offset where Content starts and TotalBytes the
+	// size of the whole content (text representations only).
+	Offset     int `json:"offset,omitempty"`
+	TotalBytes int `json:"total_bytes,omitempty"`
 	// Unavailable explains why a representation is missing, for example
 	// "rendering was off for this crawl".
 	Unavailable string `json:"unavailable,omitempty"`
@@ -405,8 +414,10 @@ const (
 	ExportXLSX           ExportFormat = "xlsx"
 	ExportMarkdownCorpus ExportFormat = "markdown_corpus"
 	ExportPageRecords    ExportFormat = "page_records_ndjson"
-	ExportReportMarkdown ExportFormat = "report_markdown"
-	ExportReportHTML     ExportFormat = "report_html"
+	// ExportFindingsMarkdown writes every finding as Markdown (F10).
+	ExportFindingsMarkdown ExportFormat = "findings_markdown"
+	ExportReportMarkdown   ExportFormat = "report_markdown"
+	ExportReportHTML       ExportFormat = "report_html"
 )
 
 // ExportRequest asks for one export.

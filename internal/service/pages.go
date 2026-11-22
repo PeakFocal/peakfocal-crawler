@@ -87,6 +87,9 @@ func (l *Local) Page(ctx context.Context, id CrawlID, req PageRequest) (PageView
 	if maxBytes <= 0 {
 		maxBytes = DefaultPageBytes
 	}
+	if req.Offset < 0 {
+		return PageView{}, fmt.Errorf("%w: offset %d is negative", ErrInvalid, req.Offset)
+	}
 	row, err := l.lookup(ctx, h, req.URL)
 	if err != nil {
 		return PageView{}, err
@@ -121,7 +124,7 @@ func (l *Local) Page(ctx context.Context, id CrawlID, req PageRequest) (PageView
 			return PageView{}, err
 		}
 		v.ContentType = "text/html; charset=utf-8"
-		v.Content, v.Truncated = capText(data, maxBytes)
+		v.setContent(data, req.Offset, maxBytes)
 	case RepRendered:
 		if row.RenderState == store.RenderNone {
 			v.Unavailable = notRendered(h)
@@ -143,7 +146,7 @@ func (l *Local) Page(ctx context.Context, id CrawlID, req PageRequest) (PageView
 			return PageView{}, err
 		}
 		v.ContentType = "text/html; charset=utf-8"
-		v.Content, v.Truncated = capText(data, maxBytes)
+		v.setContent(data, req.Offset, maxBytes)
 	case RepDiff:
 		if row.RenderState == store.RenderNone {
 			v.Unavailable = notRendered(h)
@@ -180,9 +183,9 @@ func (l *Local) Page(ctx context.Context, id CrawlID, req PageRequest) (PageView
 			return PageView{}, err
 		}
 		v.ContentType = "application/json"
-		v.Content, v.Truncated = capText(data, maxBytes)
+		v.setContent(data, req.Offset, maxBytes)
 	case RepMarkdown:
-		if err := l.markdownView(ctx, h, row, &v, maxBytes); err != nil {
+		if err := l.markdownView(ctx, h, row, &v, req.Offset, maxBytes); err != nil {
 			return PageView{}, err
 		}
 	default:
@@ -220,6 +223,17 @@ func decodeBody(encoding string, data []byte) ([]byte, error) {
 		return nil, fmt.Errorf("page: %w", err)
 	}
 	return out, nil
+}
+
+// setContent serves data from offset (moved back to a UTF-8 character
+// start), at most maxBytes of it.
+func (v *PageView) setContent(data []byte, offset, maxBytes int) {
+	offset = min(offset, len(data))
+	for offset > 0 && offset < len(data) && !utf8.RuneStart(data[offset]) {
+		offset--
+	}
+	v.Offset, v.TotalBytes = offset, len(data)
+	v.Content, v.Truncated = capText(data[offset:], maxBytes)
 }
 
 // capText returns at most maxBytes of data as text, cut on a UTF-8

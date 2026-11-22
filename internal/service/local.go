@@ -791,6 +791,8 @@ func (l *Local) Export(ctx context.Context, id CrawlID, req ExportRequest) (Expo
 		f = export.XLSX
 	case ExportMarkdownCorpus, ExportPageRecords:
 		return l.exportAgent(ctx, h, req)
+	case ExportFindingsMarkdown:
+		return l.exportFindingsMarkdown(ctx, h, req)
 	default:
 		return ExportResult{}, fmt.Errorf("export %s: %w", req.Format, ErrNotImplemented)
 	}

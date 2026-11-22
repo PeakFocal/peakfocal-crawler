@@ -31,7 +31,7 @@ const (
 
 // markdownView serves the markdown representation: the stored Markdown
 // of the page's main content, with how it was extracted.
-func (l *Local) markdownView(ctx context.Context, h *handle, row store.URLRow, v *PageView, maxBytes int) error {
+func (l *Local) markdownView(ctx context.Context, h *handle, row store.URLRow, v *PageView, offset, maxBytes int) error {
 	ex, err := h.st.ExtractionOf(ctx, row.ID)
 	if errors.Is(err, store.ErrNotFound) {
 		h.mu.Lock()
@@ -60,7 +60,7 @@ func (l *Local) markdownView(ctx context.Context, h *handle, row store.URLRow, v
 		return err
 	}
 	v.ContentType = "text/markdown; charset=utf-8"
-	v.Content, v.Truncated = capText(data, maxBytes)
+	v.setContent(data, offset, maxBytes)
 	return nil
 }
 
