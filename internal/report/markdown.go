@@ -140,6 +140,8 @@ func CheckNote(ck score.CheckResult) string {
 		return "1 URL affected"
 	case ck.Status != score.StatusNotAssessed && ck.Affected > 0:
 		return fmt.Sprintf("%d URLs affected", ck.Affected)
+	case ck.Status == score.StatusPassed:
+		return "no finding"
 	}
 	return ck.Reason
 }
@@ -287,7 +289,11 @@ func WriteMarkdown(w io.Writer, r *Report) error {
 	} else {
 		p("Provider %s, model %s, prompt version %s. These assessments are inferred by a language model, cite the page they used and never change the score.\n", MarkdownText(r.Inferred.Provider), MarkdownText(r.Inferred.Model), MarkdownText(r.Inferred.PromptVersion))
 		for _, f := range r.Inferred.Findings {
-			p("\n- %s: %s (%s)\n", f.ID, MarkdownCode(f.Observed), strings.Join(f.URLs, ", "))
+			urls := make([]string, len(f.URLs))
+			for i, u := range f.URLs {
+				urls[i] = MarkdownCode(u)
+			}
+			p("\n- %s: %s (%s)\n", MarkdownText(f.ID), MarkdownCode(f.Observed), strings.Join(urls, ", "))
 		}
 	}
 
@@ -401,7 +407,7 @@ func writeFinding(b *strings.Builder, r *Report, f *Finding) {
 			if i == MaxEvidence {
 				break
 			}
-			p("| %s | %s | %s | %s |\n", MarkdownCell(e.URL), MarkdownText(e.Source), MarkdownText(e.Field), MarkdownCell(e.Value))
+			p("| %s | %s | %s | %s |\n", MarkdownCell(e.URL), MarkdownText(e.Source), MarkdownCell(e.Field), MarkdownCell(e.Value))
 		}
 	}
 	if len(f.Groups) > 1 || (len(f.Groups) == 1 && f.Groups[0].Count > 1) {
