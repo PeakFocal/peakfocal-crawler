@@ -101,7 +101,12 @@ func checkNoindex(in PageInput, _ Params) []Hit {
 	// Quote the value that holds the rule (meta tag or header).
 	quoted := ev[0]
 	for _, e := range ev {
-		if v := strings.ToLower(e.Value); strings.Contains(v, "noindex") || strings.Contains(v, "none") {
+		meta, header := e.Value, ""
+		if e.Source == EvidenceHeader {
+			meta, header = "", e.Value
+		}
+		r := robotsRules(meta, header)
+		if slices.Contains(r, "noindex") || slices.Contains(r, "none") {
 			quoted = e
 			break
 		}

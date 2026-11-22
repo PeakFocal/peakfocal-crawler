@@ -279,10 +279,11 @@ func TestSiteRules(t *testing.T) {
 }
 
 func TestGoogleHreflang(t *testing.T) {
-	for _, v := range []string{"en", "en-GB", "EN-gb", "de", "x-default", "X-Default", "fr-CA", "zh-TW"} {
+	for _, v := range []string{"en", "en-GB", "EN-gb", "de", "x-default", "X-Default", "fr-CA", "zh-TW", "zh-Hant", "zh-Hans-US", "ZH-HANT-tw"} {
 		assert.True(t, googleHreflang(v), v)
 	}
-	for _, v := range []string{"", "english", "eng", "es-419", "en-GBR", "zh-Hant", "zh-Hant-TW", "gb", "en_GB", "xx", "en-ZZ", "en-"} {
+	for _, v := range []string{"", "english", "eng", "es-419", "en-GBR", "gb", "en_GB", "xx", "en-ZZ", "en-", "en-UK", "en-EU", "de-UN",
+		"sr-CS", "sq-XK", "iw", "in", "ji", "zh-Hant-TW-x", "zh-Abcd", "en-US-GB"} {
 		assert.False(t, googleHreflang(v), v)
 	}
 }

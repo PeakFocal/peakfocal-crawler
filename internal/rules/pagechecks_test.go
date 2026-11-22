@@ -103,7 +103,7 @@ func pageCases() map[string][]pageCase {
 				r.Indexable, r.IndexabilityReason, r.Raw.MetaRobots, r.Raw.XRobotsTag = p(false), p("noindex"), nil, p("noindex")
 			}), "noindex"),
 			pos("header quoted, not an unrelated meta tag", with(func(r *store.Result) {
-				r.Indexable, r.IndexabilityReason, r.Raw.MetaRobots, r.Raw.XRobotsTag = p(false), p("noindex"), p("max-snippet:50"), p("noindex")
+				r.Indexable, r.IndexabilityReason, r.Raw.MetaRobots, r.Raw.XRobotsTag = p(false), p("noindex"), p("max-image-preview:none"), p("noindex")
 			}), "applies to Googlebot: noindex."),
 			neg("indexable", with(func(*store.Result) {})),
 			neg("canonicalised", with(func(r *store.Result) { r.IndexabilityReason = p("canonicalised") })),

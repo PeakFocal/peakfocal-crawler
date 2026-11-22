@@ -241,35 +241,70 @@ func checkHreflangNoReturn(ctx context.Context, data SiteData, _ Params, emit fu
 	return g.flush()
 }
 
-// googleHreflang reports whether an hreflang value has the form Google
-// supports: x-default, or an ISO 639-1 language code optionally followed
-// by an ISO 3166-1 Alpha 2 region code ("Only language codes listed in
-// ISO 639-1 and region codes listed in ISO 3166-1 Alpha 2 are supported;
-// ... es-419, aren't supported"). Case does not matter. This is stricter
-// than BCP 47 well-formedness (hreflang.lang_valid).
+// googleHreflang reports whether an hreflang value has a form Google's
+// localized-versions page supports: x-default, or an ISO 639-1 language
+// code, optionally followed by an ISO 15924 script ("zh-Hant") and an
+// officially assigned ISO 3166-1 Alpha 2 region ("Only language codes
+// listed in ISO 639-1 and region codes listed in ISO 3166-1 Alpha 2 are
+// supported; ... es-419, aren't supported"; reserved codes such as EU,
+// UN or UK have no effect). Case does not matter. This is stricter than
+// BCP 47 well-formedness (hreflang.lang_valid).
 func googleHreflang(v string) bool {
 	v = strings.TrimSpace(v)
 	if strings.EqualFold(v, "x-default") {
 		return true
 	}
 	parts := strings.Split(v, "-")
-	if len(parts) > 2 || len(parts[0]) != 2 {
+	if len(parts) > 3 || len(parts[0]) != 2 {
 		return false
 	}
 	b, err := language.ParseBase(parts[0])
-	if err != nil || b.String() != strings.ToLower(parts[0]) {
-		return false
+	if err != nil || b.String() != strings.ToLower(parts[0]) || withdrawnLanguage(strings.ToLower(parts[0])) {
+		return false // not a current ISO 639-1 code
 	}
-	if len(parts) == 2 {
-		if len(parts[1]) != 2 {
+	rest := parts[1:]
+	if len(rest) > 0 && len(rest[0]) == 4 {
+		if _, err := language.ParseScript(rest[0]); err != nil {
 			return false
 		}
-		r, err := language.ParseRegion(parts[1])
-		if err != nil || r.String() != strings.ToUpper(parts[1]) || !r.IsCountry() {
+		rest = rest[1:]
+	}
+	switch len(rest) {
+	case 0:
+		return true
+	case 1:
+		reg := strings.ToUpper(rest[0])
+		if len(reg) != 2 || notAssignedRegion(reg) {
 			return false
 		}
+		r, err := language.ParseRegion(reg)
+		return err == nil && r.String() == reg && r.IsCountry()
 	}
-	return true
+	return false
+}
+
+// withdrawnLanguage lists ISO 639-1 codes withdrawn from the standard
+// (replaced by he, id, yi, jv and ro), which the language package still
+// parses.
+func withdrawnLanguage(l string) bool {
+	switch l {
+	case "iw", "in", "ji", "jw", "mo":
+		return true
+	}
+	return false
+}
+
+// notAssignedRegion lists two-letter codes that ISO 3166-1 reserves
+// (exceptionally or transitionally) or leaves user-assigned rather than
+// assigning to a country; Google says reserved codes have no effect.
+func notAssignedRegion(r string) bool {
+	switch r {
+	case "AC", "CP", "DG", "EA", "EU", "EZ", "FX", "IC", "SU", "TA", "UK", "UN", // exceptionally reserved
+		"AN", "BU", "CS", "NT", "TP", "YU", "ZR", // transitionally reserved
+		"XK": // user-assigned
+		return true
+	}
+	return false
 }
 
 func checkHreflangInvalid(ctx context.Context, data SiteData, _ Params, emit func(Hit) error) error {

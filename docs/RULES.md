@@ -324,9 +324,9 @@ hreflang value is not a language code Google supports.
 - Severity: warning
 - Kind: deterministic
 - Scope: site
-- Why: Google supports only a language code in ISO 639-1 format, optionally followed by a region code in ISO 3166-1 Alpha 2 format (for example en-GB), or x-default; other codes, such as es-419 or a country code alone, are not supported.
-- Fix: Correct the value, for example en, en-GB or x-default.
-- Validate: Re-crawl: every hreflang value of the page is an ISO 639-1 language code, optionally with an ISO 3166-1 Alpha 2 region, or x-default.
+- Why: Google supports a language code in ISO 639-1 format, optionally with an ISO 15924 script (zh-Hant) and an officially assigned ISO 3166-1 Alpha 2 region (en-GB), or x-default. Other codes, such as es-419 or a country code alone, are not supported, and reserved region codes such as UK, EU or UN have no effect.
+- Fix: Correct the value, for example en, en-GB, zh-Hant or x-default.
+- Validate: Re-crawl: every hreflang value of the page is a language code Google supports, or x-default.
 - Rationale: [Google Search Central: Tell Google about localized versions of your page](https://developers.google.com/search/docs/specialty/international/localized-versions) [RFC 5646 Tags for Identifying Languages (BCP 47)](https://www.rfc-editor.org/rfc/rfc5646.html)
 
 ### HREFLANG_MISSING_SELF
