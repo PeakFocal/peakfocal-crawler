@@ -25,6 +25,58 @@ export enum Category {
 };
 
 /**
+ * Evidence is one piece of proof: the extracted value, header, robots
+ * line or DOM snippet, and where it came from.
+ */
+export interface Evidence {
+    "url": string;
+    "source": string;
+    "field"?: string;
+    "value": string;
+}
+
+/**
+ * Kind separates measured findings from LLM assessments; the score uses
+ * deterministic findings only (ADR 0014).
+ */
+export enum Kind {
+    /**
+     * The Go zero value for the underlying type of the enum.
+     */
+    $zero = "",
+
+    /**
+     * Kinds.
+     */
+    KindDeterministic = "deterministic",
+    KindInferred = "inferred",
+};
+
+/**
+ * Link is a rationale reference.
+ */
+export interface Link {
+    "title": string;
+    "url": string;
+}
+
+/**
+ * RuleRef describes the detection rule inside a finding.
+ */
+export interface RuleRef {
+    /**
+     * Threshold states the threshold in force, for example
+     * "title_max_chars = 60"; empty when the rule has none.
+     */
+    "threshold"?: string;
+
+    /**
+     * Rationale links to the documentation or standard behind the rule.
+     */
+    "rationale": Link[] | null;
+}
+
+/**
  * Severity of a finding.
  */
 export enum Severity {

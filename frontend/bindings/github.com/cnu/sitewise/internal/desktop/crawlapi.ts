@@ -18,6 +18,10 @@ import * as config$0 from "../config/models.js";
 // @ts-ignore: Unused imports
 import * as service$0 from "../service/models.js";
 
+// eslint-disable-next-line @typescript-eslint/ban-ts-comment
+// @ts-ignore: Unused imports
+import * as $models from "./models.js";
+
 /**
  * Close releases the crawl file (stopping a running crawl first) and
  * records its final URL count in the recent list.
@@ -52,6 +56,15 @@ export function Pause(id: service$0.CrawlID): $CancellablePromise<void> {
 }
 
 /**
+ * PendingOpens returns and forgets the crawl files the operating system
+ * asked to open. The interface calls it once it is ready, and again on
+ * each EventOpenFile.
+ */
+export function PendingOpens(): $CancellablePromise<string[] | null> {
+    return $Call.ByID(1852854476);
+}
+
+/**
  * Resume continues a paused or interrupted crawl (or a complete one with
  * raised limits) and restarts its events.
  */
@@ -60,11 +73,27 @@ export function Resume(id: service$0.CrawlID): $CancellablePromise<void> {
 }
 
 /**
+ * ResumeWith gives a reopened crawl its secrets again (they were never
+ * stored) and resumes it.
+ */
+export function ResumeWith(id: service$0.CrawlID, s: $models.Secrets): $CancellablePromise<void> {
+    return $Call.ByID(130543387, id, s);
+}
+
+/**
  * Start validates cfg, creates a crawl file in the data directory and
  * starts crawling. Events for the crawl start at once.
  */
 export function Start(cfg: config$0.CrawlConfig): $CancellablePromise<service$0.Status> {
     return $Call.ByID(3821642364, cfg);
+}
+
+/**
+ * StartWith starts a crawl like Start, with secrets added to the
+ * settings in memory.
+ */
+export function StartWith(cfg: config$0.CrawlConfig, s: $models.Secrets): $CancellablePromise<service$0.Status> {
+    return $Call.ByID(83189972, cfg, s);
 }
 
 /**

@@ -31,16 +31,6 @@ export function GridPane() {
   }, [text, search, setSearch]);
 
   if (!sec) return <div className="h-full" />;
-  if (sec.pending) {
-    return (
-      <div className="flex h-full items-center justify-center p-10 text-center text-sm text-muted">
-        <p className="max-w-md">
-          The “{sec.label}” screen arrives in the second part of the desktop app. Until then, the findings are in the
-          exports (Findings as Markdown, or the AI Readiness Audit) and in the CLI.
-        </p>
-      </div>
-    );
-  }
   const sortLabel = sort[0]
     ? `sorted by ${fieldLabel(sort[0].field)}${sort[0].desc ? ", descending" : ""}`
     : "in crawl order";

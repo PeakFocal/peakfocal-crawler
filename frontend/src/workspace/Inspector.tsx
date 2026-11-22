@@ -3,14 +3,14 @@
 // rendered as text: crawled HTML appears in the Source tab as escaped
 // text inside <pre>, never as markup.
 
-import { CircleX, Copy, Info, TriangleAlert } from "lucide-react";
+import { Bot, CircleX, Columns2, Copy, Info, TriangleAlert } from "lucide-react";
 import { Tabs } from "radix-ui";
 import { type ReactNode, useEffect, useState } from "react";
 import type { Api } from "../api/api";
 import { type Link, LinkDirection, type PageDetails, Representation, type SourceView, type Window } from "../api/types";
+import { type Loadable, Pending, useLoad } from "../components/load";
 import { Button, Code, cx } from "../components/ui";
 import { count, indexability, kb, statusTone } from "../lib/format";
-import { errorText } from "../store/app";
 import { useApi, useApp, useGrid } from "../store/context";
 
 const LINKS_PAGE = 100;
@@ -21,30 +21,6 @@ const reps = {
   markdown: Representation.RepMarkdown,
 } as const;
 
-type Loadable<T> = { state: "loading" } | { state: "error"; error: string } | { state: "ready"; value: T };
-
-/** Loads f() whenever its key changes; the last answer wins. */
-function useLoad<T>(key: string | null, f: () => Promise<T>): Loadable<T> | null {
-  const [v, setV] = useState<Loadable<T> | null>(null);
-  // biome-ignore lint/correctness/useExhaustiveDependencies: f is recreated each render; the key names what it loads
-  useEffect(() => {
-    if (key === null) {
-      setV(null);
-      return;
-    }
-    let live = true;
-    setV({ state: "loading" });
-    f().then(
-      (value) => live && setV({ state: "ready", value }),
-      (e: unknown) => live && setV({ state: "error", error: errorText(e) }),
-    );
-    return () => {
-      live = false;
-    };
-  }, [key]);
-  return v;
-}
-
 export function Inspector() {
   const api = useApi();
   const crawlId = useApp((s) => s.crawl?.id ?? null);
@@ -52,6 +28,7 @@ export function Inspector() {
   // The analysis pass changes findings and inlinks: reload on state changes.
   const crawlState = useApp((s) => s.crawl?.state ?? "");
   const [tab, setTab] = useState("details");
+  const setSection = useGrid((s) => s.setSection);
   const key = crawlId && url ? `${crawlId}|${url}|${crawlState}` : null;
   const details = useLoad<PageDetails>(key, () => api.details(crawlId ?? "", url ?? ""));
 
@@ -75,6 +52,14 @@ export function Inspector() {
           >
             <Copy className="size-4" aria-hidden />
           </button>
+        </div>
+        <div className="mt-2 flex gap-2">
+          <Button className="h-7 px-2.5 text-xs" onClick={() => setSection("compare")}>
+            <Columns2 className="size-3.5" aria-hidden /> Raw vs rendered
+          </Button>
+          <Button className="h-7 px-2.5 text-xs" onClick={() => setSection("agent_view")}>
+            <Bot className="size-3.5" aria-hidden /> Agent view
+          </Button>
         </div>
       </div>
       <Tabs.Root value={tab} onValueChange={setTab} className="flex min-h-0 flex-1 flex-col">
@@ -126,12 +111,6 @@ function Row({ label, children }: { label: string; children: ReactNode }) {
       </dd>
     </div>
   );
-}
-
-function Pending<T>({ d, children }: { d: Loadable<T> | null; children: (v: T) => ReactNode }) {
-  if (!d || d.state === "loading") return <p className="text-sm text-muted">Loading…</p>;
-  if (d.state === "error") return <p className="text-sm text-error">{d.error}</p>;
-  return <>{children(d.value)}</>;
 }
 
 const toneText = { ok: "text-ok", info: "text-info", error: "text-error", muted: "text-muted" } as const;

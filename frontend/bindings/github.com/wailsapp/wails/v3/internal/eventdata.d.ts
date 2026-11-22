@@ -12,6 +12,8 @@ import type * as desktop$0 from "../../../../cnu/sitewise/internal/desktop/model
 declare module "@wailsio/runtime" {
     namespace Events {
         interface CustomEvents {
+            "app:menu": desktop$0.MenuAction;
+            "app:open-file": desktop$0.OpenFile;
             "crawl:changed": desktop$0.DataChanged;
             "crawl:state": desktop$0.StateChange;
             "crawl:stats": desktop$0.CrawlStats;

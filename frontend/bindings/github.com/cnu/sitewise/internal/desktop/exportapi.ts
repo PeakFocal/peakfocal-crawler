@@ -12,6 +12,10 @@ import { Call as $Call, CancellablePromise as $CancellablePromise } from "@wails
 
 // eslint-disable-next-line @typescript-eslint/ban-ts-comment
 // @ts-ignore: Unused imports
+import * as service$0 from "../service/models.js";
+
+// eslint-disable-next-line @typescript-eslint/ban-ts-comment
+// @ts-ignore: Unused imports
 import * as $models from "./models.js";
 
 /**
@@ -34,4 +38,12 @@ export function Formats(): $CancellablePromise<$models.ExportFormatInfo[] | null
  */
 export function Start($in: $models.ExportInput): $CancellablePromise<string> {
     return $Call.ByID(2818259321, $in);
+}
+
+/**
+ * StartFindingURLs exports the URLs of one finding with their evidence
+ * as CSV and returns the job id.
+ */
+export function StartFindingURLs(id: service$0.CrawlID, findingID: number, path: string): $CancellablePromise<string> {
+    return $Call.ByID(1206534048, id, findingID, path);
 }

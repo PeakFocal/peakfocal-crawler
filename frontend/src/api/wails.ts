@@ -3,6 +3,7 @@
 
 import { Clipboard, Dialogs, Events } from "@wailsio/runtime";
 import * as Ev from "../../bindings/events";
+import * as Analysis from "../../bindings/github.com/cnu/sitewise/internal/desktop/analysisapi";
 import * as Crawl from "../../bindings/github.com/cnu/sitewise/internal/desktop/crawlapi";
 import * as Data from "../../bindings/github.com/cnu/sitewise/internal/desktop/dataapi";
 import * as Exports from "../../bindings/github.com/cnu/sitewise/internal/desktop/exportapi";
@@ -28,7 +29,15 @@ export const wailsApi: Api = {
   recent: () => list(Settings.Recent()),
   forgetRecent: (path) => Settings.ForgetRecent(path),
 
+  renameProfile: (from, to) => Settings.RenameProfile(from, to),
+  updateSettings: () => Settings.UpdateSettings(),
+  setUpdateCheck: (enabled) => Settings.SetUpdateCheck(enabled),
+  checkForUpdate: () => Settings.CheckForUpdate(),
+
   start: (cfg) => Crawl.Start(cfg),
+  startWith: (cfg, secrets) => Crawl.StartWith(cfg, secrets),
+  resumeWith: (id, secrets) => Crawl.ResumeWith(id, secrets),
+  pendingOpens: () => list(Crawl.PendingOpens()),
   open: (path) => Crawl.Open(path),
   status: (id) => Crawl.Status(id),
   pause: (id) => Crawl.Pause(id),
@@ -45,7 +54,25 @@ export const wailsApi: Api = {
   links: (id, url, dir, offset, limit) => Data.Links(id, url, dir, offset, limit),
   source: (id, url, rep, offset) => Data.Source(id, url, rep, offset),
 
+  findings: (id, severity, offset, limit) => Analysis.Findings(id, severity, offset, limit),
+  finding: (id, findingId) => Analysis.Finding(id, findingId),
+  findingURLs: (id, findingId, offset, limit) => Analysis.FindingURLs(id, findingId, offset, limit),
+  compare: (id, url) => Analysis.Compare(id, url),
+  compareSources: (id, url) => Analysis.CompareSources(id, url),
+  saveSources: (id, url, dir) => list(Analysis.SaveSources(id, url, dir)),
+  agentRecord: (id, url) => Analysis.AgentRecord(id, url),
+  aiAccess: (id) => Analysis.AIAccess(id),
+  draftLLMsTxt: (id, maxLinks) => Analysis.DraftLLMsTxt(id, maxLinks),
+  saveLLMsTxt: (id, maxLinks, path) => Analysis.SaveLLMsTxt(id, maxLinks, path),
+  report: (id, include) => Analysis.Report(id, include),
+  assessmentStatus: (id) => Analysis.AssessmentStatus(id),
+  structure: (id, prefix, offset, limit) => Analysis.Structure(id, prefix, offset, limit),
+  depths: (id) => list(Analysis.Depths(id)),
+  duplicates: (id, kind, offset, limit) => Analysis.Duplicates(id, kind, offset, limit),
+  duplicateMembers: (id, groupId, offset, limit) => Analysis.DuplicateMembers(id, groupId, offset, limit),
+
   exportFormats: () => list(Exports.Formats()),
+  exportFindingURLs: (id, findingId, path) => Exports.StartFindingURLs(id, findingId, path),
   startExport: (input) => Exports.Start(input),
   cancelJob: (id) => Settings.CancelJob(id),
 
@@ -81,4 +108,6 @@ export const wailsApi: Api = {
   onState: (f) => Events.On(Ev.CrawlState, (e) => f(e.data)),
   onChanged: (f) => Events.On(Ev.CrawlChanged, (e) => f(e.data)),
   onJob: (f) => Events.On(Ev.JobProgress, (e) => f(e.data)),
+  onOpenFile: (f) => Events.On(Ev.AppOpenFile, (e) => f(e.data)),
+  onMenu: (f) => Events.On(Ev.AppMenu, (e) => f(e.data)),
 };

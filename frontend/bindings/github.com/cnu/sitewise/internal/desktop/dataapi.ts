@@ -24,9 +24,10 @@ import * as service$0 from "../service/models.js";
 import * as $models from "./models.js";
 
 /**
- * Counts returns the row count of every section that shows one. Each is
- * one counting query in the service; the interface asks again on
- * throttled change events, not per scroll.
+ * Counts returns the row count of every section that shows one. The
+ * sections of one view are counted together in one pass over it
+ * (service Counts); the interface asks again on throttled change
+ * events, not per scroll.
  */
 export function Counts(id: service$0.CrawlID): $CancellablePromise<$models.SectionCount[] | null> {
     return $Call.ByID(3940586817, id);
@@ -68,8 +69,8 @@ export function Sections(): $CancellablePromise<$models.Section[] | null> {
 }
 
 /**
- * Source returns a slice of the raw HTML, the rendered HTML or the
- * Markdown of a page, from offset.
+ * Source returns a slice of the raw HTML, the rendered HTML, the
+ * Markdown or the accessibility tree of a page, from offset.
  */
 export function Source(id: service$0.CrawlID, url: string, rep: service$0.Representation, offset: number): $CancellablePromise<$models.SourceView> {
     return $Call.ByID(186793964, id, url, rep, offset);

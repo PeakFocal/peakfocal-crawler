@@ -3,5 +3,12 @@
 
 export {
     Category,
+    Kind,
     Severity
+} from "./models.js";
+
+export type {
+    Evidence,
+    Link,
+    RuleRef
 } from "./models.js";

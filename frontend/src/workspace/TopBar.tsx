@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-import { Download, Pause, Play, Square, X } from "lucide-react";
+import { Download, KeyRound, Pause, Play, Square, X } from "lucide-react";
 import { useEffect, useState } from "react";
 import { Logo } from "../components/Logo";
 import { Button } from "../components/ui";
@@ -14,7 +14,9 @@ export function TopBar() {
   const stop = useApp((s) => s.stop);
   const closeCrawl = useApp((s) => s.closeCrawl);
   const busy = useApp((s) => s.busy);
-  const [exporting, setExporting] = useState(false);
+  const exporting = useApp((s) => s.dialog === "export");
+  const setDialog = useApp((s) => s.setDialog);
+  const setExporting = (v: boolean) => setDialog(v ? "export" : null);
   // Stop waits for the analysis pass; one click is enough.
   const [stopping, setStopping] = useState(false);
   const state = crawl?.state;
@@ -76,6 +78,16 @@ export function TopBar() {
           <div className="h-full rounded-full bg-accent" style={{ width: `${share * 100}%` }} />
         </div>
       </div>
+      {canResume ? (
+        <Button
+          variant="ghost"
+          aria-label="Credentials for this crawl"
+          title="Passwords and secret headers are not saved: enter them again before resuming"
+          onClick={() => setDialog("credentials")}
+        >
+          <KeyRound className="size-4" aria-hidden />
+        </Button>
+      ) : null}
       <Button onClick={() => setExporting(true)}>
         <Download className="size-4" aria-hidden /> Export
       </Button>

@@ -94,6 +94,23 @@ describe("source guards", () => {
     }
   });
 
+  it("renders documents only in the report's sandboxed frame", () => {
+    const report = join("src", "analysis", "ReportScreen.tsx");
+    for (const f of sources.filter((f) => !f.endsWith(self) && !f.endsWith(".test.tsx"))) {
+      const s = readFileSync(f, "utf8");
+      expect(/allow-(scripts|same-origin|forms|popups|top-navigation|modals)/.test(s), `${f} loosens a sandbox`).toBe(
+        false,
+      );
+      const frames = s.includes("<iframe") || s.includes("srcDoc");
+      if (f.endsWith(report)) {
+        expect(s).toContain('sandbox=""');
+        expect(s).toContain("srcDoc={sandboxedDoc(");
+      } else {
+        expect(frames, `${f} creates a frame; only the report preview may, sandboxed`).toBe(false);
+      }
+    }
+  });
+
   it("ships a strict Content Security Policy", () => {
     expect(contentSecurityPolicy).toContain("default-src 'self'");
     expect(contentSecurityPolicy).toContain("script-src 'self'");

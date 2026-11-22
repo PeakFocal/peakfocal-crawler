@@ -9,6 +9,9 @@ import * as config$0 from "../config/models.js";
 import * as query$0 from "../query/models.js";
 // eslint-disable-next-line @typescript-eslint/ban-ts-comment
 // @ts-ignore: Unused imports
+import * as rules$0 from "../rules/models.js";
+// eslint-disable-next-line @typescript-eslint/ban-ts-comment
+// @ts-ignore: Unused imports
 import * as service$0 from "../service/models.js";
 
 /**
@@ -36,6 +39,14 @@ export interface AppInfo {
     "product_name": string;
     "version": string;
     "commit"?: string;
+    "date"?: string;
+
+    /**
+     * Platform is the operating system and architecture, Go the Go
+     * version the app was built with.
+     */
+    "platform": string;
+    "go": string;
     "file_ext": string;
     "licence": string;
 
@@ -43,6 +54,23 @@ export interface AppInfo {
      * DataDir is where new crawl files are created.
      */
     "data_dir": string;
+}
+
+/**
+ * Comparison is the raw-versus-rendered comparison of one page: the
+ * per-field diff the crawler stored, what rendering recorded and the
+ * page's JavaScript findings.
+ */
+export interface Comparison {
+    "url": string;
+    "fields": service$0.FieldDiff[] | null;
+    "render": service$0.RenderInfo;
+    "findings"?: URLFinding[] | null;
+
+    /**
+     * Unavailable explains a missing diff (rendering was off).
+     */
+    "unavailable"?: string;
 }
 
 /**
@@ -71,6 +99,39 @@ export interface DataChanged {
     "discovered": number;
     "done": number;
     "findings": number;
+}
+
+/**
+ * DepthCount is the number of internal HTML pages at one click depth.
+ */
+export interface DepthCount {
+    /**
+     * Depth is the click depth; -1 stands for deeper than MaxDepthShown.
+     */
+    "depth": number;
+    "pages": number;
+}
+
+/**
+ * DuplicateGroup is one group of URLs sharing a value.
+ */
+export interface DuplicateGroup {
+    "id": number;
+    "kind": string;
+    "value": string;
+    "size": number;
+}
+
+/**
+ * DuplicateGroups is a window of duplicate groups, largest first.
+ */
+export interface DuplicateGroups {
+    "items": DuplicateGroup[] | null;
+    "offset": number;
+    "limit": number;
+    "total": number;
+    "has_more": boolean;
+    "kinds": KindCount[] | null;
 }
 
 /**
@@ -108,6 +169,91 @@ export interface ExportInput {
     "path": string;
     "overwrite": boolean;
     "grid": GridRequest;
+
+    /**
+     * IncludeAssessments adds the stored inferred assessments to a
+     * report (never calls a provider).
+     */
+    "include_assessments"?: boolean;
+}
+
+/**
+ * FindingDetail is one finding with its explanation and example URLs
+ * with their raw and rendered values.
+ */
+export interface FindingDetail {
+    "finding_id": number;
+
+    /**
+     * Title is the rule's title.
+     */
+    "title"?: string;
+
+    /**
+     * stable rule id, e.g. TITLE_MISSING
+     */
+    "id": string;
+    "category": rules$0.Category;
+    "severity": rules$0.Severity;
+    "kind": rules$0.Kind;
+    "urls": string[] | null;
+    "url_count": number;
+    "observed": string;
+    "evidence": rules$0.Evidence[] | null;
+    "rule": rules$0.RuleRef;
+    "why": string;
+    "fix": string;
+    "validate": string;
+
+    /**
+     * Confidence is set for inferred findings only, between 0 and 1.
+     */
+    "confidence"?: number | null;
+    "examples": service$0.FindingURL[] | null;
+    "examples_total": number;
+}
+
+/**
+ * FindingRow is one issue type of the findings list.
+ */
+export interface FindingRow {
+    "finding_id": number;
+    "rule_id": string;
+    "title": string;
+    "severity": service$0.Severity;
+    "category": service$0.Category;
+    "url_count": number;
+
+    /**
+     * Share is URLCount over the crawled internal URLs (0 to 1).
+     */
+    "share": number;
+}
+
+/**
+ * FindingsList is one window of issue types.
+ */
+export interface FindingsList {
+    "items": FindingRow[] | null;
+    "offset": number;
+    "limit": number;
+    "total": number;
+    "has_more": boolean;
+
+    /**
+     * Counts has the issue types per severity ("" for all).
+     */
+    "counts": SeverityCount[] | null;
+
+    /**
+     * Pages is the denominator of Share: internal URLs fetched.
+     */
+    "pages": number;
+
+    /**
+     * Incomplete is set when a re-run of the rules was interrupted.
+     */
+    "incomplete"?: boolean;
 }
 
 /**
@@ -209,6 +355,28 @@ export interface JobProgress {
 }
 
 /**
+ * KindCount is the number of duplicate groups of one kind.
+ */
+export interface KindCount {
+    "kind": string;
+    "count": number;
+}
+
+/**
+ * MenuAction names a menu command the interface carries out.
+ */
+export interface MenuAction {
+    "action": string;
+}
+
+/**
+ * OpenFile asks the interface to open a crawl file.
+ */
+export interface OpenFile {
+    "path": string;
+}
+
+/**
  * PageDetails is what the inspector shows for one URL.
  */
 export interface PageDetails {
@@ -252,6 +420,46 @@ export interface Recent {
 }
 
 /**
+ * ReportPreview is the AI Readiness Audit of a crawl as the files would
+ * be written, for the preview screen. HTML is a whole self-contained
+ * document: the interface shows it in a sandboxed frame, never in the
+ * app's own page.
+ */
+export interface ReportPreview {
+    "score": service$0.ScoreResult;
+    "findings": number;
+    "blockers": number;
+    "quick_wins": number;
+    "markdown": string;
+    "html": string;
+
+    /**
+     * Assessments is what the crawl holds and whether a key is present;
+     * IncludedAssessments says whether the preview shows them.
+     */
+    "assessments": service$0.AssessmentStatus;
+    "included_assessments": boolean;
+}
+
+/**
+ * Secrets are the credentials and sensitive headers of a crawl. They are
+ * held in memory for the crawl only: never written to the crawl file, a
+ * profile or the app's state file, and never sent back to the interface.
+ */
+export interface Secrets {
+    "basic_auth_password"?: string;
+    "proxy_username"?: string;
+    "proxy_password"?: string;
+
+    /**
+     * Headers are request headers whose names look sensitive (they
+     * carry a token, a key, a cookie or a password); headers that do not
+     * can be part of the crawl settings.
+     */
+    "headers"?: { [_ in string]?: string } | null;
+}
+
+/**
  * Section is one entry of the workspace's left navigation: a view of the
  * crawl file with a fixed filter, default columns and sort. The filter is
  * presentation only (which rows the entry lists); every query still runs
@@ -281,10 +489,12 @@ export interface Section {
     "type_filters": boolean;
 
     /**
-     * Pending marks an entry whose screen arrives in a later part of
-     * Phase 5; the interface shows a placeholder and no grid.
+     * Screen names the screen the entry opens: "grid" (a window of rows,
+     * the default) or one of the analysis screens: findings, structure,
+     * duplicates, compare, agent, ai_access or report. A screen-only
+     * entry has no view and no count.
      */
-    "pending"?: boolean;
+    "screen": string;
 }
 
 /**
@@ -294,6 +504,56 @@ export interface Section {
 export interface SectionCount {
     "id": string;
     "count": number;
+}
+
+/**
+ * SeverityCount is the number of issue types of one severity.
+ */
+export interface SeverityCount {
+    "severity": string;
+    "count": number;
+}
+
+/**
+ * SideLine is one line of one side of a comparison.
+ */
+export interface SideLine {
+    /**
+     * No is the 1-based line number in this side.
+     */
+    "no": number;
+    "text": string;
+
+    /**
+     * Changed marks a line the other side does not have.
+     */
+    "changed"?: boolean;
+}
+
+/**
+ * SourceComparison is the side-by-side view of a page's raw HTML and
+ * rendered DOM, line by line, with the lines the other side lacks
+ * marked. The text is data: the interface shows it escaped.
+ */
+export interface SourceComparison {
+    "url": string;
+    "raw": SideLine[] | null;
+    "rendered": SideLine[] | null;
+    "raw_bytes": number;
+
+    /**
+     * RenderedBytes is the size of the whole rendered DOM.
+     */
+    "rendered_bytes": number;
+
+    /**
+     * Reformatted is set when long lines were broken between tags to
+     * compare them; Truncated when a document was cut at CompareBytes or
+     * MaxDiffLines.
+     */
+    "reformatted"?: boolean;
+    "truncated"?: boolean;
+    "unavailable"?: string;
 }
 
 /**
@@ -344,4 +604,24 @@ export interface URLFinding {
     "title": string;
     "severity": service$0.Severity;
     "category": service$0.Category;
+}
+
+/**
+ * UpdateSettings is the update-check setting (PRD question 9: the
+ * desktop app checks, with a visible setting to turn it off; the CLI
+ * never checks).
+ */
+export interface UpdateSettings {
+    /**
+     * Enabled is the user's choice; on by default.
+     */
+    "enabled": boolean;
+
+    /**
+     * Endpoint is where the check reads the latest release, and
+     * Configured says whether it is a real address: this build has only a
+     * placeholder, so nothing is ever contacted.
+     */
+    "endpoint": string;
+    "configured": boolean;
 }

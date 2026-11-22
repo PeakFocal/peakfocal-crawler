@@ -2,18 +2,38 @@
 // A fake Api for component and store tests: answers come from the
 // handlers below, every call is recorded, events are fired by hand.
 
+import { Category, Kind, Severity } from "../../bindings/github.com/cnu/sitewise/internal/rules/models";
 import type { Api } from "../api/api";
 import type {
+  AIAccessReport,
+  AssessmentStatus,
   Column,
+  Comparison,
   CrawlStats,
   config,
   DataChanged,
+  DepthCount,
+  DuplicateGroups,
+  FindingDetail,
+  FindingsList,
+  FindingURL,
+  FolderNode,
   GridRequest,
   GridWindow,
   JobProgress,
+  LLMsTxtDraft,
+  MenuAction,
+  OpenFile,
+  PageRecord,
+  ReportPreview,
+  Secrets,
   Section,
+  SourceComparison,
   StateChange,
   Status,
+  UpdateInfo,
+  UpdateSettings,
+  Window,
 } from "../api/types";
 
 type Listener<T> = (v: T) => void;
@@ -27,8 +47,46 @@ export function makeSection(over: Partial<Section> = {}): Section {
     columns: ["url", "status_code"],
     inspect_field: "url",
     type_filters: true,
+    screen: "grid",
     ...over,
   };
+}
+
+export function makeReport(over: Partial<ReportPreview> = {}): ReportPreview {
+  return {
+    score: {
+      rubric_version: "0.1",
+      rubric_status: "Proposed, pending owner approval",
+      rubric_source: "embedded",
+      score: 72,
+      coverage: 0.9,
+      categories: [
+        {
+          id: "access",
+          title: "Access",
+          weight: 30,
+          score: 80,
+          coverage: 1,
+          assessed_checks: 4,
+          checks: [],
+        },
+      ],
+      not_assessed: [],
+      technical: { findings: 3, errors: 1, warnings: 1, notices: 1 },
+    },
+    findings: 3,
+    blockers: 1,
+    quick_wins: 2,
+    markdown: "# Report\n",
+    html: "<!DOCTYPE html><html><head><title>Report</title><style>p{color:red}</style></head><body><p>Report</p></body></html>",
+    assessments: { key_present: false, key_env: "ANTHROPIC_API_KEY", stored: false },
+    included_assessments: false,
+    ...over,
+  };
+}
+
+function win<T>(items: T[], offset = 0, limit = 100): Window<T> {
+  return { items, offset, limit, total: items.length, has_more: false };
 }
 
 export function makeConfig(): config.CrawlConfig {
@@ -104,12 +162,105 @@ export class FakeApi implements Api {
   rowsHandler: (req: GridRequest) => Promise<GridWindow> = async (req) => windowFor(req, this.total);
   sourceText = "";
   startError: Error | null = null;
+  opens: string[] = [];
+  update: UpdateSettings = { enabled: true, endpoint: "https://updates.invalid/x.json", configured: false };
+  findingsList: FindingsList = {
+    items: [
+      {
+        finding_id: 1,
+        rule_id: "TITLE_MISSING",
+        title: "Missing page title",
+        severity: Severity.SeverityError,
+        category: Category.CategoryOnPage,
+        url_count: 4,
+        share: 0.04,
+      },
+      {
+        finding_id: 2,
+        rule_id: "H1_MULTIPLE",
+        title: "Multiple H1 headings",
+        severity: Severity.SeverityWarning,
+        category: Category.CategoryOnPage,
+        url_count: 2,
+        share: 0.02,
+      },
+    ],
+    offset: 0,
+    limit: 100,
+    total: 2,
+    has_more: false,
+    counts: [
+      { severity: "", count: 2 },
+      { severity: "error", count: 1 },
+      { severity: "warning", count: 1 },
+      { severity: "notice", count: 0 },
+    ],
+    pages: 100,
+  };
+  findingDetail: FindingDetail = {
+    finding_id: 1,
+    title: "Missing page title",
+    id: "TITLE_MISSING",
+    category: Category.CategoryOnPage,
+    severity: Severity.SeverityError,
+    kind: Kind.KindDeterministic,
+    urls: [],
+    url_count: 4,
+    observed: "4 pages have no title.",
+    evidence: [],
+    rule: {
+      rationale: [{ title: "Title links", url: "https://developers.google.com/search/docs/appearance/title-link" }],
+    },
+    why: "Search engines use the title.",
+    fix: "Add a title.",
+    validate: "Crawl again.",
+    examples: [
+      {
+        url: "https://site.test/a",
+        evidence: [{ url: "https://site.test/a", source: "raw", field: "title", value: "" }],
+      },
+    ],
+    examples_total: 4,
+  };
+  findingUrls: FindingURL[] = [];
+  comparison: Comparison = {
+    url: "https://site.test/a",
+    fields: [],
+    render: { url: "https://site.test/a", rendered: false, console_errors: 0, failed_requests: 0, blocked_requests: 0 },
+  };
+  sources: SourceComparison = { url: "https://site.test/a", raw: [], rendered: [], raw_bytes: 0, rendered_bytes: 0 };
+  record: PageRecord | null = null;
+  access: AIAccessReport = {
+    crawl_id: "c1",
+    agent_list: { source: "embedded", checked: "2026-11-22", agents: 1 },
+    origins: [],
+    llms_txt: [],
+    notes: [],
+  };
+  draft: LLMsTxtDraft = { text: "# Site\n", links: 1, omitted: 0 };
+  reportPreview: ReportPreview = makeReport();
+  assessment: AssessmentStatus = { key_present: false, key_env: "ANTHROPIC_API_KEY", stored: false };
+  folders: Record<string, FolderNode[]> = {};
+  depthList: DepthCount[] = [];
+  dupes: DuplicateGroups = { items: [], offset: 0, limit: 100, total: 0, has_more: false, kinds: [] };
+  members: string[] = [];
+  savePath: string | null = null;
+  dirPath: string | null = null;
   private listeners = {
     stats: new Set<Listener<CrawlStats>>(),
     state: new Set<Listener<StateChange>>(),
     changed: new Set<Listener<DataChanged>>(),
     job: new Set<Listener<JobProgress>>(),
+    open: new Set<Listener<OpenFile>>(),
+    menu: new Set<Listener<MenuAction>>(),
   };
+
+  fireOpen(o: OpenFile) {
+    for (const l of this.listeners.open) l(o);
+  }
+  fireMenu(m: MenuAction) {
+    for (const l of this.listeners.menu) l(m);
+  }
 
   private rec(name: string, ...args: unknown[]) {
     this.calls.push({ name, args });
@@ -130,7 +281,16 @@ export class FakeApi implements Api {
   }
 
   async appInfo() {
-    return { name: "X", product_name: "X", version: "dev", file_ext: ".x", licence: "Apache-2.0", data_dir: "/data" };
+    return {
+      name: "X",
+      product_name: "X",
+      version: "dev",
+      file_ext: ".x",
+      licence: "Apache-2.0",
+      data_dir: "/data",
+      platform: "linux/amd64",
+      go: "go1",
+    };
   }
   async activeProfile() {
     return { name: "", config: makeConfig() };
@@ -165,6 +325,102 @@ export class FakeApi implements Api {
     return [];
   }
   async forgetRecent() {}
+  async renameProfile(from: string, to: string) {
+    this.rec("renameProfile", from, to);
+  }
+  async updateSettings() {
+    return this.update;
+  }
+  async setUpdateCheck(enabled: boolean) {
+    this.rec("setUpdateCheck", enabled);
+    this.update = { ...this.update, enabled };
+  }
+  async checkForUpdate(): Promise<UpdateInfo> {
+    this.rec("checkForUpdate");
+    return { configured: this.update.configured, current: "dev", newer: false };
+  }
+  async startWith(cfg: config.CrawlConfig, secrets: Secrets) {
+    this.rec("startWith", cfg, secrets);
+    if (this.startError) throw this.startError;
+    return makeStatus({ start_url: cfg.start_url });
+  }
+  async resumeWith(id: string, secrets: Secrets) {
+    this.rec("resumeWith", id, secrets);
+  }
+  async pendingOpens() {
+    this.rec("pendingOpens");
+    const o = this.opens;
+    this.opens = [];
+    return o;
+  }
+  async findings(id: string, severity: string, offset: number, limit: number) {
+    this.rec("findings", id, severity, offset, limit);
+    return this.findingsList;
+  }
+  async finding(id: string, findingId: number) {
+    this.rec("finding", id, findingId);
+    return this.findingDetail;
+  }
+  async findingURLs(id: string, findingId: number, offset: number, limit: number) {
+    this.rec("findingURLs", id, findingId, offset, limit);
+    return win(this.findingUrls, offset, limit);
+  }
+  async compare(id: string, url: string) {
+    this.rec("compare", id, url);
+    return this.comparison;
+  }
+  async compareSources(id: string, url: string) {
+    this.rec("compareSources", id, url);
+    return this.sources;
+  }
+  async saveSources(id: string, url: string, dir: string) {
+    this.rec("saveSources", id, url, dir);
+    return [`${dir}/a.raw.html`, `${dir}/a.rendered.html`];
+  }
+  async agentRecord(id: string, url: string) {
+    this.rec("agentRecord", id, url);
+    return this.record;
+  }
+  async aiAccess(id: string) {
+    this.rec("aiAccess", id);
+    return this.access;
+  }
+  async draftLLMsTxt(id: string, maxLinks: number) {
+    this.rec("draftLLMsTxt", id, maxLinks);
+    return this.draft;
+  }
+  async saveLLMsTxt(id: string, maxLinks: number, path: string) {
+    this.rec("saveLLMsTxt", id, maxLinks, path);
+    return path;
+  }
+  async report(id: string, include: boolean) {
+    this.rec("report", id, include);
+    return this.reportPreview;
+  }
+  async assessmentStatus(id: string) {
+    this.rec("assessmentStatus", id);
+    return this.assessment;
+  }
+  async structure(id: string, prefix: string, offset: number, limit: number) {
+    this.rec("structure", id, prefix, offset, limit);
+    return win(this.folders[prefix] ?? [], offset, limit);
+  }
+  async depths(id: string) {
+    this.rec("depths", id);
+    return this.depthList;
+  }
+  async duplicates(id: string, kind: string, offset: number, limit: number) {
+    this.rec("duplicates", id, kind, offset, limit);
+    return this.dupes;
+  }
+  async duplicateMembers(id: string, groupId: number, offset: number, limit: number) {
+    this.rec("duplicateMembers", id, groupId, offset, limit);
+    return win(this.members, offset, limit);
+  }
+  async exportFindingURLs(id: string, findingId: number, path: string) {
+    this.rec("exportFindingURLs", id, findingId, path);
+    return "export-2";
+  }
   async start(cfg: config.CrawlConfig) {
     this.rec("start", cfg);
     if (this.startError) throw this.startError;
@@ -230,18 +486,21 @@ export class FakeApi implements Api {
   async exportFormats() {
     return [];
   }
-  async startExport() {
+  async startExport(input: Parameters<Api["startExport"]>[0]) {
+    this.rec("startExport", input);
     return "export-1";
   }
   async cancelJob() {}
   async pickCrawlFile() {
     return null;
   }
-  async pickSavePath() {
-    return null;
+  async pickSavePath(title: string, suggested: string) {
+    this.rec("pickSavePath", title, suggested);
+    return this.savePath;
   }
-  async pickDirectory() {
-    return null;
+  async pickDirectory(title: string) {
+    this.rec("pickDirectory", title);
+    return this.dirPath;
   }
   async copyText() {}
   onStats(f: Listener<CrawlStats>) {
@@ -259,5 +518,13 @@ export class FakeApi implements Api {
   onJob(f: Listener<JobProgress>) {
     this.listeners.job.add(f);
     return () => this.listeners.job.delete(f);
+  }
+  onOpenFile(f: Listener<OpenFile>) {
+    this.listeners.open.add(f);
+    return () => this.listeners.open.delete(f);
+  }
+  onMenu(f: Listener<MenuAction>) {
+    this.listeners.menu.add(f);
+    return () => this.listeners.menu.delete(f);
   }
 }

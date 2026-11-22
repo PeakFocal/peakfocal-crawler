@@ -1,8 +1,15 @@
 // SPDX-License-Identifier: Apache-2.0
 import { useEffect } from "react";
 import { Group, Panel, Separator } from "react-resizable-panels";
+import { AgentScreen } from "../analysis/AgentScreen";
+import { AIAccessScreen } from "../analysis/AIAccessScreen";
+import { CompareScreen } from "../analysis/CompareScreen";
+import { DuplicatesScreen } from "../analysis/DuplicatesScreen";
+import { FindingsScreen } from "../analysis/FindingsScreen";
+import { ReportScreen } from "../analysis/ReportScreen";
+import { StructureScreen } from "../analysis/StructureScreen";
 import { Notice } from "../components/Notice";
-import { useApp, useGridStore } from "../store/context";
+import { useApp, useGrid, useGridStore } from "../store/context";
 import { GridPane } from "./GridPane";
 import { Inspector } from "./Inspector";
 import { Nav } from "./Nav";
@@ -13,9 +20,32 @@ function Handle() {
   return <Separator className="w-px bg-border transition-colors hover:bg-accent data-[separator=active]:bg-accent" />;
 }
 
+/** The screen of a navigation entry that is not a grid. */
+function AnalysisScreen({ screen }: { screen: string }) {
+  switch (screen) {
+    case "findings":
+      return <FindingsScreen />;
+    case "compare":
+      return <CompareScreen />;
+    case "agent":
+      return <AgentScreen />;
+    case "ai_access":
+      return <AIAccessScreen />;
+    case "report":
+      return <ReportScreen />;
+    case "structure":
+      return <StructureScreen />;
+    case "duplicates":
+      return <DuplicatesScreen />;
+    default:
+      return null;
+  }
+}
+
 export function Workspace() {
   const crawlId = useApp((s) => s.crawl?.id);
   const grid = useGridStore();
+  const screen = useGrid((s) => s.section()?.screen ?? "grid");
 
   useEffect(() => {
     if (!crawlId) return;
@@ -32,13 +62,21 @@ export function Workspace() {
           <Nav />
         </Panel>
         <Handle />
-        <Panel minSize="35%" className="h-full">
-          <GridPane />
-        </Panel>
-        <Handle />
-        <Panel defaultSize="26%" minSize="260px" maxSize="45%" className="h-full">
-          <Inspector />
-        </Panel>
+        {screen === "grid" ? (
+          <>
+            <Panel id="grid" minSize="35%" className="h-full">
+              <GridPane />
+            </Panel>
+            <Handle />
+            <Panel id="inspector" defaultSize="26%" minSize="260px" maxSize="45%" className="h-full">
+              <Inspector />
+            </Panel>
+          </>
+        ) : (
+          <Panel id="screen" minSize="50%" className="h-full">
+            <AnalysisScreen screen={screen} />
+          </Panel>
+        )}
       </Group>
       <StatusBar />
     </div>

@@ -106,6 +106,12 @@ export enum View {
     ViewStructuredData = "structured_data",
     ViewSitemap = "sitemap",
     ViewDuplicates = "duplicates",
+
+    /**
+     * ViewDuplicateGroups is one row per duplicate group (the duplicates
+     * view lists their members).
+     */
+    ViewDuplicateGroups = "duplicate_groups",
     ViewFindings = "findings",
     ViewFindingURLs = "finding_urls",
     ViewRender = "render",

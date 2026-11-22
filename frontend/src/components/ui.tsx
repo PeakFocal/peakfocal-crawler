@@ -82,19 +82,25 @@ export function Checkbox({
   onChange,
   children,
   id,
+  disabled,
 }: {
   checked: boolean;
   onChange: (v: boolean) => void;
   children: ReactNode;
   id: string;
+  disabled?: boolean;
 }) {
   return (
-    <label htmlFor={id} className="inline-flex cursor-pointer items-center gap-2 text-sm text-text">
+    <label
+      htmlFor={id}
+      className={cx("inline-flex items-center gap-2 text-sm text-text", disabled ? "opacity-50" : "cursor-pointer")}
+    >
       <input
         id={id}
         type="checkbox"
         className="size-4 accent-[var(--color-accent)]"
         checked={checked}
+        disabled={disabled}
         onChange={(e) => onChange(e.target.checked)}
       />
       {children}

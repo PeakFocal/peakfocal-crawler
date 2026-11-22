@@ -55,6 +55,8 @@ export interface GridState {
   refresh(): void;
   refreshCounts(): Promise<void>;
   select(index: number): void;
+  /** Selects a URL that is not a row of the grid (from a finding, a duplicate group or a typed address). */
+  focus(url: string): void;
   row(index: number): Cells | undefined;
   section(): Section | undefined;
   /** Rows the scroll area shows (the total, capped). */
@@ -76,7 +78,7 @@ export function createGridStore(api: Api, cache = new WindowCache()) {
     const fetchBlock = async (block: number, generation: number) => {
       const s = get();
       const sec = section();
-      if (!s.crawlId || !sec || sec.pending) {
+      if (!s.crawlId || !sec || sec.screen !== "grid") {
         cache.fail(block, generation);
         return;
       }
@@ -144,7 +146,7 @@ export function createGridStore(api: Api, cache = new WindowCache()) {
 
     const loadFields = async () => {
       const sec = section();
-      if (!sec) return;
+      if (!sec?.view) return;
       try {
         set({ fields: await api.fields(sec.view) });
       } catch (e) {
@@ -207,9 +209,20 @@ export function createGridStore(api: Api, cache = new WindowCache()) {
 
       setSection(id) {
         if (id === get().sectionId) return;
+        const prev = section();
+        const next = get().sections.find((s) => s.id === id);
+        // The page screens (comparison, agent view) work on the selected
+        // URL: keep it when moving to or between them.
+        const keep = next && (next.screen === "compare" || next.screen === "agent");
+        const selected = keep ? get().selected : null;
         set({ sectionId: id, sort: [], typeFilter: "all", search: "" });
-        requery();
+        if (next?.screen === "grid" || prev?.screen === "grid") requery();
+        if (keep) set({ selected });
         void loadFields();
+      },
+
+      focus(url) {
+        set({ selected: { index: -1, url } });
       },
 
       setTypeFilter(id) {

@@ -8,6 +8,7 @@ import { Notice } from "../components/Notice";
 import { Button, Checkbox, Hint, Label, OptionCard, SectionTitle, Select, TextInput } from "../components/ui";
 import { brand } from "../generated/brand";
 import { useApp } from "../store/context";
+import { AccessSection } from "./AccessSection";
 
 type Cfg = config.CrawlConfig;
 
@@ -421,6 +422,9 @@ export function SettingsScreen() {
           Always on: links marked nofollow are followed (and reported), sitemaps named in robots.txt are read to compare
           with the crawl, and canonical targets are crawled.
         </Hint>
+
+        <Divider />
+        <AccessSection draft={draft} set={set} />
 
         <Notice />
 

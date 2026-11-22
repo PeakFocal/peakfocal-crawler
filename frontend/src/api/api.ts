@@ -5,29 +5,47 @@
 
 import type {
   ActiveProfile,
+  AIAccessReport,
   AppInfo,
+  AssessmentStatus,
   BrowserInfo,
+  Comparison,
   CrawlID,
   CrawlStats,
   config,
   DataChanged,
+  DepthCount,
+  DuplicateGroups,
   ExportFormatInfo,
   ExportInput,
   Field,
+  FindingDetail,
+  FindingsList,
+  FindingURL,
+  FolderNode,
   GridRequest,
   GridWindow,
   JobProgress,
   Link,
   LinkDirection,
+  LLMsTxtDraft,
+  MenuAction,
+  OpenFile,
   PageDetails,
+  PageRecord,
   Recent,
+  ReportPreview,
   Representation,
+  Secrets,
   Section,
   SectionCount,
+  SourceComparison,
   SourceView,
   StateChange,
   Status,
   TypeFilter,
+  UpdateInfo,
+  UpdateSettings,
   Window,
 } from "./types";
 
@@ -49,7 +67,17 @@ export interface Api {
   recent(): Promise<Recent[]>;
   forgetRecent(path: string): Promise<void>;
 
+  renameProfile(from: string, to: string): Promise<void>;
+  updateSettings(): Promise<UpdateSettings>;
+  setUpdateCheck(enabled: boolean): Promise<void>;
+  checkForUpdate(): Promise<UpdateInfo>;
+
   start(cfg: config.CrawlConfig): Promise<Status>;
+  /** Starts a crawl with credentials held in memory only. */
+  startWith(cfg: config.CrawlConfig, secrets: Secrets): Promise<Status>;
+  resumeWith(id: CrawlID, secrets: Secrets): Promise<void>;
+  /** Crawl files the operating system asked to open, taken once. */
+  pendingOpens(): Promise<string[]>;
   open(path: string): Promise<Status>;
   status(id: CrawlID): Promise<Status>;
   pause(id: CrawlID): Promise<void>;
@@ -66,7 +94,25 @@ export interface Api {
   links(id: CrawlID, url: string, dir: LinkDirection, offset: number, limit: number): Promise<Window<Link>>;
   source(id: CrawlID, url: string, rep: Representation, offset: number): Promise<SourceView>;
 
+  findings(id: CrawlID, severity: string, offset: number, limit: number): Promise<FindingsList>;
+  finding(id: CrawlID, findingId: number): Promise<FindingDetail>;
+  findingURLs(id: CrawlID, findingId: number, offset: number, limit: number): Promise<Window<FindingURL>>;
+  compare(id: CrawlID, url: string): Promise<Comparison>;
+  compareSources(id: CrawlID, url: string): Promise<SourceComparison>;
+  saveSources(id: CrawlID, url: string, dir: string): Promise<string[]>;
+  agentRecord(id: CrawlID, url: string): Promise<PageRecord | null>;
+  aiAccess(id: CrawlID): Promise<AIAccessReport>;
+  draftLLMsTxt(id: CrawlID, maxLinks: number): Promise<LLMsTxtDraft>;
+  saveLLMsTxt(id: CrawlID, maxLinks: number, path: string): Promise<string>;
+  report(id: CrawlID, includeAssessments: boolean): Promise<ReportPreview>;
+  assessmentStatus(id: CrawlID): Promise<AssessmentStatus>;
+  structure(id: CrawlID, prefix: string, offset: number, limit: number): Promise<Window<FolderNode>>;
+  depths(id: CrawlID): Promise<DepthCount[]>;
+  duplicates(id: CrawlID, kind: string, offset: number, limit: number): Promise<DuplicateGroups>;
+  duplicateMembers(id: CrawlID, groupId: number, offset: number, limit: number): Promise<Window<string>>;
+
   exportFormats(): Promise<ExportFormatInfo[]>;
+  exportFindingURLs(id: CrawlID, findingId: number, path: string): Promise<string>;
   startExport(input: ExportInput): Promise<string>;
   cancelJob(id: string): Promise<void>;
 
@@ -80,4 +126,6 @@ export interface Api {
   onState(f: (s: StateChange) => void): Unsubscribe;
   onChanged(f: (d: DataChanged) => void): Unsubscribe;
   onJob(f: (j: JobProgress) => void): Unsubscribe;
+  onOpenFile(f: (o: OpenFile) => void): Unsubscribe;
+  onMenu(f: (m: MenuAction) => void): Unsubscribe;
 }

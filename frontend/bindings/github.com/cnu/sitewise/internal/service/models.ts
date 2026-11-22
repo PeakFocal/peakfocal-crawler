@@ -3,7 +3,113 @@
 
 // eslint-disable-next-line @typescript-eslint/ban-ts-comment
 // @ts-ignore: Unused imports
+import * as aiaccess$0 from "../aiaccess/models.js";
+// eslint-disable-next-line @typescript-eslint/ban-ts-comment
+// @ts-ignore: Unused imports
+import * as parse$0 from "../parse/models.js";
+// eslint-disable-next-line @typescript-eslint/ban-ts-comment
+// @ts-ignore: Unused imports
+import * as render$0 from "../render/models.js";
+// eslint-disable-next-line @typescript-eslint/ban-ts-comment
+// @ts-ignore: Unused imports
 import * as rules$0 from "../rules/models.js";
+// eslint-disable-next-line @typescript-eslint/ban-ts-comment
+// @ts-ignore: Unused imports
+import * as score$0 from "../score/models.js";
+
+/**
+ * Aliases let interface packages use these types while importing only
+ * internal/service (ADR 0020).
+ *
+ * AIAccessFlag is an apparently accidental block.
+ */
+export type AIAccessFlag = aiaccess$0.Flag;
+
+/**
+ * AIAccessReport is the site-level AI access audit (handoff section 9).
+ */
+export interface AIAccessReport {
+    "crawl_id": CrawlID;
+    "agent_list": AIAgentList;
+    "origins": OriginAccess[] | null;
+    "llms_txt": LLMsTxtStatus[] | null;
+
+    /**
+     * Headers lists pages that send usage-preference headers (first
+     * MaxHeaderPages).
+     */
+    "headers"?: PageUsageSignals[] | null;
+    "notes": string[] | null;
+}
+
+/**
+ * Aliases let interface packages use these types while importing only
+ * internal/service (ADR 0020).
+ *
+ * AIAgentAccess is what robots.txt says to one AI user agent.
+ */
+export type AIAgentAccess = aiaccess$0.AgentAccess;
+
+/**
+ * AIAgentList describes the user-agent list used.
+ */
+export interface AIAgentList {
+    "source": string;
+    "checked": string;
+    "agents": number;
+}
+
+/**
+ * Aliases let interface packages use these types while importing only
+ * internal/service (ADR 0020).
+ *
+ * AXIssue is one accessibility-tree problem.
+ */
+export type AXIssue = aiaccess$0.AXIssue;
+
+/**
+ * AccessibilityChecks are the G7 checks of the rendered page's
+ * accessibility tree.
+ */
+export interface AccessibilityChecks {
+    "unnamed_controls": number;
+    "unlabelled_fields": number;
+    "click_on_non_interactive": number;
+    "issues"?: AXIssue[] | null;
+}
+
+/**
+ * AgentView gathers what the page offers an agent (handoff section 9).
+ */
+export interface AgentView {
+    "tokens": TokenEstimates;
+    "markdown_probe"?: MarkdownProbe | null;
+    "usage_signals"?: UsageSignal[] | null;
+    "accessibility"?: AccessibilityChecks | null;
+}
+
+/**
+ * AssessmentStatus says whether inferred assessments can run and what is
+ * stored. It never returns the key.
+ */
+export interface AssessmentStatus {
+    /**
+     * KeyPresent is set when an API key was found; KeySource says where
+     * (environment or keychain) and KeyEnv names the variable to set.
+     */
+    "key_present": boolean;
+    "key_source"?: string;
+    "key_env": string;
+
+    /**
+     * Stored is set when the crawl file holds assessments, from the run
+     * of Provider and Model that ended at RunAt.
+     */
+    "stored": boolean;
+    "provider"?: string;
+    "model"?: string;
+    "run_at"?: string;
+}
 
 /**
  * BrowserInfo describes the browser rendering would use.
@@ -45,6 +151,12 @@ export enum BrowserSource {
  * Category is a rule category.
  */
 export type Category = rules$0.Category;
+
+/**
+ * ConsoleEntry is one console message or uncaught exception of a
+ * rendered page.
+ */
+export type ConsoleEntry = render$0.ConsoleEntry;
 
 /**
  * Counters are sampled from atomic counters in the engine.
@@ -95,6 +207,100 @@ export enum ExportFormat {
 };
 
 /**
+ * FieldDiff compares one field between raw HTML and the rendered DOM.
+ */
+export interface FieldDiff {
+    "field": string;
+    "raw": string;
+    "rendered": string;
+    "changed": boolean;
+
+    /**
+     * OnlyRendered marks a value that exists only after JavaScript runs
+     * (for links: links found only in the rendered DOM).
+     */
+    "only_rendered"?: boolean;
+
+    /**
+     * Detail is JSON with more evidence, such as the links added and
+     * removed by rendering.
+     */
+    "detail"?: string;
+}
+
+/**
+ * FindingURL is one URL a finding names, with what was observed there and
+ * its evidence.
+ */
+export interface FindingURL {
+    "url": string;
+    "source"?: string;
+    "observed"?: string;
+    "evidence": rules$0.Evidence[] | null;
+}
+
+/**
+ * FolderNode is one node of the site-structure tree: the internal URLs
+ * under a path. Leaf marks the URLs directly in the parent.
+ */
+export interface FolderNode {
+    "path": string;
+    "leaf"?: boolean;
+    "urls": number;
+    "html": number;
+    "errors": number;
+    "not_indexable": number;
+    "min_depth": number;
+    "max_depth": number;
+}
+
+/**
+ * Aliases let interface packages use these types while importing only
+ * internal/service (ADR 0020).
+ *
+ * LLMsProblem is one way an llms.txt departs from the format.
+ */
+export type LLMsProblem = aiaccess$0.LLMsProblem;
+
+/**
+ * LLMsTxtDraft is a generated llms.txt.
+ */
+export interface LLMsTxtDraft {
+    "text": string;
+    "links": number;
+    "omitted": number;
+}
+
+/**
+ * LLMsTxtLink is one llms.txt link with what the crawl found there.
+ */
+export interface LLMsTxtLink {
+    "section"?: string;
+    "title"?: string;
+    "url": string;
+    "optional"?: boolean;
+    "crawled": boolean;
+    "status_code"?: number | null;
+    "indexable"?: boolean | null;
+    "note"?: string;
+}
+
+/**
+ * LLMsTxtStatus is the llms.txt check of one origin (G10).
+ */
+export interface LLMsTxtStatus {
+    "url": string;
+    "status_code"?: number | null;
+    "content_type"?: string;
+    "exists": boolean;
+    "well_formed": boolean;
+    "title"?: string;
+    "problems"?: LLMsProblem[] | null;
+    "links"?: LLMsTxtLink[] | null;
+    "note"?: string;
+}
+
+/**
  * Link is one link between two URLs.
  */
 export interface Link {
@@ -130,6 +336,146 @@ export enum LinkDirection {
 };
 
 /**
+ * MarkdownInfo describes a page's extracted Markdown: how it was made,
+ * from which document (raw HTML), how many words the main content has and
+ * why it may be unreliable.
+ */
+export interface MarkdownInfo {
+    "method": string;
+    "version": string;
+    "low_confidence": boolean;
+    "source"?: string;
+    "words"?: number;
+    "warnings"?: string[] | null;
+}
+
+/**
+ * MarkdownProbe is the G4 negotiation probe of a page and the G5 parity
+ * of the Markdown it serves.
+ */
+export interface MarkdownProbe {
+    "status_code"?: number | null;
+    "content_type"?: string;
+    "negotiates_markdown": boolean;
+    "vary_accept": boolean;
+    "token_header"?: string;
+    "alternate_url"?: string;
+    "alternate_status"?: number | null;
+    "alternate_type"?: string;
+    "twin_url"?: string;
+    "twin_status"?: number | null;
+    "twin_type"?: string;
+    "served_from"?: string;
+    "parity_coverage"?: number | null;
+    "parity_missing_sections"?: string[] | null;
+    "parity_note"?: string;
+    "notes"?: string;
+}
+
+/**
+ * NonRenderingView is how the page looks to a fetcher that does not run
+ * JavaScript (G3): which fields and links exist only after rendering.
+ */
+export interface NonRenderingView {
+    "rendered": boolean;
+
+    /**
+     * OnlyAfterJS lists fields empty in the raw HTML and set after
+     * JavaScript; ChangedByJS fields JavaScript changes.
+     */
+    "only_after_js"?: string[] | null;
+    "changed_by_js"?: string[] | null;
+
+    /**
+     * LinksOnlyAfterJS counts links found only in the rendered DOM;
+     * LinkedOnlyAfterJS reports that every link to this page exists only
+     * after JavaScript runs.
+     */
+    "links_only_after_js": number;
+    "linked_only_after_js": boolean;
+    "note"?: string;
+}
+
+/**
+ * OriginAccess is the AI access audit of one crawled origin.
+ */
+export interface OriginAccess {
+    "origin": string;
+    "robots_url": string;
+    "availability": string;
+    "status_code"?: number;
+    "agents": AIAgentAccess[] | null;
+    "flags"?: AIAccessFlag[] | null;
+
+    /**
+     * Signals are the usage-preference lines of robots.txt and
+     * Conflicts the contradictions among them.
+     */
+    "signals"?: UsageSignal[] | null;
+    "conflicts"?: UsageConflict[] | null;
+}
+
+/**
+ * Aliases let interface packages use these types while importing only
+ * internal/service (ADR 0020).
+ *
+ * PageData is the parse of one document.
+ */
+export type PageData = parse$0.PageData;
+
+/**
+ * PageRecord is the structured page record (handoff section 9): raw and
+ * rendered observations kept apart, with provenance on every field.
+ */
+export interface PageRecord {
+    "crawl_id": CrawlID;
+    "requested_url": string;
+    "final_url": string;
+    "status_code": number;
+    "content_type": string;
+    "redirects": RedirectHop[] | null;
+    "fetched_at": string;
+    "indexable": boolean | null;
+    "indexability_reason"?: string;
+    "raw"?: PageData | null;
+    "rendered"?: PageData | null;
+
+    /**
+     * Fields gives the main fields with their provenance (G1).
+     */
+    "fields"?: RecordField[] | null;
+
+    /**
+     * NonRendering is the view of a fetcher without JavaScript (G3).
+     */
+    "non_rendering"?: NonRenderingView | null;
+    "markdown"?: MarkdownInfo | null;
+
+    /**
+     * Agent holds the token estimates, the Markdown probe, the
+     * usage-preference headers and the accessibility checks.
+     */
+    "agent"?: AgentView | null;
+    "images"?: RecordImage[] | null;
+    "structured_data"?: RecordStructuredData[] | null;
+    "warnings"?: string[] | null;
+
+    /**
+     * Truncated reports that lists were cut to keep the record within
+     * the requested size; the warnings say which.
+     */
+    "truncated"?: boolean;
+}
+
+/**
+ * PageUsageSignals are the usage-preference headers of one page.
+ */
+export interface PageUsageSignals {
+    "url": string;
+    "signals": UsageSignal[] | null;
+}
+
+/**
  * RecordField is one field of the page record with its provenance:
  * what the raw HTML says, what the rendered DOM says (when the page was
  * rendered) and which of them the value comes from.
@@ -142,12 +488,76 @@ export interface RecordField {
 }
 
 /**
+ * RecordImage is one image of the page record.
+ */
+export interface RecordImage {
+    "src": string;
+    "alt"?: string | null;
+    "width"?: number | null;
+    "height"?: number | null;
+    "source": string;
+}
+
+/**
+ * RecordStructuredData is one structured data block of the page record.
+ */
+export interface RecordStructuredData {
+    "format": string;
+    "types"?: string;
+    "parse_ok": boolean;
+    "parse_error"?: string;
+
+    /**
+     * Raw is the JSON-LD text, cut at MaxStructuredRaw bytes.
+     */
+    "raw"?: string;
+    "source": string;
+}
+
+/**
  * RedirectHop is one hop of a page's redirect chain.
  */
 export interface RedirectHop {
     "from": string;
     "to": string;
     "status": number;
+}
+
+/**
+ * RenderInfo is what rendering one page recorded: timing, console
+ * messages, failed and blocked requests, the browser and viewport, and
+ * the screenshot when one was kept (handoff section 8).
+ */
+export interface RenderInfo {
+    "url": string;
+    "rendered": boolean;
+
+    /**
+     * Status is ok, failed or timeout; Error says why a render failed.
+     */
+    "status"?: string;
+    "error"?: string;
+    "final_url"?: string;
+    "load_ms"?: number | null;
+    "total_ms"?: number | null;
+    "console_errors": number;
+    "failed_requests": number;
+    "blocked_requests": number;
+    "console"?: ConsoleEntry[] | null;
+    "requests"?: RequestEntry[] | null;
+    "viewport"?: string;
+    "browser_version"?: string;
+
+    /**
+     * Screenshot is the PNG of the viewport, when screenshots were on.
+     */
+    "screenshot"?: string | null;
+
+    /**
+     * Unavailable explains why there is nothing, for example rendering
+     * was off.
+     */
+    "unavailable"?: string;
 }
 
 /**
@@ -170,6 +580,17 @@ export enum Representation {
     RepAccessibilityTree = "accessibility_tree",
     RepLinks = "links",
 };
+
+/**
+ * RequestEntry is one subresource request of a rendered page that failed,
+ * was blocked or was skipped.
+ */
+export type RequestEntry = render$0.RequestEntry;
+
+/**
+ * ScoreResult is the AI Readiness score of a crawl (internal/score).
+ */
+export type ScoreResult = score$0.Result;
 
 /**
  * Aliases let interface packages use these types while importing only
@@ -233,3 +654,67 @@ export interface Status {
     "workers"?: number;
     "render_tabs"?: number;
 }
+
+/**
+ * TokenEstimates are the G6 token weights of a page. Every count is an
+ * estimate made with Heuristic, not a tokenizer's output.
+ */
+export interface TokenEstimates {
+    "heuristic": string;
+    "raw_html"?: number | null;
+    "raw_text"?: number | null;
+    "rendered_text"?: number | null;
+    "markdown"?: number | null;
+
+    /**
+     * MainStartBytes is where the main content's text starts in the raw
+     * HTML; MainStartTokens estimates the tokens before it and
+     * MainStartRatio is the share of the document before it.
+     */
+    "main_start_bytes"?: number | null;
+    "main_start_tokens"?: number | null;
+    "main_start_ratio"?: number | null;
+}
+
+/**
+ * UpdateInfo is the result of an update check.
+ */
+export interface UpdateInfo {
+    /**
+     * Configured is false when the endpoint is a placeholder: no check
+     * was made.
+     */
+    "configured": boolean;
+    "current": string;
+    "latest"?: string;
+
+    /**
+     * URL is the release page to show; it is never opened by the app.
+     */
+    "url"?: string;
+    "notes"?: string;
+
+    /**
+     * Newer is set when Latest is a higher version than Current; a
+     * development build is never told it is out of date.
+     */
+    "newer": boolean;
+    "checked_at"?: string;
+    "note"?: string;
+}
+
+/**
+ * Aliases let interface packages use these types while importing only
+ * internal/service (ADR 0020).
+ *
+ * UsageConflict is a contradiction among usage preferences.
+ */
+export type UsageConflict = aiaccess$0.Conflict;
+
+/**
+ * Aliases let interface packages use these types while importing only
+ * internal/service (ADR 0020).
+ *
+ * UsageSignal is one parsed usage-preference line or header.
+ */
+export type UsageSignal = aiaccess$0.Signal;

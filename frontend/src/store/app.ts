@@ -12,10 +12,25 @@ import type {
   config,
   JobProgress,
   Recent,
+  Secrets,
   Status,
+  UpdateInfo,
 } from "../api/types";
 
 export type Screen = "start" | "settings" | "workspace";
+
+/** Dialogs the menu and the screens open. */
+export type Dialog = "about" | "profiles" | "preferences" | "shortcuts" | "export" | "credentials";
+
+export function emptySecrets(): Secrets {
+  return { basic_auth_password: "", proxy_username: "", proxy_password: "", headers: {} };
+}
+
+export function hasSecrets(s: Secrets): boolean {
+  return Boolean(
+    s.basic_auth_password || s.proxy_username || s.proxy_password || Object.keys(s.headers ?? {}).length > 0,
+  );
+}
 
 export interface Notice {
   tone: "error" | "info";
@@ -40,6 +55,15 @@ export interface AppState {
   jobs: Record<string, JobProgress>;
   notice: Notice | null;
   busy: boolean;
+  /**
+   * Passwords, proxy credentials and secret-looking headers for the next
+   * crawl. Held here in memory only: never saved in a profile, the crawl
+   * file or the app's state, and cleared when the app quits.
+   */
+  secrets: Secrets;
+  dialog: Dialog | null;
+  /** The last update check, when the setting is on. */
+  update: UpdateInfo | null;
 
   init(): Promise<void>;
   dispose(): void;
@@ -59,6 +83,11 @@ export interface AppState {
   installBrowser(): Promise<void>;
   setNotice(n: Notice | null): void;
   dismissJob(id: string): void;
+  setSecrets(s: Secrets): void;
+  setDialog(d: Dialog | null): void;
+  /** The operating system asked to open a crawl file. */
+  openRequested(path: string): Promise<void>;
+  checkForUpdate(): Promise<void>;
 }
 
 export function errorText(e: unknown): string {
@@ -86,6 +115,19 @@ export function createAppStore(api: Api) {
 
     const enter = (crawl: Status) => set({ crawl, stats: null, screen: "workspace", busy: false, notice: null });
 
+    // Files the operating system asked to open (a file association or a
+    // second launch) wait in Go until taken here.
+    const takeOpens = async () => {
+      let paths: string[] = [];
+      try {
+        paths = await api.pendingOpens();
+      } catch {
+        return;
+      }
+      const last = paths[paths.length - 1];
+      if (last) await get().openRequested(last);
+    };
+
     return {
       ready: false,
       info: null,
@@ -102,6 +144,9 @@ export function createAppStore(api: Api) {
       jobs: {},
       notice: null,
       busy: false,
+      secrets: emptySecrets(),
+      dialog: null,
+      update: null,
 
       async init() {
         subs.push(
@@ -113,6 +158,7 @@ export function createAppStore(api: Api) {
             if (cur && cur.id === c.id) set({ crawl: { ...cur, state: c.to, error: c.error } });
           }),
           api.onJob((j) => set({ jobs: { ...get().jobs, [j.job_id]: j } })),
+          api.onOpenFile(() => void takeOpens()),
         );
         try {
           const [info, userAgents] = await Promise.all([api.appInfo(), api.userAgents()]);
@@ -123,6 +169,8 @@ export function createAppStore(api: Api) {
           set({ ready: true });
           fail(e);
         }
+        await takeOpens();
+        void get().checkForUpdate();
       },
 
       dispose() {
@@ -202,7 +250,7 @@ export function createAppStore(api: Api) {
         set({ busy: true, notice: null });
         try {
           await api.validateConfig(d);
-          enter(await api.start(d));
+          enter(await api.startWith(d, get().secrets));
         } catch (e) {
           fail(e);
         }
@@ -239,7 +287,11 @@ export function createAppStore(api: Api) {
       },
       async resume() {
         const c = get().crawl;
-        if (c) await api.resume(c.id).catch(fail);
+        if (!c) return;
+        // A reopened crawl lost its credentials with the last session:
+        // give it the ones held now, if any.
+        const s = get().secrets;
+        await (hasSecrets(s) ? api.resumeWith(c.id, s) : api.resume(c.id)).catch(fail);
       },
       async stop() {
         const c = get().crawl;
@@ -273,6 +325,51 @@ export function createAppStore(api: Api) {
       dismissJob(id) {
         const { [id]: _gone, ...rest } = get().jobs;
         set({ jobs: rest });
+      },
+
+      setSecrets(s) {
+        set({ secrets: s });
+      },
+
+      setDialog(d) {
+        set({ dialog: d });
+      },
+
+      async openRequested(path) {
+        const cur = get().crawl;
+        if (cur && ["running", "pausing", "analysing"].includes(cur.state)) {
+          set({
+            notice: {
+              tone: "info",
+              text: `Stop or close the current crawl to open ${path.split(/[\\/]/).pop() ?? path}.`,
+            },
+          });
+          return;
+        }
+        if (cur) {
+          try {
+            await api.close(cur.id);
+            set({ crawl: null, stats: null });
+          } catch (e) {
+            fail(e);
+            return;
+          }
+        }
+        await get().openFile(path);
+      },
+
+      async checkForUpdate() {
+        try {
+          const settings = await api.updateSettings();
+          if (!settings.enabled || !settings.configured) {
+            set({ update: null });
+            return;
+          }
+          set({ update: await api.checkForUpdate() });
+        } catch {
+          // An update check that fails is not worth an error message.
+          set({ update: null });
+        }
       },
     };
   });

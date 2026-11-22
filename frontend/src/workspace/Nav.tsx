@@ -11,6 +11,7 @@ export function Nav() {
   const groups: [string, string][] = [
     ["crawl", "Crawl data"],
     ["analysis", "Analysis"],
+    ["page", "Selected page"],
   ];
   return (
     <nav aria-label="Views" className="h-full overflow-y-auto bg-surface px-3 py-4">

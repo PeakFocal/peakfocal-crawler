@@ -51,6 +51,14 @@ export function CancelJob(id: string): $CancellablePromise<void> {
 }
 
 /**
+ * CheckForUpdate checks for a newer release when the setting is on. With
+ * the setting off it contacts nothing and says so.
+ */
+export function CheckForUpdate(): $CancellablePromise<service$0.UpdateInfo> {
+    return $Call.ByID(4216408870);
+}
+
+/**
  * DefaultConfig returns the default crawl settings.
  */
 export function DefaultConfig(): $CancellablePromise<config$0.CrawlConfig> {
@@ -104,6 +112,13 @@ export function Recent(): $CancellablePromise<$models.Recent[] | null> {
 }
 
 /**
+ * RenameProfile renames a saved profile, keeping it active if it was.
+ */
+export function RenameProfile($from: string, to: string): $CancellablePromise<void> {
+    return $Call.ByID(854112783, $from, to);
+}
+
+/**
  * SaveProfile saves the settings of c as a profile. A profile holds
  * settings, not a target: the start URL, URL list and sitemap URL are
  * left out, so loading a profile never replaces the URL being crawled.
@@ -118,6 +133,20 @@ export function SaveProfile(name: string, c: config$0.CrawlConfig): $Cancellable
  */
 export function SetActiveProfile(name: string): $CancellablePromise<void> {
     return $Call.ByID(3258518407, name);
+}
+
+/**
+ * SetUpdateCheck turns the update check on or off.
+ */
+export function SetUpdateCheck(enabled: boolean): $CancellablePromise<void> {
+    return $Call.ByID(1167450499, enabled);
+}
+
+/**
+ * UpdateSettings returns the update-check setting.
+ */
+export function UpdateSettings(): $CancellablePromise<$models.UpdateSettings> {
+    return $Call.ByID(678938172);
 }
 
 /**
