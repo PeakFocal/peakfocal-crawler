@@ -228,7 +228,8 @@ type StoreOptions struct {
 // Agent configures the agent-native checks that cost extra requests
 // (handoff section 9). Both are on by default; each request they make goes
 // through robots.txt, the network policy, the host's concurrency slot and
-// the rate cap like any other, and none counts toward max_urls.
+// the rate cap like any other. Probe requests never count toward max_urls;
+// URLs that llms.txt lists are queued as ordinary pages and do.
 type Agent struct {
 	// MarkdownProbe asks each internal HTML page again with Accept:
 	// text/markdown, fetches a declared Markdown alternate and otherwise

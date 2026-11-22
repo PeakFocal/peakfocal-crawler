@@ -133,6 +133,26 @@ func TestAgentFactsOnFixture(t *testing.T) {
 	assert.Equal(t, 2, h.url(t, b+"/status/404").Depth, "llms.txt does not shorten the click depth of linked pages")
 }
 
+func TestProbeBacksOffAndFollowsOneRedirect(t *testing.T) {
+	site := fastSite(t, 0)
+	c := fixtureConfig(site)
+	c.Mode, c.URLs = config.ModeList, []string{site.URL + "/markdown/throttled", site.URL + "/markdown/alternate-redirect"}
+	h := newHarness(t, c)
+	require.Equal(t, Completed, h.run(t, t.Context()))
+	th := h.probe(t, site.URL+"/markdown/throttled")
+	assert.Equal(t, 429, *th.StatusCode)
+	assert.Contains(t, s(th.Error), "backed off")
+	assert.Nil(t, th.TwinURL, "no further probe after a 429")
+	assert.Zero(t, site.Hits("/markdown/throttled.md"))
+
+	alt := h.probe(t, site.URL+"/markdown/alternate-redirect")
+	assert.Equal(t, site.URL+"/markdown/old.md", s(alt.AlternateURL))
+	assert.Equal(t, 200, *alt.AlternateStatus, "the alternate is judged after one redirect")
+	assert.Contains(t, s(alt.Error), "redirects to "+site.URL+"/markdown/negotiated.md")
+	assert.Equal(t, store.ServedAlternate, s(alt.ServedFrom))
+	assert.Equal(t, 1, site.Hits("/markdown/old.md"))
+}
+
 func TestAgentChecksOff(t *testing.T) {
 	site := fastSite(t, 0)
 	c := fixtureConfig(site)

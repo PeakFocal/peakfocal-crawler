@@ -273,6 +273,11 @@ func staticPages() map[string]resp {
 
 	// ---- Markdown and llms.txt (static parts) ----------------------
 	add("/markdown/negotiated.md", resp{status: http.StatusOK, ctype: "text/markdown; charset=utf-8", body: []byte(markdownTwin())})
+	// Not linked: the declared Markdown alternate redirects to the twin.
+	page("/markdown/alternate-redirect", doc{title: "Alternate behind a redirect", desc: "The Markdown alternate redirects.",
+		head: `<link rel="alternate" type="text/markdown" href="/markdown/old.md">`, body: markdownHTMLBody()}.render())
+	add("/markdown/old.md", withHeader(resp{status: http.StatusMovedPermanently, ctype: "text/html; charset=utf-8", body: []byte("Moved\n")},
+		"Location", "/markdown/negotiated.md"))
 	page("/markdown/html-only", doc{title: "HTML only", desc: "Ignores Accept: text/markdown.", body: "<h1>HTML only</h1>\n" + para(171, 150)}.render())
 	// ---- Agent view: usage-preference headers and accessibility ------
 	add("/ai/content-usage", withHeader(htmlResp(doc{title: "Usage preference header", desc: "Sends a valid Content-Usage header.",

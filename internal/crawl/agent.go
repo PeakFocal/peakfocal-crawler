@@ -6,6 +6,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"mime"
 	"net/http"
@@ -41,27 +42,42 @@ const (
 	twinGiveUp = 10
 )
 
-// twinStats counts .md twin probe outcomes per host.
+// twinStats counts .md twin probe outcomes per host. begin reserves a
+// probe, so concurrent workers never start more than twinGiveUp probes on
+// a host that has shown no twin.
 type twinStats struct {
-	mu   sync.Mutex
-	hits map[string]int
-	miss map[string]int
+	mu      sync.Mutex
+	hits    map[string]int
+	miss    map[string]int
+	pending map[string]int
 }
 
-func newTwinStats() *twinStats { return &twinStats{hits: map[string]int{}, miss: map[string]int{}} }
-
-func (t *twinStats) skip(host string) bool {
-	t.mu.Lock()
-	defer t.mu.Unlock()
-	return t.hits[host] == 0 && t.miss[host] >= twinGiveUp
+func newTwinStats() *twinStats {
+	return &twinStats{hits: map[string]int{}, miss: map[string]int{}, pending: map[string]int{}}
 }
 
-func (t *twinStats) record(host string, found bool) {
+// begin reports whether a twin probe may start on host and reserves it.
+func (t *twinStats) begin(host string) bool {
 	t.mu.Lock()
 	defer t.mu.Unlock()
-	if found {
+	if t.hits[host] == 0 && t.miss[host]+t.pending[host] >= twinGiveUp {
+		return false
+	}
+	t.pending[host]++
+	return true
+}
+
+// end records a reserved probe's outcome; abandoned probes record
+// nothing.
+func (t *twinStats) end(host string, found, done bool) {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	t.pending[host]--
+	switch {
+	case !done:
+	case found:
 		t.hits[host]++
-	} else {
+	default:
 		t.miss[host]++
 	}
 }
@@ -205,16 +221,27 @@ func varyAccept(h http.Header) bool {
 	return false
 }
 
-// politeGet requests one extra URL for the agent checks: it must be on a
-// crawled host, allowed by robots.txt (when respected) and it waits for
-// the rate cap; redirects are not followed beyond what the fetcher
-// records.
-func (e *Engine) politeGet(ctx context.Context, raw, accept string) (*fetch.Response, string, error) {
+// errNoFollow stops the fetcher before it requests a redirect hop.
+var errNoFollow = errors.New("redirect not followed")
+
+// throttled reports a 429 or 503 answer.
+func throttled(r *fetch.Response) bool {
+	return r != nil && (r.StatusCode == http.StatusTooManyRequests || r.StatusCode == http.StatusServiceUnavailable)
+}
+
+// politeGet requests one extra URL for the agent checks. It must be on
+// host (the host whose slot the caller holds), allowed by robots.txt when
+// robots.txt is respected, and it waits for the rate cap. The fetcher
+// never follows a redirect by itself; with follow set, one redirect to
+// the same host is requested again under the same checks. A 429 or 503
+// puts the host in back-off like any crawl request. note explains a URL
+// that was not fetched or was redirected.
+func (e *Engine) politeGet(ctx context.Context, raw, accept, host string, follow bool) (resp *fetch.Response, note string, err error) {
 	u, err := url.Parse(raw)
 	if err != nil || !u.IsAbs() {
 		return nil, "not an absolute URL", nil
 	}
-	if !e.internal(u) {
+	if !e.internal(u) || !strings.EqualFold(u.Host, host) {
 		return nil, "not fetched: another host", nil
 	}
 	if e.cfg.Robots == config.RobotsRespect {
@@ -231,7 +258,8 @@ func (e *Engine) politeGet(ctx context.Context, raw, accept string) (*fetch.Resp
 			return nil, "", fmt.Errorf("rate limit: %w", err)
 		}
 	}
-	resp, err := e.client.Do(ctx, fetch.Request{URL: u.String(), Accept: accept, BeforeHop: e.beforeHop})
+	resp, err = e.client.Do(ctx, fetch.Request{URL: u.String(), Accept: accept,
+		BeforeHop: func(context.Context, *url.URL) error { return errNoFollow }})
 	if err != nil {
 		if ctx.Err() != nil {
 			return nil, "", ctx.Err()
@@ -239,7 +267,39 @@ func (e *Engine) politeGet(ctx context.Context, raw, accept string) (*fetch.Resp
 		return nil, err.Error(), nil
 	}
 	e.c.bytes.Add(resp.TransferSize)
-	return resp, "", nil
+	if throttled(resp) {
+		delay := time.Second
+		if resp.HasRetryAfter {
+			delay = min(resp.RetryAfter, e.maxBackoff())
+		}
+		e.hosts.backoff(u.Host, time.Now().Add(delay))
+		return resp, fmt.Sprintf("answered %d; the host is backed off", resp.StatusCode), nil
+	}
+	if !follow || !fetch.IsRedirect(resp.StatusCode) {
+		return resp, "", nil
+	}
+	target := ""
+	if len(resp.Hops) > 0 {
+		target = resp.Hops[0].To
+	} else if loc, err := u.Parse(resp.Header.Get("Location")); err == nil && resp.Header.Get("Location") != "" {
+		target = loc.String()
+	}
+	if target == "" {
+		return resp, "", nil
+	}
+	final, note, err := e.politeGet(ctx, target, accept, host, false)
+	if err != nil || final == nil {
+		return resp, "redirects to " + target + "; " + note, err
+	}
+	return final, "redirects to " + target, nil
+}
+
+// maxBackoff is the configured back-off cap.
+func (e *Engine) maxBackoff() time.Duration {
+	if d := e.cfg.Speed.MaxBackoff.D(); d > 0 {
+		return d
+	}
+	return defaultMaxBackoff
 }
 
 func textBody(b []byte) string {
@@ -260,9 +320,14 @@ func (e *Engine) probeMarkdown(ctx context.Context, res *store.Result, cl store.
 	p := &store.MarkdownProbeRow{}
 	var notes []string
 	served, from := "", ""
-	resp, note, err := e.politeGet(ctx, cl.URL, "text/markdown")
+	host := u.Host
+	resp, note, err := e.politeGet(ctx, cl.URL, "text/markdown", host, false)
 	if err != nil {
 		return
+	}
+	stop := throttled(resp)
+	if stop {
+		notes = append(notes, "negotiation "+note+"; no further probes for this page")
 	}
 	if resp != nil {
 		p.StatusCode, p.ContentType = ptr(resp.StatusCode), strPtr(resp.ContentType)
@@ -286,9 +351,15 @@ func (e *Engine) probeMarkdown(ctx context.Context, res *store.Result, cl store.
 			alt = n
 		}
 		p.AlternateURL = &alt
-		r, note, err := e.politeGet(ctx, alt, "text/markdown, text/plain;q=0.9, */*;q=0.1")
+	}
+	if alt != "" && !stop {
+		r, note, err := e.politeGet(ctx, alt, "text/markdown, text/plain;q=0.9, */*;q=0.1", host, true)
 		if err != nil {
 			return
+		}
+		stop = throttled(r)
+		if note != "" && r != nil {
+			notes = append(notes, "alternate "+note)
 		}
 		switch {
 		case r != nil:
@@ -300,29 +371,30 @@ func (e *Engine) probeMarkdown(ctx context.Context, res *store.Result, cl store.
 			notes = append(notes, "alternate "+note)
 		}
 	}
-	if !p.IsMarkdown && alt == "" {
-		host := strings.ToLower(u.Host)
+	if !p.IsMarkdown && alt == "" && !stop {
+		key := strings.ToLower(host)
 		twin := twinURL(u)
-		if e.twins.skip(host) {
+		if !e.twins.begin(key) {
 			notes = append(notes, fmt.Sprintf(".md twin not probed: the first %d probes on this host found none", twinGiveUp))
 		} else {
 			p.TwinURL = &twin
-			r, note, err := e.politeGet(ctx, twin, "text/markdown, text/plain;q=0.9, */*;q=0.1")
+			r, note, err := e.politeGet(ctx, twin, "text/markdown, text/plain;q=0.9, */*;q=0.1", host, true)
 			if err != nil {
+				e.twins.end(key, false, false)
 				return
 			}
 			found := false
-			switch {
-			case r != nil:
+			if note != "" {
+				notes = append(notes, ".md twin "+note)
+			}
+			if r != nil {
 				p.TwinStatus, p.TwinType = ptr(r.StatusCode), strPtr(r.ContentType)
 				if r.StatusCode >= 200 && r.StatusCode < 300 && markdownish(r.ContentType) {
 					found = true
 					served, from = textBody(r.Body), store.ServedTwin
 				}
-			case note != "":
-				notes = append(notes, ".md twin "+note)
 			}
-			e.twins.record(host, found)
+			e.twins.end(key, found, r != nil && !throttled(r))
 		}
 	}
 	if served != "" {
@@ -419,20 +491,19 @@ func (e *Engine) fetchLLMsTxt(ctx context.Context, start *url.URL) error {
 	origin := start.Scheme + "://" + strings.ToLower(start.Host)
 	llmsURL := origin + "/llms.txt"
 	row := store.LLMsTxtRow{Origin: origin, URL: llmsURL, FetchedAt: time.Now().UnixMilli()}
-	resp, note, err := e.politeGet(ctx, llmsURL, "text/markdown, text/plain;q=0.9, */*;q=0.5")
+	release, err := e.hosts.acquire(ctx, start.Host)
 	if err != nil {
 		return fmt.Errorf("llms.txt: %w", err)
 	}
-	if resp != nil && fetch.IsRedirect(resp.StatusCode) && resp.RedirectError == "" && resp.FinalURL != "" {
-		note = "redirects to " + resp.FinalURL
-		final := resp.FinalURL
-		resp, _, err = e.politeGet(ctx, final, "text/markdown, text/plain;q=0.9, */*;q=0.5")
-		if err != nil {
-			return fmt.Errorf("llms.txt: %w", err)
-		}
-		if resp != nil && fetch.IsRedirect(resp.StatusCode) {
-			resp = nil
-			note += " (redirects again; not followed)"
+	resp, note, err := e.politeGet(ctx, llmsURL, "text/markdown, text/plain;q=0.9, */*;q=0.5", start.Host, true)
+	release()
+	if err != nil {
+		return fmt.Errorf("llms.txt: %w", err)
+	}
+	base, _ := url.Parse(llmsURL)
+	if strings.HasPrefix(note, "redirects to ") {
+		if t, err := url.Parse(strings.TrimPrefix(strings.SplitN(note, ";", 2)[0], "redirects to ")); err == nil {
+			base = t
 		}
 	}
 	if note != "" {
@@ -443,7 +514,6 @@ func (e *Engine) fetchLLMsTxt(ctx context.Context, start *url.URL) error {
 		if resp.StatusCode >= 200 && resp.StatusCode < 300 {
 			body := textBody(resp.Body)
 			row.Body = &body
-			base, _ := url.Parse(llmsURL)
 			doc := aiaccess.ParseLLMsTxt(body, base, resp.ContentType)
 			for i, l := range doc.Links {
 				lr := store.LLMsLinkRow{Ordinal: i, Section: strPtr(l.Section), Title: strPtr(l.Title), URL: l.URL, Optional: l.Optional}

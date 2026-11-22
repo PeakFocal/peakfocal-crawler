@@ -109,6 +109,16 @@ func (h *handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	case path == "/markdown/negotiated" || path == "/markdown/no-vary" || path == "/markdown/mismatch":
 		h.markdown(w, r)
+	case path == "/markdown/throttled":
+		// Not linked: answers 429 when asked for Markdown, so the probe
+		// must back off and stop.
+		if acceptsMarkdown(r) {
+			serve(w, r, withHeader(withStatus(htmlResp("<h1>Too many requests</h1>\n"), http.StatusTooManyRequests), "Retry-After", "1"))
+			return
+		}
+		res := htmlResp(doc{title: "Throttled Markdown", desc: "Answers 429 to Accept: text/markdown.", body: markdownHTMLBody()}.render())
+		res.body = h.expand(res.body)
+		serve(w, r, res)
 		return
 	case path == "/sitemap_index.xml" || path == "/sitemap.xml" || strings.HasPrefix(path, "/sitemaps/"):
 		h.sitemap(w, r)
