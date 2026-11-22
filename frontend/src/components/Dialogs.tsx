@@ -225,6 +225,15 @@ function ProfilesDialog({ open, onOpenChange }: { open: boolean; onOpenChange: (
   );
 }
 
+/** The host an update endpoint names, for the settings text. */
+export function updateHost(endpoint: string): string {
+  try {
+    return new URL(endpoint).host;
+  } catch {
+    return "the release server";
+  }
+}
+
 function PreferencesDialog({ open, onOpenChange }: { open: boolean; onOpenChange: (v: boolean) => void }) {
   const api = useApi();
   const update = useApp((s) => s.update);
@@ -253,6 +262,9 @@ function PreferencesDialog({ open, onOpenChange }: { open: boolean; onOpenChange
         your crawls.{" "}
         {u && !u.configured
           ? "This build has no update address set, so even when the switch is on nothing is contacted."
+          : ""}
+        {u?.configured
+          ? `When on, it asks ${updateHost(u.endpoint)} once at start for the latest release; that server sees your IP address and this app's version.`
           : ""}
       </p>
       {update?.newer ? (

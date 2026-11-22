@@ -14,6 +14,9 @@ import (
 	"strconv"
 	"strings"
 	"time"
+	"unicode/utf8"
+
+	"github.com/cnu/sitewise/internal/brand"
 )
 
 // Updates is the desktop app's update check (PRD question 9: desktop
@@ -28,8 +31,10 @@ type Updates interface {
 
 // UpdateRequest asks for the latest release.
 type UpdateRequest struct {
-	// Endpoint is an https URL of a JSON document {"version", "url",
-	// "notes"}; plain http is accepted on loopback addresses only.
+	// Endpoint is an https URL of a GitHub Releases API "latest release"
+	// document (tag_name, html_url, body; brand.ReleasesLatestURL) or of
+	// a small JSON document {"version", "url", "notes"}; plain http is
+	// accepted on loopback addresses only.
 	Endpoint string `json:"endpoint"`
 	// Current is the running version, such as v1.2.3 or dev.
 	Current string `json:"current"`
@@ -52,8 +57,13 @@ type UpdateInfo struct {
 	Note      string    `json:"note,omitempty"`
 }
 
-// MaxUpdateBytes caps the update document.
-const MaxUpdateBytes = 64 << 10
+// MaxUpdateBytes caps the update document. A GitHub release document
+// lists every asset with its uploader, about 1.5 KB each, plus the
+// release notes.
+const MaxUpdateBytes = 1 << 20
+
+// maxUpdateNotes caps the release notes passed on.
+const maxUpdateNotes = 4000
 
 // UpdateTimeout bounds one check.
 const UpdateTimeout = 10 * time.Second
@@ -109,7 +119,12 @@ func (l *Local) CheckUpdate(ctx context.Context, req UpdateRequest) (UpdateInfo,
 	if err != nil {
 		return out, fmt.Errorf("update check: %w", err)
 	}
-	hreq.Header.Set("Accept", "application/json")
+	// GitHub's REST API asks for its media type, an API version and a
+	// User-Agent (https://docs.github.com/en/rest/using-the-rest-api/getting-started-with-the-rest-api).
+	// The agent names the product and version only.
+	hreq.Header.Set("Accept", "application/vnd.github+json, application/json")
+	hreq.Header.Set("X-GitHub-Api-Version", "2022-11-28")
+	hreq.Header.Set("User-Agent", brand.Name+"-desktop/"+req.Current)
 	client := l.opts.UpdateClient
 	if client == nil {
 		client = &http.Client{Timeout: UpdateTimeout, CheckRedirect: func(r *http.Request, via []*http.Request) error {
@@ -127,7 +142,18 @@ func (l *Local) CheckUpdate(ctx context.Context, req UpdateRequest) (UpdateInfo,
 		return out, fmt.Errorf("update check: %w", err)
 	}
 	defer resp.Body.Close()
-	if resp.StatusCode != http.StatusOK {
+	switch resp.StatusCode {
+	case http.StatusOK:
+	case http.StatusNotFound:
+		// GitHub answers 404 for a repository with no published release.
+		out.Note = "no release has been published yet"
+		out.CheckedAt = time.Now().UTC().Truncate(time.Second)
+		return out, nil
+	case http.StatusForbidden, http.StatusTooManyRequests:
+		// GitHub's rate limit for unauthenticated calls; try next start.
+		out.Note = "the release server asked to try again later"
+		return out, nil
+	default:
 		return out, fmt.Errorf("update check: %s answered %d", u.Host, resp.StatusCode)
 	}
 	body, err := io.ReadAll(io.LimitReader(resp.Body, MaxUpdateBytes+1))
@@ -137,12 +163,8 @@ func (l *Local) CheckUpdate(ctx context.Context, req UpdateRequest) (UpdateInfo,
 	if len(body) > MaxUpdateBytes {
 		return out, fmt.Errorf("update check: the document is over %d bytes", MaxUpdateBytes)
 	}
-	var doc struct {
-		Version string `json:"version"`
-		URL     string `json:"url"`
-		Notes   string `json:"notes"`
-	}
-	if err := json.Unmarshal(body, &doc); err != nil {
+	doc, err := parseUpdateDoc(body)
+	if err != nil {
 		return out, fmt.Errorf("update check: %w", err)
 	}
 	latest, okv := parseVersion(doc.Version)
@@ -161,6 +183,48 @@ func (l *Local) CheckUpdate(ctx context.Context, req UpdateRequest) (UpdateInfo,
 		out.Newer = compareVersions(latest, cur) > 0
 	}
 	return out, nil
+}
+
+// updateDoc is the latest release, from either document format.
+type updateDoc struct {
+	Version, URL, Notes string
+}
+
+// parseUpdateDoc reads a GitHub "latest release" document or the small
+// {"version", "url", "notes"} document. A draft or pre-release is
+// refused (the latest-release endpoint returns neither).
+func parseUpdateDoc(body []byte) (updateDoc, error) {
+	var raw struct {
+		Version    string `json:"version"`
+		URL        string `json:"url"`
+		Notes      string `json:"notes"`
+		TagName    string `json:"tag_name"`
+		HTMLURL    string `json:"html_url"`
+		Body       string `json:"body"`
+		Draft      bool   `json:"draft"`
+		Prerelease bool   `json:"prerelease"`
+	}
+	if err := json.Unmarshal(body, &raw); err != nil {
+		return updateDoc{}, err
+	}
+	if raw.TagName == "" {
+		return updateDoc{Version: raw.Version, URL: raw.URL, Notes: capNotes(raw.Notes)}, nil
+	}
+	if raw.Draft || raw.Prerelease {
+		return updateDoc{}, errors.New("the latest release is a draft or a pre-release")
+	}
+	return updateDoc{Version: raw.TagName, URL: raw.HTMLURL, Notes: capNotes(raw.Body)}, nil
+}
+
+func capNotes(s string) string {
+	if len(s) <= maxUpdateNotes {
+		return s
+	}
+	cut := maxUpdateNotes
+	for cut > 0 && !utf8.RuneStart(s[cut]) {
+		cut--
+	}
+	return s[:cut] + "…"
 }
 
 // version is a parsed release version; pre marks a pre-release

@@ -25,7 +25,7 @@ func TestUpdateCheckSetting(t *testing.T) {
 	u, err := s.UpdateSettings()
 	require.NoError(t, err)
 	assert.True(t, u.Enabled, "on by default (PRD question 9)")
-	assert.Equal(t, brand.UpdateURL, u.Endpoint)
+	assert.Equal(t, brand.UpdateEndpoint(), u.Endpoint)
 	assert.False(t, u.Configured, "this build has a placeholder endpoint")
 
 	require.NoError(t, s.SetUpdateCheck(false))
@@ -41,7 +41,7 @@ func TestUpdateCheckSetting(t *testing.T) {
 	info, err = s.CheckForUpdate(t.Context())
 	require.NoError(t, err)
 	require.Len(t, svc.updates, 1)
-	assert.Equal(t, brand.UpdateURL, svc.updates[0].Endpoint)
+	assert.Equal(t, brand.UpdateEndpoint(), svc.updates[0].Endpoint)
 	assert.Equal(t, brand.Version, svc.updates[0].Current)
 	assert.True(t, info.Newer)
 }

@@ -22,6 +22,18 @@ const (
 	UserAgentToken = "Sitewise"
 	// EnvPrefix prefixes every environment variable the tool reads.
 	EnvPrefix = "SITEWISE_"
+	// ReleaseRepo is the GitHub repository ("owner/repo") whose releases
+	// the desktop app's update check reads (GitHub Releases API,
+	// ReleasesLatestURL). PLACEHOLDER: the repository does not exist yet
+	// (handoff section 4, module path default). While
+	// ReleaseRepoConfirmed is false a build that does not set UpdateURL
+	// contacts nothing; the release workflow sets UpdateURL from the
+	// repository it runs in, so a published build checks its own
+	// releases.
+	ReleaseRepo = "cnu/sitewise"
+	// ReleaseRepoConfirmed is false while ReleaseRepo is a placeholder.
+	// Set it to true once the repository exists.
+	ReleaseRepoConfirmed = false
 )
 
 // Build information, set at link time:
@@ -36,14 +48,39 @@ var (
 	Version = "dev"
 	Commit  = ""
 	Date    = ""
-	// UpdateURL is where the desktop app's update check reads the latest
-	// release (a small JSON document, see service.CheckUpdate). No
-	// release endpoint exists yet, so this is a placeholder on the
-	// reserved .invalid domain (RFC 2606), which the check treats as "not
-	// configured" and never contacts; a release build sets the real one
-	// with -X. The CLI never checks for updates.
-	UpdateURL = "https://updates.invalid/sitewise/latest.json"
+	// UpdateURL overrides where the desktop app's update check reads the
+	// latest release (see UpdateEndpoint and service.CheckUpdate). The
+	// release workflow sets it with -X to ReleasesLatestURL of the
+	// repository the release is built in. Empty in other builds. The CLI
+	// never checks for updates.
+	UpdateURL = ""
 )
+
+// ReleasesLatestURL returns the GitHub Releases API address of a
+// repository's latest published release (not a draft or pre-release):
+// https://docs.github.com/en/rest/releases/releases#get-the-latest-release
+func ReleasesLatestURL(repo string) string {
+	return "https://api.github.com/repos/" + repo + "/releases/latest"
+}
+
+// UpdateEndpoint returns the address the desktop update check reads:
+// UpdateURL when the build set one, else ReleaseRepo's latest release
+// once ReleaseRepoConfirmed is true, else "" (not configured: nothing is
+// contacted).
+func UpdateEndpoint() string {
+	return updateEndpoint(UpdateURL, ReleaseRepo, ReleaseRepoConfirmed)
+}
+
+func updateEndpoint(override, repo string, confirmed bool) string {
+	switch {
+	case override != "":
+		return override
+	case confirmed && repo != "":
+		return ReleasesLatestURL(repo)
+	default:
+		return ""
+	}
+}
 
 // UserAgent returns the default crawler user agent for the given version.
 // It names the product and links to a page that explains the crawler.

@@ -6,6 +6,7 @@
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import { App } from "../App";
+import { updateHost } from "../components/Dialogs";
 import { parseHeaders } from "../screens/AccessSection";
 import { FakeApi, makeSection, makeStatus } from "../test/fakeApi";
 import { createAppStore, hasSecrets } from "./app";
@@ -171,6 +172,22 @@ describe("the application menu", () => {
     expect(app.getState().dialog).toBe("export");
     act(() => api.fireMenu({ action: "settings" }));
     expect(app.getState().dialog).toBe("preferences");
+  });
+
+  it("says in Settings which server the update check asks, only when an address is configured", async () => {
+    const api = new FakeApi();
+    api.update = { enabled: true, endpoint: "https://api.github.com/repos/o/r/releases/latest", configured: true };
+    const app = createAppStore(api);
+    const grid = createGridStore(api);
+    render(
+      <StoresProvider stores={{ api, app, grid }}>
+        <App />
+      </StoresProvider>,
+    );
+    await act(() => app.getState().init());
+    await act(async () => api.fireMenu({ action: "settings" }));
+    expect(await screen.findByText(/asks api\.github\.com once at start/)).toBeTruthy();
+    expect(updateHost("not a url")).toBe("the release server");
   });
 
   it("checks for updates at start only when the setting is on and an address is configured", async () => {

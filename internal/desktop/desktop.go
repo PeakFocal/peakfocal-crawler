@@ -156,7 +156,7 @@ type Options struct {
 	Logger  *slog.Logger
 	// StatsInterval overrides DefaultStatsInterval (tests).
 	StatsInterval time.Duration
-	// UpdateURL overrides brand.UpdateURL (tests).
+	// UpdateURL overrides brand.UpdateEndpoint (tests).
 	UpdateURL string
 }
 
@@ -214,7 +214,7 @@ func New(opts Options) (*App, error) {
 		opts.StatsInterval = DefaultStatsInterval
 	}
 	if opts.UpdateURL == "" {
-		opts.UpdateURL = brand.UpdateURL
+		opts.UpdateURL = brand.UpdateEndpoint()
 	}
 	ctx, cancel := context.WithCancel(context.Background())
 	return &App{svc: opts.Service, updateURL: opts.UpdateURL, em: opts.Emitter, state: &stateStore{path: path}, log: opts.Logger,
