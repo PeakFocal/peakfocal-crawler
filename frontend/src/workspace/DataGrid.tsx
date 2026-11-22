@@ -13,7 +13,7 @@ import {
 } from "@tanstack/react-table";
 import { useVirtualizer } from "@tanstack/react-virtual";
 import { ArrowDown, ArrowUp } from "lucide-react";
-import { type KeyboardEvent, useEffect, useMemo, useRef } from "react";
+import { type KeyboardEvent, memo, useEffect, useMemo, useRef } from "react";
 import { cx } from "../components/ui";
 import type { Cells } from "../grid/windowing";
 import { count, fieldLabel, originOf } from "../lib/format";
@@ -30,12 +30,80 @@ interface RowView {
 
 const helper = createColumnHelper<typeof features, RowView>();
 
+/** A visible column as the body rows render it. */
+interface ColView {
+  index: number;
+  name: string;
+  type: string;
+  width: number;
+}
+
+const noRows: RowView[] = [];
+
+/**
+ * One body row. It is memoised: when a block of rows arrives or the
+ * window moves, only rows whose cells, selection or columns changed render
+ * again, which keeps fast scrolling at the display's frame rate.
+ */
+const GridRow = memo(function GridRow({
+  index,
+  cells,
+  selected,
+  cols,
+  names,
+  origin,
+  onSelect,
+}: {
+  index: number;
+  cells: Cells | undefined;
+  selected: boolean;
+  cols: ColView[];
+  names: string[];
+  origin: string | undefined;
+  onSelect: (i: number) => void;
+}) {
+  return (
+    <tr
+      aria-rowindex={index + 2}
+      aria-selected={selected}
+      className={cx(
+        "absolute left-0 flex w-full cursor-default items-center border-b border-raised",
+        selected ? "bg-accent-soft shadow-[inset_3px_0_0_var(--color-accent)]" : "hover:bg-surface",
+      )}
+      style={{ height: geometry.rowHeight, transform: `translateY(${index * geometry.rowHeight}px)` }}
+      onClick={() => onSelect(index)}
+    >
+      {cells ? (
+        cols.map((c) => (
+          <td
+            key={c.name}
+            className={cx("shrink-0 truncate px-3", isNumeric(c.type) && "text-right")}
+            style={{ width: c.width }}
+          >
+            <Cell
+              name={c.name}
+              type={c.type}
+              value={cells[c.index] ?? null}
+              origin={origin}
+              row={cells}
+              columns={names}
+            />
+          </td>
+        ))
+      ) : (
+        <td className="px-3 text-muted">…</td>
+      )}
+    </tr>
+  );
+});
+
 export function DataGrid() {
   const columns = useGrid((s) => s.columns);
   const fields = useGrid((s) => s.fields);
   const sort = useGrid((s) => s.sort);
   const toggleSort = useGrid((s) => s.toggleSort);
-  const version = useGrid((s) => s.version);
+  // Subscribed so the grid renders again when a block of rows arrives.
+  useGrid((s) => s.version);
   const total = useGrid((s) => s.total);
   const selected = useGrid((s) => s.selected);
   const select = useGrid((s) => s.select);
@@ -97,19 +165,22 @@ export function DataGrid() {
     ensureRange(first, Math.max(first, last));
   }, [first, last, ensureRange]);
 
-  // biome-ignore lint/correctness/useExhaustiveDependencies: version marks new rows in the window cache
-  const data = useMemo<RowView[]>(
-    () => items.map((it) => ({ index: it.index, cells: rowAt(it.index) })),
-    [first, last, version, rowAt],
-  );
-
+  // The table models the header (labels, sizes, visibility); the body
+  // rows render from the window cache through GridRow.
   const table = useTable({
     features,
     columns: defs,
-    data,
+    data: noRows,
     getRowId: (r) => String(r.index),
     state: { columnVisibility: visibility },
   });
+  const cols = useMemo<ColView[]>(
+    () =>
+      columns
+        .map((c, i) => ({ index: i, name: c.name, type: c.type, width: columnWidth(c.name, c.type) }))
+        .filter((c) => visibility[c.name] !== false),
+    [columns, visibility],
+  );
 
   // Keyboard: arrows move the selection, Page keys a screen, Home and End
   // the ends; the selected row is scrolled into view.
@@ -140,7 +211,6 @@ export function DataGrid() {
 
   const width = table.getTotalSize();
   const headers = table.getHeaderGroups()[0]?.headers ?? [];
-  const rows = table.getRowModel().rows;
   const typeOf = (name: string) => columns.find((c) => c.name === name)?.type ?? "string";
 
   return (
@@ -196,37 +266,18 @@ export function DataGrid() {
           </tr>
         </thead>
         <tbody className="relative grid" style={{ height: virtualizer.getTotalSize() }}>
-          {rows.map((row) => {
-            const index = row.original.index;
-            const isSel = selected?.index === index;
-            return (
-              <tr
-                key={row.id}
-                aria-rowindex={index + 2}
-                aria-selected={isSel}
-                className={cx(
-                  "absolute left-0 flex w-full cursor-default items-center border-b border-raised",
-                  isSel ? "bg-accent-soft shadow-[inset_3px_0_0_var(--color-accent)]" : "hover:bg-surface",
-                )}
-                style={{ height: geometry.rowHeight, transform: `translateY(${index * geometry.rowHeight}px)` }}
-                onClick={() => select(index)}
-              >
-                {row.original.cells ? (
-                  row.getVisibleCells().map((cell) => (
-                    <td
-                      key={cell.id}
-                      className={cx("shrink-0 truncate px-3", isNumeric(typeOf(cell.column.id)) && "text-right")}
-                      style={{ width: cell.column.getSize() }}
-                    >
-                      <table.FlexRender cell={cell} />
-                    </td>
-                  ))
-                ) : (
-                  <td className="px-3 text-muted">…</td>
-                )}
-              </tr>
-            );
-          })}
+          {items.map((it) => (
+            <GridRow
+              key={it.index}
+              index={it.index}
+              cells={rowAt(it.index)}
+              selected={selected?.index === it.index}
+              cols={cols}
+              names={names}
+              origin={origin}
+              onSelect={select}
+            />
+          ))}
         </tbody>
       </table>
       {total === 0 ? <p className="p-6 text-sm text-muted">No rows match.</p> : null}
