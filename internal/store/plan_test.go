@@ -169,12 +169,40 @@ func TestAnchorsSameRows(t *testing.T) {
 			}
 			b, err := buildQuery(req, false)
 			require.NoError(t, err)
-			a, _, skip := s.plans.anchor(b.from+"\x00"+fmt.Sprint(b.args...), s.generation(), 60, 30)
+			a, _, skip := s.plans.anchor(b.from+"\x00"+fmt.Sprintf("%#v", b.args), s.generation(), 60, 30)
 			if want(0) != nil && len(want(60)) > 0 {
 				assert.NotNil(t, a, "filter %d sort %d: windows were remembered", fi, si)
 				assert.Zero(t, skip)
 			}
 		}
+	}
+}
+
+// TestAnchorsKeyedByEveryArgument checks that two filters whose
+// arguments would read the same when joined ("ab", "c" and "a", "bc")
+// never share remembered rows.
+func TestAnchorsKeyedByEveryArgument(t *testing.T) {
+	s, w, _ := newStore(t)
+	ctx := context.Background()
+	require.NoError(t, w.Exec(ctx, rawExec{sql: `WITH RECURSIVE k(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM k WHERE i < 300)
+		INSERT INTO urls(url, url_hash, host, state, title, h1)
+		SELECT 'https://k.test/' || i, i, 'k.test', 'done',
+			CASE WHEN i % 2 = 0 THEN 'ab' ELSE 'a' END, CASE WHEN i % 3 = 0 THEN 'c' ELSE 'bc' END FROM k`}))
+	mk := func(title, h1 string, off int) query.Request {
+		return query.Request{View: query.ViewURLs, Fields: []string{"id"}, Sort: []query.Sort{{Field: "url"}}, Offset: off, Limit: 10,
+			Filter: query.Filter{Conds: []query.Cond{{Field: "title", Op: query.OpEq, Value: title}, {Field: "h1", Op: query.OpEq, Value: h1}}}}
+	}
+	for _, off := range []int{0, 10, 20} {
+		_, err := s.Query(ctx, mk("ab", "c", off))
+		require.NoError(t, err)
+	}
+	for _, off := range []int{20, 30, 10} {
+		req := mk("a", "bc", off)
+		res, err := s.Query(ctx, req)
+		require.NoError(t, err)
+		b, err := buildQuery(req, false)
+		require.NoError(t, err)
+		assert.Equal(t, rowsOf(t, s, b, b.req), res.Rows, "offset %d", off)
 	}
 }
 

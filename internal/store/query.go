@@ -307,7 +307,9 @@ func (s *Store) Query(ctx context.Context, req query.Request) (query.Result, err
 	req = b.req
 	res := query.Result{View: req.View, Offset: req.Offset, Limit: req.Limit, Total: -1, Columns: b.columns}
 	gen := s.generation()
-	qkey := b.from + "\x00" + fmt.Sprint(b.args...)
+	// %#v quotes each argument, so different argument lists never give
+	// the same key.
+	qkey := b.from + "\x00" + fmt.Sprintf("%#v", b.args)
 	if req.CountTotal {
 		if err := s.rdb.QueryRowContext(ctx, b.count, b.args...).Scan(&res.Total); err != nil {
 			return query.Result{}, fmt.Errorf("count %s: %w", req.View, err)
