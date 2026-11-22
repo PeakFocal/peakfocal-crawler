@@ -57,9 +57,9 @@ https page loads scripts, stylesheets or frames over plain http.
 - Scope: page
 - Effort: low
 - Impact: medium
-- Why: The page is served over https but its raw HTML loads blockable content (a script, stylesheet, frame, embedded object or text track) from an http URL. The W3C Mixed Content specification has browsers block such requests, so the page can lose its styling, behaviour or embedded content for visitors, and for any agent that renders it. Images, audio and video over http are upgradeable (browsers upgrade them to https) and are listed as evidence but do not trigger the rule.
+- Why: The page is served over https but its raw HTML loads blockable content (a script, stylesheet, frame, embedded object, text track, or a preload of such a resource) from an http URL. The W3C Mixed Content specification has browsers block such requests, so the page can lose its styling, behaviour or embedded content for visitors, and for any agent that renders it. Images, audio and video over http are upgradeable (browsers upgrade them to https) and are listed as evidence but do not trigger the rule.
 - Fix: Load every subresource over https: change the http:// URLs to https:// (or to relative URLs on the same https site), after checking that each resource is available over https.
-- Validate: Re-crawl: the page's raw HTML loads no script, stylesheet, frame, object, embed or track from an http:// URL.
+- Validate: Re-crawl: the page's raw HTML loads no script, stylesheet, frame, object, embed, track or preload of them from an http:// URL.
 - Rationale: [W3C Mixed Content](https://www.w3.org/TR/mixed-content/) [web.dev: What is mixed content?](https://web.dev/articles/what-is-mixed-content)
 
 ### REDIRECT_CHAIN
