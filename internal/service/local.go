@@ -132,8 +132,13 @@ type handle struct {
 	closing bool
 	closed  chan struct{}
 	// busy counts work that uses the store outside a run (Stop's analysis
-	// pass, RerunRules); Close waits for it before closing the store.
+	// pass, RerunRules, Assess); Close waits for it before closing the
+	// store.
 	busy sync.WaitGroup
+	// assessing is set while Assess sends pages to a provider;
+	// cancelAssess ends that run (Close).
+	assessing    bool
+	cancelAssess context.CancelFunc
 }
 
 func (l *Local) get(id CrawlID) (*handle, error) {
@@ -355,6 +360,9 @@ func (l *Local) launch(h *handle, seed bool) error {
 	}
 	if h.running {
 		return fmt.Errorf("crawl %q is running: %w", h.id, ErrState)
+	}
+	if h.assessing {
+		return fmt.Errorf("crawl %q is being assessed; wait for the assessments to end: %w", h.id, ErrState)
 	}
 	// Checked again under the lock: the state may have changed since the
 	// caller read it (a re-run of the rules shows as analysing).
@@ -583,6 +591,10 @@ func (l *Local) Stop(ctx context.Context, id CrawlID) error {
 		h.mu.Unlock()
 		return fmt.Errorf("crawl %q is %s: %w", id, state, ErrState)
 	}
+	if h.assessing {
+		h.mu.Unlock()
+		return fmt.Errorf("crawl %q is being assessed; wait for the assessments to end: %w", id, ErrState)
+	}
 	// Checked and set under one lock, so a second Stop or a Resume cannot
 	// start while the analysis runs.
 	h.state = StateAnalysing
@@ -653,6 +665,9 @@ func (l *Local) Close(_ context.Context, id CrawlID) error {
 	h.closing = true
 	cancel, done := h.cancel, h.done
 	running := h.running
+	if h.cancelAssess != nil {
+		h.cancelAssess()
+	}
 	h.mu.Unlock()
 	if running && cancel != nil {
 		cancel()

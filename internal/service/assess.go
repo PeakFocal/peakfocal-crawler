@@ -111,7 +111,10 @@ type AssessResult struct {
 	// the key itself is never returned.
 	KeySource string       `json:"key_source,omitempty"`
 	Pages     []AssessPage `json:"pages"`
-	Skipped   []AssessSkip `json:"skipped"`
+	// Skipped lists candidate pages not sent (at most 100);
+	// SkippedTotal counts them all.
+	Skipped      []AssessSkip `json:"skipped"`
+	SkippedTotal int          `json:"skipped_total"`
 	// NotSent are planned pages the run did not send (token budget).
 	NotSent []AssessSkip `json:"not_sent"`
 	// ReservedTokens is the budget the plan reserves (estimated input
@@ -121,6 +124,10 @@ type AssessResult struct {
 	OutputTokens   int64 `json:"output_tokens"`
 	Assessed       int   `json:"assessed"`
 	Rejected       int   `json:"rejected"`
+	// Stored says whether the run replaced the stored assessments; a
+	// run that kept no assessment leaves the earlier ones in place.
+	Stored bool   `json:"stored"`
+	Note   string `json:"note,omitempty"`
 }
 
 // ErrNoKey is wrapped in the error of a run without an API key.
@@ -159,35 +166,59 @@ func (l *Local) Assess(ctx context.Context, id CrawlID, req AssessRequest) (Asse
 		case h.readOnly || h.w == nil:
 			h.mu.Unlock()
 			return AssessResult{}, fmt.Errorf("crawl %q is open read-only: %w", id, ErrState)
+		case h.assessing:
+			h.mu.Unlock()
+			return AssessResult{}, fmt.Errorf("crawl %q is already being assessed: %w", id, ErrState)
 		case h.running || h.closing || h.state == StateAnalysing:
 			state := h.state
 			h.mu.Unlock()
 			return AssessResult{}, fmt.Errorf("crawl %q is %s; assess a crawl that is not running: %w", id, state, ErrState)
 		}
+		// The run holds the file: Resume, Stop and rule re-runs wait for
+		// it, and Close cancels it.
+		var cancel context.CancelFunc
+		ctx, cancel = context.WithCancel(ctx)
+		h.assessing, h.cancelAssess = true, cancel
 		h.busy.Add(1)
 		h.mu.Unlock()
-		defer h.busy.Done()
+		defer func() {
+			h.mu.Lock()
+			h.assessing, h.cancelAssess = false, nil
+			h.mu.Unlock()
+			cancel()
+			h.busy.Done()
+		}()
 	}
 	prompts, err := assess.LoadPrompts(assess.PromptVersion)
 	if err != nil {
 		return AssessResult{}, err
 	}
-	var pages []assess.Page
+	sel, err := assess.NewSelector(req.Limits)
+	if err != nil {
+		return AssessResult{}, fmt.Errorf("%w: %w", ErrInvalid, err)
+	}
+	candidates := 0
 	err = h.st.EachAssessablePage(ctx, func(p store.AssessablePage) error {
+		candidates++
+		if sel.Full() {
+			// Only the pages that can be sent are decoded and held.
+			sel.SkipFull(p.URL)
+			return nil
+		}
 		data, err := decodeBody(p.Body.Encoding, p.Body.Data)
 		if err != nil {
 			return err
 		}
-		pages = append(pages, assess.Page{URLID: p.URLID, URL: p.URL, Title: deref(p.Title), Markdown: string(data)})
+		sel.Add(assess.Page{URLID: p.URLID, URL: p.URL, Title: deref(p.Title), Markdown: string(data)})
 		return nil
 	})
 	if err != nil {
 		return AssessResult{}, err
 	}
-	if len(pages) == 0 {
+	if candidates == 0 {
 		return AssessResult{}, fmt.Errorf("%w: the crawl file has no indexable page that answered 200 with stored main-content Markdown (Markdown storage is on by default)", ErrInvalid)
 	}
-	plan, err := assess.NewPlan(prompts, pages, req.Limits)
+	plan, err := sel.Plan(prompts)
 	if err != nil {
 		return AssessResult{}, fmt.Errorf("%w: %w", ErrInvalid, err)
 	}
@@ -196,7 +227,8 @@ func (l *Local) Assess(ctx context.Context, id CrawlID, req AssessRequest) (Asse
 		model = llm.DefaultAnthropicModel
 	}
 	res := AssessResult{CrawlID: id, DryRun: req.DryRun, Provider: llm.AnthropicName, Model: model, PromptVersion: prompts.Version,
-		Limits: plan.Limits, Pages: []AssessPage{}, Skipped: plan.Skipped, NotSent: []AssessSkip{}, ReservedTokens: plan.Reserved}
+		Limits: plan.Limits, Pages: []AssessPage{}, Skipped: plan.Skipped, SkippedTotal: plan.SkippedTotal, NotSent: []AssessSkip{},
+		ReservedTokens: plan.Reserved}
 	if req.DryRun {
 		for _, p := range plan.Pages {
 			ap := planPage(p)
@@ -205,7 +237,13 @@ func (l *Local) Assess(ctx context.Context, id CrawlID, req AssessRequest) (Asse
 			}
 			res.Pages = append(res.Pages, ap)
 		}
+		if len(plan.Pages) == 0 {
+			res.Note = "no page fits the limits: nothing would be sent"
+		}
 		return res, nil
+	}
+	if len(plan.Pages) == 0 {
+		return AssessResult{}, fmt.Errorf("%w: no page fits the limits (see a dry run); nothing was sent and the stored assessments were kept", ErrInvalid)
 	}
 	key, src, err := l.lookupKey(ctx)
 	if err != nil {
@@ -220,16 +258,9 @@ func (l *Local) Assess(ctx context.Context, id CrawlID, req AssessRequest) (Asse
 	if err != nil {
 		return AssessResult{}, fmt.Errorf("%w: %w", ErrInvalid, err)
 	}
-	out, err := assess.Run(ctx, prov, plan, assess.RunOptions{Now: l.opts.LLM.Now, Logger: l.opts.Logger})
-	if err != nil {
-		return AssessResult{}, fmt.Errorf("assess: %w", err)
-	}
-	op, err := assessmentOp(out)
-	if err != nil {
-		return AssessResult{}, err
-	}
-	if err := h.w.Exec(ctx, op); err != nil {
-		return AssessResult{}, fmt.Errorf("assess: store: %w", err)
+	out, runErr := assess.Run(ctx, prov, plan, assess.RunOptions{Now: l.opts.LLM.Now, Logger: l.opts.Logger})
+	if out == nil {
+		return AssessResult{}, fmt.Errorf("assess: %w", runErr)
 	}
 	for _, p := range out.Pages {
 		ap := planPage(p.Prepared)
@@ -239,6 +270,28 @@ func (l *Local) Assess(ctx context.Context, id CrawlID, req AssessRequest) (Asse
 	res.NotSent = out.NotSent
 	res.InputTokens, res.OutputTokens = out.InputTokens, out.OutputTokens
 	res.Assessed, res.Rejected = out.Assessed(), out.Rejected()
+	if res.Assessed == 0 {
+		// Nothing to keep: a run that failed on every page must not wipe
+		// a good earlier run.
+		res.Note = "no assessment was kept, so the stored assessments (if any) were left as they were"
+		if runErr != nil {
+			return res, fmt.Errorf("assess: %w", runErr)
+		}
+		return res, nil
+	}
+	op, err := assessmentOp(out)
+	if err != nil {
+		return res, err
+	}
+	// An interrupted run still stores what was answered (and paid for).
+	if err := h.w.Exec(context.WithoutCancel(ctx), op); err != nil {
+		return res, fmt.Errorf("assess: store: %w", err)
+	}
+	res.Stored = true
+	if runErr != nil {
+		res.Note = fmt.Sprintf("interrupted: the %d assessments answered before the interruption were stored", res.Assessed)
+		return res, fmt.Errorf("assess: %w", runErr)
+	}
 	return res, nil
 }
 

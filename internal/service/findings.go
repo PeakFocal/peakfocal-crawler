@@ -261,9 +261,9 @@ func (l *Local) RerunRules(ctx context.Context, id CrawlID, req RulesRequest) (R
 	// Resume and Stop out; the handle lock is not held, so Status and
 	// Watch keep answering.
 	h.mu.Lock()
-	if h.running || h.closing || h.state != StateComplete {
+	if h.running || h.closing || h.assessing || h.state != StateComplete {
 		h.mu.Unlock()
-		return RulesResult{}, fmt.Errorf("crawl %q changed state: %w", id, ErrState)
+		return RulesResult{}, fmt.Errorf("crawl %q changed state or is being assessed: %w", id, ErrState)
 	}
 	h.state = StateAnalysing
 	h.busy.Add(1)

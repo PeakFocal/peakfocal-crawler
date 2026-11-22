@@ -284,3 +284,83 @@ func TestAssessNeedsKeyAndWritableFile(t *testing.T) {
 	_, err = l.Assess(t.Context(), ro, AssessRequest{DryRun: true, Limits: AssessLimits{MaxPages: 100000}})
 	require.ErrorIs(t, err, ErrInvalid)
 }
+
+// TestAssessKeepsEarlierRun shows a run that keeps nothing (every page
+// failed, or no page fits the limits) leaves the stored assessments.
+func TestAssessKeepsEarlierRun(t *testing.T) {
+	l, id, _ := crawlForReport(t, nil)
+	srv := withFakeLLM(t, l, fakeAnswer(false))
+	_, err := l.Assess(t.Context(), id, AssessRequest{Enable: true, Limits: AssessLimits{MaxPages: 1}})
+	require.NoError(t, err)
+
+	srv.SetAnswer(func(int, llmtest.Captured) (int, http.Header, string) {
+		return http.StatusInternalServerError, nil, llmtest.Error("api_error", "down")
+	})
+	res, err := l.Assess(t.Context(), id, AssessRequest{Enable: true, Limits: AssessLimits{MaxPages: 2}})
+	require.NoError(t, err)
+	assert.False(t, res.Stored)
+	assert.Contains(t, res.Note, "left as they were")
+	assert.Contains(t, res.Pages[0].Outcome, "error:")
+	inf, err := l.Findings(t.Context(), id, FindingFilter{Kind: KindInferred, Limit: 1})
+	require.NoError(t, err)
+	assert.EqualValues(t, 3, inf.Total, "the earlier run is kept")
+
+	n := len(srv.Requests())
+	_, err = l.Assess(t.Context(), id, AssessRequest{Enable: true, Limits: AssessLimits{TokenBudget: 10}})
+	require.ErrorIs(t, err, ErrInvalid, "no page fits the budget")
+	assert.Len(t, srv.Requests(), n, "nothing sent")
+	dry, err := l.Assess(t.Context(), id, AssessRequest{DryRun: true, Limits: AssessLimits{TokenBudget: 10}})
+	require.NoError(t, err)
+	assert.Empty(t, dry.Pages)
+	assert.Positive(t, dry.SkippedTotal)
+	assert.NotEmpty(t, dry.Note)
+}
+
+// TestAssessHoldsTheFile shows a running assessment refuses a second one
+// and a resume, and that Close cancels it.
+func TestAssessHoldsTheFile(t *testing.T) {
+	l, id, _ := crawlForReport(t, nil)
+	arrived, release := make(chan struct{}, 8), make(chan struct{})
+	defer close(release)
+	withFakeLLM(t, l, func(int, llmtest.Captured) (int, http.Header, string) {
+		arrived <- struct{}{}
+		select {
+		case <-release:
+		case <-time.After(20 * time.Second):
+		}
+		return http.StatusOK, nil, llmtest.Message("m", "{}", "end_turn")
+	})
+	done := make(chan error, 1)
+	go func() {
+		_, err := l.Assess(context.Background(), id, AssessRequest{Enable: true, Limits: AssessLimits{MaxPages: 2}})
+		done <- err
+	}()
+	select {
+	case <-arrived:
+	case <-time.After(10 * time.Second):
+		t.Fatal("no request reached the fake")
+	}
+	_, err := l.Assess(t.Context(), id, AssessRequest{Enable: true})
+	require.ErrorIs(t, err, ErrState)
+	require.ErrorIs(t, l.Resume(t.Context(), id), ErrState)
+	_, err = l.RerunRules(t.Context(), id, RulesRequest{})
+	require.ErrorIs(t, err, ErrState)
+	// A dry run only reads: it is allowed.
+	_, err = l.Assess(t.Context(), id, AssessRequest{DryRun: true})
+	require.NoError(t, err)
+
+	closed := make(chan error, 1)
+	go func() { closed <- l.Close(context.Background(), id) }()
+	select {
+	case err := <-done:
+		require.ErrorIs(t, err, context.Canceled, "Close cancels the run")
+	case <-time.After(10 * time.Second):
+		t.Fatal("Close did not cancel the assessment")
+	}
+	select {
+	case err := <-closed:
+		require.NoError(t, err)
+	case <-time.After(10 * time.Second):
+		t.Fatal("Close did not return")
+	}
+}

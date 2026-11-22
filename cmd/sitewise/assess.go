@@ -100,8 +100,8 @@ func printAssess(w io.Writer, r service.AssessResult, prompts bool) {
 	for _, s := range r.NotSent {
 		p("  not sent: %s (%s)\n", s.URL, s.Reason)
 	}
-	if len(r.Skipped) > 0 {
-		p("%d candidate pages skipped", len(r.Skipped))
+	if r.SkippedTotal > 0 {
+		p("%d candidate pages skipped", r.SkippedTotal)
 		for i, s := range r.Skipped {
 			if i == 5 {
 				p("; ...")
@@ -111,7 +111,10 @@ func printAssess(w io.Writer, r service.AssessResult, prompts bool) {
 		}
 		p("\n")
 	}
-	if !r.DryRun {
+	if r.Note != "" {
+		p("Note: %s.\n", r.Note)
+	}
+	if r.Stored {
 		p("Stored as inferred findings; they never change the score. See them with 'report --include-assessments'.\n")
 	}
 }
