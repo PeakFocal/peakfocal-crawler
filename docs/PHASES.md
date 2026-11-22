@@ -134,7 +134,7 @@ Gaps and follow-ups: a configured proxy is not passed to the browser; the URLs-p
 
 ## Phase 2b: Findings and the first rules, part 2 of 2 (22 Nov 2026)
 
-Verification run on the development machine (Linux x86_64, go1.27.3, golangci-lint 2.15.0, Chromium 155.0.8059.84 at /usr/bin/chromium): `gofmt -l .` empty; `go vet ./...` and `go vet -tags chrome ./...` clean, also with `GOOS=darwin` and `GOOS=windows`; `golangci-lint run ./...` 0 issues; `CGO_ENABLED=0 go test ./...` all 22 packages with tests pass; the `chrome`-tagged tests of `internal/render`, `internal/crawl` and `cmd/sitewise` pass with Chromium (`SITEWISE_BROWSER=/usr/bin/chromium`); `go test -race` clean for rules, store, analyze, service and crawl.
+Verification run on the development machine (Linux x86_64, go1.27.3, golangci-lint 2.15.0, Chromium 155.0.8059.84 at /usr/bin/chromium): `gofmt -l .` empty; `go vet ./...` and `go vet -tags chrome ./...` clean, also with `GOOS=darwin` and `GOOS=windows`; `golangci-lint run ./...` 0 issues; `CGO_ENABLED=0 go test ./...` all 22 packages with tests pass; the `chrome`-tagged tests of `internal/render`, `internal/crawl` and `cmd/sitewise` pass with Chromium (`SITEWISE_BROWSER=/usr/bin/chromium`); `go test -race` clean for rules, store, analyze, service and crawl. A checker review was run before closing; its findings were fixed with tests or logged (decisions log), and the whole verification was run again on the final code.
 
 | Item | Result | Evidence |
 | --- | --- | --- |
@@ -144,7 +144,7 @@ Verification run on the development machine (Linux x86_64, go1.27.3, golangci-li
 | No invented rules; no robots.txt guarantee claims | Pass (by review) | Wording checked against the cited pages (decisions log); thresholds documented as defaults; `rules.TestNoRobotsGuarantees`. |
 | F4 configurable thresholds, defaults not facts | Pass | `rules.thresholds` and `rules.disabled` in the crawl configuration; `rules.TestRulesConfigValidation`, `TestRunnerAppliesSettings`, `service.TestInvalidRuleSettings`; a re-run with a changed threshold and a disabled rule (`analyze.TestFixtureFindings`, `service.TestFindings`, `cmd/sitewise.TestFindingsCommand`). |
 | Inline page rules during the crawl; cross-URL rules in the analysis pass | Pass | Page findings are written with each result (`store.TestPageFindingsInlineAndReplaced`; `crawl.TestRenderedPagesStoredBesideRaw`); site rules are the analysis pass's last step (`analyze.TestFixtureFindings`). |
-| Idempotent re-run on an existing crawl file | Pass | `analyze.TestFixtureFindings`: two re-runs give the same rule-to-URL map, per-URL evidence and finding rows as the inline run; `service.TestFindings` (`RerunRules` twice); `crawl.TestRenderedPagesStoredBesideRaw` (rendered data). |
+| Idempotent re-run on an existing crawl file | Pass | `analyze.TestFixtureFindings`: two re-runs give the same rule-to-URL map, per-URL evidence and finding rows as the inline run; `service.TestFindings` (`RerunRules` twice gives the same findings with the same ids; an interrupted re-run is reported); `crawl.TestRenderedPagesStoredBesideRaw` (rendered data). |
 | `docs/RULES.md` generated; stale doc fails a test | Pass | `go generate ./internal/rules` or `make rules-doc`; `rules.TestRulesDoc`. |
 | CLI `findings`: severity, category, rule, URL filters, offset and limit, `--json` | Pass | `cmd/sitewise.TestFindingsCommand`. |
 | `findings --urls <finding id>` with the grid's windowing | Pass | `cmd/sitewise.TestFindingsCommand` (JSON, text and Markdown). |
@@ -152,7 +152,7 @@ Verification run on the development machine (Linux x86_64, go1.27.3, golangci-li
 | Exit code 3 with `--fail-on` on `crawl`, `resume` and `findings` | Pass | `cmd/sitewise.TestCrawlQueryExport` (crawl `--fail-on warning` now exits 3), `TestFindingsCommand` (crawl `--fail-on error` and findings `--fail-on` exit 3), `TestResumeFailOn` (resume exits 3; a page with only notices passes `--fail-on error`). |
 | `query` has a findings view | Pass | `findings` and `finding_urls` views (with `severity_rank`, `title`, `observed`); `cmd/sitewise.TestFindingsCommand`. |
 | Mixed content with an HTTPS fixture | Deferred | Not built; reasons in the decisions log (subresource capture needed, images auto-upgraded by browsers). Phase 4. |
-| Throughput with inline rules | Pass | `crawl.TestThroughput`: about 1,195 URLs/s (bar 100). |
+| Throughput with inline rules | Pass | `crawl.TestThroughput`: about 1,300 URLs/s (bar 100). |
 
 Gaps and follow-ups: MIXED_CONTENT and the structured-data "common type with none" rule (Phase 4); the AI access rules (Phase 3); the rendered-HTML-only fixes noted in Phase 2a remain.
 

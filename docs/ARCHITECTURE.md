@@ -77,7 +77,7 @@ How the pipeline of handoff section 5 is built:
 7. A4 and a summary: counts (duplicate groups, chains, loops, orphans, sitemap URLs not crawled, indexable URLs not in a sitemap, hreflang without return, pages linked only after JavaScript, fields changed by or only after JavaScript, render failures) stored as JSON in `crawl_meta.analysis`.
 8. Site rules (Phase 2b): the findings of every site rule are replaced from what steps 1 to 7 computed, written in batches of 500 URLs, and every finding's evidence sample is refreshed in URL order.
 
-Page rules run earlier, inline: the crawl engine runs them on each `store.Result` just before submitting it, and the hits are written in the same transaction (one `findings` row per rule, one `finding_urls` row per URL with that URL's observation, evidence and source flag). `rules.Runner.Rerun` (service `RerunRules`, CLI `findings --rerun`) deletes the deterministic findings and runs both kinds again on an existing file; running it twice gives the same findings.
+Page rules run earlier, inline: the crawl engine runs them on each `store.Result` just before submitting it, and the hits are written in the same transaction (one `findings` row per rule, one `finding_urls` row per URL with that URL's observation, evidence and source flag). `rules.Runner.Rerun` (service `RerunRules`, CLI `findings --rerun`, complete crawls only) empties the deterministic findings and runs both kinds again on an existing file, marking `crawl_meta.rules_state` while it runs; findings keep their ids when their rule fires again, and running it twice gives the same findings.
 
 ## CLI (Phase 1)
 
