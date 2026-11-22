@@ -151,6 +151,9 @@ func (w *walker) element(n *html.Node, st ctxState) ctxState {
 				b.Raw = raw
 				p.StructuredData = append(p.StructuredData, b)
 			} else {
+				if src, ok := attr(n, "src"); ok {
+					w.subresource(src, SubScript, true)
+				}
 				p.ScriptCount++
 				for c := n.FirstChild; c != nil; c = c.NextSibling {
 					if c.Type == html.TextNode {
@@ -190,6 +193,28 @@ func (w *walker) element(n *html.Node, st ctxState) ctxState {
 		}
 	case atom.Img:
 		w.image(n, st)
+	case atom.Iframe, atom.Frame, atom.Embed:
+		if src, ok := attr(n, "src"); ok {
+			w.subresource(src, n.Data, true)
+		}
+	case atom.Object:
+		if data, ok := attr(n, "data"); ok {
+			w.subresource(data, SubObject, true)
+		}
+	case atom.Audio, atom.Video:
+		if src, ok := attr(n, "src"); ok {
+			w.subresource(src, n.Data, false)
+		}
+	case atom.Source:
+		// A <source> of audio or video loads media (upgradeable); one of
+		// <picture> gives a srcset, which this parser does not expand.
+		if src, ok := attr(n, "src"); ok && n.Parent != nil && (n.Parent.DataAtom == atom.Audio || n.Parent.DataAtom == atom.Video) {
+			w.subresource(src, SubSource, false)
+		}
+	case atom.Track:
+		if src, ok := attr(n, "src"); ok {
+			w.subresource(src, SubTrack, true)
+		}
 	}
 	if p.AppRoot == "" && st.inBody {
 		p.AppRoot = appRoot(n)
@@ -254,6 +279,8 @@ func (w *walker) linkTag(n *html.Node, st ctxState) {
 	}
 	for _, rel := range rels {
 		switch rel {
+		case "stylesheet":
+			w.subresource(href, SubStylesheet, true)
 		case "canonical":
 			if st.inBody {
 				p.BodyCanonicals = append(p.BodyCanonicals, abs)
@@ -297,9 +324,25 @@ func (w *walker) anchor(n *html.Node, href string, st ctxState) Link {
 	return l
 }
 
+// subresource records a URL the document loads, if it resolves to http
+// or https.
+func (w *walker) subresource(ref, element string, blockable bool) {
+	if len(w.p.Subresources) >= MaxSubresources {
+		return
+	}
+	abs, scheme := w.resolve(ref)
+	if abs == "" || (scheme != "http" && scheme != "https") {
+		return
+	}
+	w.p.Subresources = append(w.p.Subresources, Subresource{URL: abs, Element: element, Blockable: blockable})
+}
+
 func (w *walker) image(n *html.Node, st ctxState) {
-	src, _ := attr(n, "src")
+	src, hasSrc := attr(n, "src")
 	abs, _ := w.resolve(src)
+	if hasSrc {
+		w.subresource(src, SubImage, false)
+	}
 	alt, hasAlt := attr(n, "alt")
 	img := Image{Src: abs, Alt: collapse(alt), HasAlt: hasAlt, InLink: st.link > 0}
 	img.Srcset, _ = attr(n, "srcset")

@@ -219,3 +219,48 @@ func TestScriptsAndAppRoot(t *testing.T) {
 	p = mustParse(t, "http://h/", `<html><body><div id="content"></div></body></html>`)
 	assert.Empty(t, p.AppRoot)
 }
+func TestSubresources(t *testing.T) {
+	doc := `<!DOCTYPE html><html><head>
+<link rel="stylesheet" href="http://cdn.test/a.css">
+<link rel="icon" href="http://cdn.test/favicon.ico">
+<script src="/app.js"></script>
+<script type="application/ld+json">{}</script>
+<script>inline()</script>
+</head><body>
+<img src="http://cdn.test/i.png" alt="">
+<img alt="no source">
+<iframe src="http://frame.test/"></iframe>
+<object data="http://cdn.test/o.swf"></object>
+<embed src="//cdn.test/e.swf">
+<video src="http://cdn.test/v.mp4"><source src="http://cdn.test/v.webm"><track src="http://cdn.test/t.vtt"></video>
+<picture><source srcset="http://cdn.test/p.webp"><img src="https://cdn.test/p.png" alt=""></picture>
+<script src="javascript:void(0)"></script>
+<a href="http://cdn.test/link">a link is not a subresource</a>
+</body></html>`
+	p := mustParse(t, "https://h.test/page", doc)
+	var got []string
+	for _, s := range p.Subresources {
+		b := "upgradeable"
+		if s.Blockable {
+			b = "blockable"
+		}
+		got = append(got, s.Element+" "+s.URL+" "+b)
+	}
+	assert.Equal(t, []string{
+		"stylesheet http://cdn.test/a.css blockable",
+		"script https://h.test/app.js blockable",
+		"img http://cdn.test/i.png upgradeable",
+		"iframe http://frame.test/ blockable",
+		"object http://cdn.test/o.swf blockable",
+		"embed https://cdn.test/e.swf blockable",
+		"video http://cdn.test/v.mp4 upgradeable",
+		"source http://cdn.test/v.webm upgradeable",
+		"track http://cdn.test/t.vtt blockable",
+		"img https://cdn.test/p.png upgradeable",
+	}, got)
+
+	// A page without subresources has none, and the list is capped.
+	assert.Empty(t, mustParse(t, "https://h.test/", "<p>text</p>").Subresources)
+	many := strings.Repeat(`<script src="/x.js"></script>`, MaxSubresources+5)
+	assert.Len(t, mustParse(t, "https://h.test/", many).Subresources, MaxSubresources)
+}

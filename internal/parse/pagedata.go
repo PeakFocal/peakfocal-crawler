@@ -68,6 +68,14 @@ type PageData struct {
 
 	StructuredData []StructuredBlock `json:"structured_data,omitempty"`
 
+	// Subresources are the URLs the document loads as it is shown:
+	// scripts, stylesheets, frames, embedded objects, images, media and
+	// text tracks, resolved, http and https only, in document order and
+	// capped at MaxSubresources. Blockable follows the W3C Mixed Content
+	// categories: images, audio and video are upgradeable, the rest
+	// blockable.
+	Subresources []Subresource `json:"subresources,omitempty"`
+
 	// WordCount counts whitespace-separated words of visible text.
 	WordCount int `json:"word_count"`
 	// ContentHash is the xxhash64, hex, of the visible text with
@@ -158,6 +166,34 @@ type Image struct {
 	Srcset  string `json:"srcset,omitempty"`
 	Loading string `json:"loading,omitempty"`
 	InLink  bool   `json:"in_link,omitempty"`
+}
+
+// MaxSubresources caps PageData.Subresources.
+const MaxSubresources = 500
+
+// Subresource elements.
+const (
+	SubScript     = "script"
+	SubStylesheet = "stylesheet"
+	SubIframe     = "iframe"
+	SubFrame      = "frame"
+	SubObject     = "object"
+	SubEmbed      = "embed"
+	SubImage      = "img"
+	SubAudio      = "audio"
+	SubVideo      = "video"
+	SubSource     = "source"
+	SubTrack      = "track"
+)
+
+// Subresource is one URL a document loads (W3C Mixed Content, section 3).
+type Subresource struct {
+	URL     string `json:"url"`     // resolved
+	Element string `json:"element"` // one of the Sub* names
+	// Blockable is false for upgradeable content (an image, audio or
+	// video source), which browsers upgrade to https themselves; mixed
+	// blockable content is blocked.
+	Blockable bool `json:"blockable"`
 }
 
 // Hreflang is one <link rel="alternate" hreflang> annotation.
