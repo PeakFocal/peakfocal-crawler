@@ -16,8 +16,10 @@ import (
 // reach the database as SQL text; every value is a bound parameter.
 type viewDef struct {
 	from string
-	ids  []string // unique row key, appended to every ORDER BY
-	cols map[string]string
+	// where is a fixed condition every query of the view adds.
+	where string
+	ids   []string // unique row key, appended to every ORDER BY
+	cols  map[string]string
 }
 
 // isBool reports whether a field type is stored as a 0/1 integer.
@@ -121,7 +123,10 @@ func viewDefs(v query.View) (viewDef, bool) {
 	case query.ViewFindings:
 		return viewDef{
 			from: `findings f`,
-			ids:  []string{"f.id"},
+			// A finding emptied by a re-run or an analysis pass in
+			// progress names no URLs and is not shown.
+			where: "f.url_count > 0",
+			ids:   []string{"f.id"},
 			cols: map[string]string{
 				"id": "f.id", "rule_id": "f.rule_id", "category": "f.category", "severity": "f.severity",
 				"kind": "f.kind", "observed": "f.observed", "url_count": "f.url_count", "confidence": "f.confidence",
@@ -294,6 +299,9 @@ func buildQuery(req query.Request) (built, error) {
 	}
 
 	var where []string
+	if def.where != "" {
+		where = append(where, def.where)
+	}
 	var args []any
 	for _, c := range req.Filter.Conds {
 		expr, err := col(c.Field)

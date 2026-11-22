@@ -10,6 +10,8 @@ import (
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+
+	"github.com/cnu/sitewise/internal/query"
 )
 
 func spec(id, sev string) FindingSpec {
@@ -80,7 +82,7 @@ func TestPageFindingsInlineAndReplaced(t *testing.T) {
 	f, err = s.FindingByID(ctx, got[0].ID)
 	require.NoError(t, err)
 	assert.Equal(t, 2, f.URLCount, "idempotent")
-	assert.Equal(t, []string{"TITLE_MISSING"}, ruleIDs(t, s, FindingQuery{}), "a finding left without URLs is deleted")
+	assert.Equal(t, []string{"TITLE_MISSING"}, ruleIDs(t, s, FindingQuery{}), "a finding left without URLs is not listed")
 
 	// A fixed page drops out; the remaining URL's observation is used.
 	save(ids[0])
@@ -92,6 +94,35 @@ func TestPageFindingsInlineAndReplaced(t *testing.T) {
 	// A Result without Findings leaves findings alone.
 	require.NoError(t, w.Exec(ctx, Result{URLID: ids[1], State: StateDone}))
 	assert.Equal(t, []string{"TITLE_MISSING"}, ruleIDs(t, s, FindingQuery{}))
+}
+
+// TestInlineIDsAreStable: a page finding that loses its only URL and gains
+// one again keeps its id.
+func TestInlineIDsAreStable(t *testing.T) {
+	s, w, _ := newStore(t)
+	ctx := context.Background()
+	ids := seedURLs(t, s, w, "http://h/a")
+	save := func(hits ...RuleHits) {
+		require.NoError(t, w.Exec(ctx, Result{URLID: ids[0], State: StateDone, Findings: &PageFindings{Rules: []string{"NOINDEX"}, Hits: hits}}))
+	}
+	save(RuleHits{Spec: spec("NOINDEX", "notice"), Hits: []FindingHit{hit(ids[0], "x")}})
+	rows, _, err := s.Findings(ctx, FindingQuery{Limit: 1})
+	require.NoError(t, err)
+	save()
+	assert.Empty(t, ruleIDs(t, s, FindingQuery{}))
+	_, err = s.FindingByID(ctx, rows[0].ID)
+	require.ErrorIs(t, err, ErrNotFound)
+	save(RuleHits{Spec: spec("NOINDEX", "notice"), Hits: []FindingHit{hit(ids[0], "x")}})
+	again, _, err := s.Findings(ctx, FindingQuery{Limit: 1})
+	require.NoError(t, err)
+	assert.Equal(t, rows[0].ID, again[0].ID)
+	res, err := s.Query(ctx, query.Request{View: query.ViewFindings, Fields: []string{"id"}, CountTotal: true})
+	require.NoError(t, err)
+	assert.EqualValues(t, 1, res.Total)
+	save()
+	res, err = s.Query(ctx, query.Request{View: query.ViewFindings, Fields: []string{"id"}, CountTotal: true})
+	require.NoError(t, err)
+	assert.Zero(t, res.Total, "the findings view hides an emptied finding too")
 }
 
 func TestSiteFindingsAndRefresh(t *testing.T) {

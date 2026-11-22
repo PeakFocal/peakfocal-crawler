@@ -149,7 +149,8 @@ func savePageFindings(ctx context.Context, tx *sql.Tx, urlID int64, p *PageFindi
 }
 
 // clearURLFindings removes a URL from the findings of the given rules,
-// fixing their counts and dropping findings left without URLs.
+// fixing their counts and wording (a finding left without URLs is hidden
+// until RefreshFindings deletes it).
 func clearURLFindings(ctx context.Context, tx *sql.Tx, urlID int64, rules []string) error {
 	args := []any{urlID}
 	for _, r := range rules {
@@ -263,13 +264,11 @@ func addHits(ctx context.Context, tx *sql.Tx, s FindingSpec, hits []FindingHit) 
 	return nil
 }
 
-// fixFinding deletes a finding left without URLs and words its
-// observation: the URL's own for one URL, the rule title with the count
-// for several.
+// fixFinding words a finding's observation after a URL left it: the
+// URL's own for one URL, the rule title with the count for several. A
+// finding left without URLs stays, hidden from readers, so it keeps its
+// id if the rule fires again; RefreshFindings deletes it.
 func fixFinding(ctx context.Context, tx *sql.Tx, id int64) error {
-	if _, err := tx.ExecContext(ctx, "DELETE FROM findings WHERE id = ? AND url_count <= 0", id); err != nil {
-		return fmt.Errorf("finding %d: %w", id, err)
-	}
 	if _, err := tx.ExecContext(ctx, "UPDATE findings SET observed = "+observedSQL("url_count")+" WHERE id = ?", id); err != nil {
 		return fmt.Errorf("finding %d: observed: %w", id, err)
 	}
