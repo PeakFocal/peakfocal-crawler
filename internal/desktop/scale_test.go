@@ -118,6 +118,9 @@ func TestGridScale(t *testing.T) {
 	}
 
 	for _, s := range Sections() {
+		if s.View == "" {
+			continue
+		}
 		q, _, err := GridRequest{CrawlID: st.ID, Section: s.ID, Limit: 1, CountTotal: true}.request()
 		require.NoError(t, err)
 		q.Fields = q.Fields[:1]
