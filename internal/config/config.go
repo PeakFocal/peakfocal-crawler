@@ -120,6 +120,7 @@ type CrawlConfig struct {
 	Render  Render        `toml:"render" json:"render"`
 	Store   StoreOptions  `toml:"store" json:"store"`
 	Rules   RulesConfig   `toml:"rules" json:"rules"`
+	Agent   Agent         `toml:"agent" json:"agent"`
 	// Analysis tunes the cross-URL pass run when a crawl ends.
 	Analysis Analysis `toml:"analysis" json:"analysis"`
 }
@@ -224,6 +225,20 @@ type StoreOptions struct {
 	Markdown     bool `toml:"markdown" json:"markdown"`
 }
 
+// Agent configures the agent-native checks that cost extra requests
+// (handoff section 9). Both are on by default; each request they make goes
+// through robots.txt, the network policy, the host's concurrency slot and
+// the rate cap like any other, and none counts toward max_urls.
+type Agent struct {
+	// MarkdownProbe asks each internal HTML page again with Accept:
+	// text/markdown, fetches a declared Markdown alternate and otherwise
+	// looks for a .md twin (G4, G5).
+	MarkdownProbe bool `toml:"markdown_probe" json:"markdown_probe"`
+	// LLMsTxt fetches /llms.txt of the start host and queues the URLs it
+	// lists (G10).
+	LLMsTxt bool `toml:"llms_txt" json:"llms_txt"`
+}
+
 // RulesConfig overrides rule thresholds ("RULE_ID.threshold" = value) and
 // disables rules by id.
 type RulesConfig struct {
@@ -253,6 +268,8 @@ func Default() CrawlConfig {
 			IdleWait: Duration(500 * time.Millisecond), WaitCap: Duration(5 * time.Second), Timeout: Duration(30 * time.Second),
 		},
 		Analysis: Analysis{NearDuplicateDistance: 3},
+		Store:    StoreOptions{Markdown: true},
+		Agent:    Agent{MarkdownProbe: true, LLMsTxt: true},
 	}
 }
 

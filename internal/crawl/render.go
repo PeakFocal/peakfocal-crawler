@@ -191,6 +191,7 @@ func (e *Engine) renderPage(ctx context.Context, job *renderJob) bool {
 	hdrs := e.normalizeAll(page.HeaderCanonicals)
 	res.RenderState = store.RenderRendered
 	res.Rendered = e.fields(store.SourceRendered, page, job.resp, dirs, heads, hdrs)
+	renderedAgentFacts(res, rr)
 	e.children(res, store.SourceRendered, page, job.disc, true)
 	for _, c := range heads {
 		job.disc.add(c, ViaCanonical)

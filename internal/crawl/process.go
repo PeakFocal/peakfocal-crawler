@@ -228,6 +228,12 @@ func (e *Engine) process(ctx context.Context, cl store.Claimed) (store.Op, store
 		res.Raw = e.fields(store.SourceRaw, page, resp, dirs, heads, hdrs)
 		ok2xx := resp.StatusCode >= 200 && resp.StatusCode < 300
 		e.children(res, store.SourceRaw, page, disc, ok2xx)
+		if ok2xx {
+			e.agentFacts(ctx, res, cl, u, resp, page)
+			if ctx.Err() != nil {
+				return nil, "", nil
+			}
+		}
 		if ok2xx && e.shouldRender(page, resp) {
 			job = &renderJob{res: res, page: page, resp: resp, u: u, disc: disc, heads: heads}
 		}
@@ -566,6 +572,7 @@ func (e *Engine) fetchRobots(ctx context.Context, robotsURL string) (int, []byte
 			break
 		}
 	}
+	e.saveRobots(ctx, robotsURL, status, body, err)
 	return status, body, err
 }
 

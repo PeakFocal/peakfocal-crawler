@@ -54,7 +54,13 @@ func (e *Engine) seed(ctx context.Context) error {
 		if err != nil {
 			return fmt.Errorf("seed: %w", err)
 		}
-		return e.readSitemaps(ctx, rf.Sitemaps, false)
+		if err := e.readSitemaps(ctx, rf.Sitemaps, false); err != nil {
+			return err
+		}
+		if e.cfg.Agent.LLMsTxt && e.request.Load() == reqNone {
+			return e.fetchLLMsTxt(ctx, start)
+		}
+		return nil
 	case config.ModeList:
 		var seeds []*url.URL
 		for _, s := range e.cfg.URLs {

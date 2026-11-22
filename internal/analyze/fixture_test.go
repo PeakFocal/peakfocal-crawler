@@ -152,7 +152,8 @@ func TestFixtureAnalysis(t *testing.T) {
 	assert.False(t, c.url(t, u("/")).Orphan, "the start URL is never an orphan")
 	assert.True(t, c.url(t, u("/canonical/chain-b")).Orphan, "reached only as a canonical target, linked from nowhere")
 	assert.False(t, c.url(t, u("/redirect/final")).Orphan, "a redirect target is reached through its redirect")
-	assert.Equal(t, int64(2), sumOrphans(t, c))
+	assert.True(t, c.url(t, u("/markdown/negotiated.md")).Orphan, "reached only through llms.txt, linked from no page")
+	assert.Equal(t, int64(3), sumOrphans(t, c))
 
 	// A4: the sitemap-only page is listed but was never found by crawling.
 	sm := c.rows(t, query.ViewSitemap, []string{"loc", "url_state"}, "loc="+u("/orphan/in-sitemap-only"))

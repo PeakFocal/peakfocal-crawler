@@ -125,6 +125,10 @@ type Engine struct {
 	limiter *rate.Limiter
 	hosts   *hosts
 	zenc    *zstd.Encoder
+	// zmd compresses extracted and served Markdown; twins counts .md
+	// twin probes per host (Phase 3).
+	zmd   *zstd.Encoder
+	twins *twinStats
 	// rules runs the page rules on each result before it is written.
 	rules *rules.Runner
 
@@ -235,6 +239,13 @@ func New(opts Options) (*Engine, error) {
 			return nil, fmt.Errorf("crawl: zstd: %w", err)
 		}
 	}
+	e.twins = newTwinStats()
+	if cfg.Store.Markdown || cfg.Agent.MarkdownProbe {
+		e.zmd, err = zstd.NewWriter(nil, zstd.WithEncoderConcurrency(1))
+		if err != nil {
+			return nil, fmt.Errorf("crawl: zstd: %w", err)
+		}
+	}
 	if cfg.Render.Mode != config.RenderOff {
 		e.zrender, err = zstd.NewWriter(nil, zstd.WithEncoderConcurrency(1))
 		if err != nil {
@@ -252,6 +263,9 @@ func (e *Engine) Close() {
 	}
 	if e.zrender != nil {
 		_ = e.zrender.Close()
+	}
+	if e.zmd != nil {
+		_ = e.zmd.Close()
 	}
 }
 
@@ -399,6 +413,9 @@ func (e *Engine) Run(ctx context.Context) (Outcome, error) {
 		})
 	}
 
+	// llmsQueued: the URLs listed in llms.txt were queued once the
+	// frontier ran dry (spider mode, Phase 3).
+	llmsQueued := !e.follow || !e.cfg.Agent.LLMsTxt
 	inflight := map[int64]int{} // claimed and not finished: id -> depth
 	var pending []store.Claimed // claimed, not yet handed to a worker
 	var requeue []int64
@@ -485,6 +502,12 @@ loop:
 			}
 			if len(inflight) == 0 {
 				switch {
+				case res.MinDepth < 0 && !llmsQueued:
+					llmsQueued = true
+					if err := e.queueLLMsLinks(context.WithoutCancel(ctx)); err != nil {
+						e.setFatal(err)
+					}
+					continue
 				case res.MinDepth < 0:
 					break loop
 				case res.NextAt > 0:
