@@ -22,6 +22,7 @@ import (
 	"github.com/cnu/sitewise/internal/fixturesite"
 	"github.com/cnu/sitewise/internal/netpolicy"
 	"github.com/cnu/sitewise/internal/query"
+	"github.com/cnu/sitewise/internal/rules"
 	"github.com/cnu/sitewise/internal/store"
 )
 
@@ -226,7 +227,7 @@ func TestCancelStopsWithinTwoSeconds(t *testing.T) {
 	site := fixturesite.NewServer(t, &fixturesite.Options{HangDelay: time.Minute, GeneratedPages: 10})
 	c := fixtureConfig(site)
 	c.Mode, c.StartURL = config.ModeList, ""
-	c.URLs = []string{site.URL + "/slow/hang", site.URL + "/gen/0", site.URL + "/gen/1"}
+	c.URLs = []string{site.URL + "/slow/hang", site.URL + "/gen/0", site.URL + "/status/404"}
 	c.Limits.RequestTimeout = config.Duration(time.Minute)
 	h := newHarness(t, c)
 	ctx, cancel := context.WithCancel(t.Context())
@@ -251,6 +252,19 @@ func TestCancelStopsWithinTwoSeconds(t *testing.T) {
 	t.Logf("cancelled with a request in flight in %s", elapsed)
 	row := h.url(t, site.URL+"/slow/hang")
 	assert.Equal(t, store.StateQueued, row.State, "the interrupted URL goes back to the queue")
+
+	// Inline checks: page findings were written with the results while
+	// the crawl ran; site rules wait for the analysis pass, which a
+	// cancelled run never reaches.
+	got := ruleURLs(t, h)
+	assert.Contains(t, got["CLIENT_ERROR_4XX"], site.URL+"/status/404")
+	cat, err := rules.Default()
+	require.NoError(t, err)
+	for id := range got {
+		r, ok := cat.Get(id)
+		require.True(t, ok, id)
+		assert.Equal(t, rules.ScopePage, r.Meta().Scope, "%s: no site rule has run", id)
+	}
 }
 
 func TestPauseResumeAndStop(t *testing.T) {
