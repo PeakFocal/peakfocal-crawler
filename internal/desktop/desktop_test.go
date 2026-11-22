@@ -307,10 +307,13 @@ func TestCounts(t *testing.T) {
 	assert.Equal(t, int64(42), got["all"])
 	assert.Equal(t, int64(42), got["issues"], "issues count the deterministic findings")
 	assert.NotContains(t, got, "structure", "screens not built yet have no count")
-	for _, q := range svc.rows {
-		assert.True(t, q.CountTotal)
-		assert.Equal(t, 1, q.Limit)
-		assert.Len(t, q.Fields, 1, "a count fetches one column")
+	assert.Empty(t, svc.rows, "counts never read rows")
+	views := map[query.View]int{}
+	for _, v := range svc.counts {
+		views[v]++
+	}
+	for v, n := range views {
+		assert.Equal(t, 1, n, "the sections of view %s are counted in one call", v)
 	}
 	svc.rowsErr = service.ErrNotFound
 	_, err = NewDataAPI(a).Counts(t.Context(), "gone")

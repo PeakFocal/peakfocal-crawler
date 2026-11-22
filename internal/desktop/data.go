@@ -206,28 +206,57 @@ type SectionCount struct {
 	Count int64  `json:"count"`
 }
 
-// Counts returns the row count of every section that shows one. Each is
-// one counting query in the service; the interface asks again on
-// throttled change events, not per scroll.
+// Counts returns the row count of every section that shows one. The
+// sections of one view are counted together in one pass over it
+// (service Counts); the interface asks again on throttled change
+// events, not per scroll.
 func (d *DataAPI) Counts(ctx context.Context, id service.CrawlID) ([]SectionCount, error) {
-	var out []SectionCount
+	type group struct {
+		ids     []string
+		filters []query.Filter
+	}
+	var order []query.View
+	groups := map[query.View]*group{}
 	for _, s := range Sections() {
 		if s.Pending && s.ID != "issues" {
 			continue
 		}
-		q, _, err := GridRequest{CrawlID: id, Section: s.ID, Limit: 1, CountTotal: true}.request()
+		q, _, err := GridRequest{CrawlID: id, Section: s.ID, Limit: 1}.request()
 		if err != nil {
 			return nil, err
 		}
-		q.Fields = q.Fields[:1]
-		res, err := d.app.svc.Rows(ctx, id, q)
+		g := groups[q.View]
+		if g == nil {
+			g = &group{}
+			groups[q.View] = g
+			order = append(order, q.View)
+		}
+		g.ids = append(g.ids, s.ID)
+		g.filters = append(g.filters, q.Filter)
+	}
+	byID := map[string]int64{}
+	for _, v := range order {
+		g := groups[v]
+		n, err := d.app.svc.Counts(ctx, id, v, g.filters)
 		switch {
 		case err == nil:
-			out = append(out, SectionCount{ID: s.ID, Count: res.Total})
+			for i, sid := range g.ids {
+				byID[sid] = n[i]
+			}
 		case errors.Is(err, service.ErrNotFound) || ctx.Err() != nil:
 			return nil, fmt.Errorf("counts: %w", err)
 		default:
-			out = append(out, SectionCount{ID: s.ID, Count: -1})
+			// A view this crawl file does not fill (an older schema):
+			// its sections show no count.
+			for _, sid := range g.ids {
+				byID[sid] = -1
+			}
+		}
+	}
+	out := make([]SectionCount, 0, len(byID))
+	for _, s := range Sections() {
+		if n, ok := byID[s.ID]; ok {
+			out = append(out, SectionCount{ID: s.ID, Count: n})
 		}
 	}
 	return out, nil

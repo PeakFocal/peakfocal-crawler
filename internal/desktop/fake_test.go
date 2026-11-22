@@ -72,6 +72,7 @@ type fakeService struct {
 	service.Unimplemented
 	mu       sync.Mutex
 	rows     []query.Request
+	counts   []query.View
 	result   query.Result
 	rowsErr  error
 	status   service.Status
@@ -102,6 +103,25 @@ func (f *fakeService) Rows(_ context.Context, _ service.CrawlID, q query.Request
 	}
 	f.rows = append(f.rows, q)
 	return f.result, f.rowsErr
+}
+
+func (f *fakeService) Counts(_ context.Context, _ service.CrawlID, v query.View, filters []query.Filter) ([]int64, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	for _, flt := range filters {
+		if _, err := (query.Request{View: v, Filter: flt}).Validate(); err != nil {
+			return nil, fmt.Errorf("%w: %w", service.ErrInvalid, err)
+		}
+	}
+	f.counts = append(f.counts, v)
+	if f.rowsErr != nil {
+		return nil, f.rowsErr
+	}
+	out := make([]int64, len(filters))
+	for i := range out {
+		out[i] = f.result.Total
+	}
+	return out, nil
 }
 
 func (f *fakeService) Status(context.Context, service.CrawlID) (service.Status, error) {
