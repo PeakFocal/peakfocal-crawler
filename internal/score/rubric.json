@@ -4,7 +4,7 @@
   "status": "proposed",
   "status_note": "Proposed, pending owner approval",
   "min_coverage": 0.5,
-  "min_category_coverage": 0.3,
+  "min_category_coverage": 0.2,
   "categories": [
     {
       "id": "ai_crawler_access",

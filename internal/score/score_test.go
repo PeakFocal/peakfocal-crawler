@@ -198,17 +198,38 @@ func TestWithheld(t *testing.T) {
 	assert.Nil(t, res.Score)
 	assert.Contains(t, res.Withheld, "incomplete")
 	// A category below its minimum coverage is withheld while the
-	// others still give a score.
+	// others still give a score (with a stricter minimum than the
+	// default, which lets the raw-HTML checks alone give a score).
+	r2, err := Default()
+	require.NoError(t, err)
+	r2.MinCategoryCoverage = 0.3
 	f = allFacts()
 	for _, p := range []string{PopRendered, PopAccessibility, PopMarkdown, PopHTTPS} {
 		f.Populations[p] = 0
 	}
-	res = Compute(r, f, nil)
+	res = Compute(r2, f, nil)
 	ex := res.Categories[1]
 	require.Equal(t, "content_extractability", ex.ID)
 	assert.Nil(t, ex.Score)
 	assert.Contains(t, ex.Withheld, "too few")
 	require.NotNil(t, res.Score)
+	// The default minimum shows it, from the raw-HTML checks, with their
+	// coverage.
+	res = Compute(r, f, nil)
+	require.NotNil(t, res.Categories[1].Score)
+	assert.Less(t, res.Categories[1].Coverage, 0.3)
+}
+
+func TestGainUsesUnroundedPoints(t *testing.T) {
+	// 1 of 300 pages: 5 * (1 - 1/300) = 4.98333, rounded 4.98.
+	f := allFacts()
+	f.Populations[PopHTMLPages] = 300
+	res := Compute(rubric(t), f, []FindingCount{det("USAGE_PREF_HEADER_UNRECOGNISED", 1)})
+	ck, ok := res.Check("USAGE_PREF_HEADER_UNRECOGNISED")
+	require.True(t, ok)
+	assert.Equal(t, StatusPartial, ck.Status)
+	assert.InDelta(t, 4.98, ck.Earned, 1e-9)
+	assert.Positive(t, ck.Gain)
 }
 
 func TestPrioritise(t *testing.T) {
