@@ -277,6 +277,12 @@ func (l *Local) RerunRules(ctx context.Context, id CrawlID, req RulesRequest) (R
 	}
 	h.mu.Lock()
 	h.cfg.Rules = rc
+	// A later Resume builds a new engine, so its inline rules use the new
+	// settings.
+	if h.eng != nil && !h.running {
+		h.eng.Close()
+		h.eng = nil
+	}
 	h.mu.Unlock()
 	_, total, err := h.st.Findings(ctx, store.FindingQuery{})
 	if err != nil {
