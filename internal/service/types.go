@@ -468,7 +468,10 @@ type InstallRequest struct {
 // AIAccessRequest asks for the AI access audit of a crawl.
 type AIAccessRequest struct {
 	// AgentsFile replaces the AI user-agent list (default: the list named
-	// by the environment, the user's copy, or the embedded one).
+	// by the environment, the user's copy, or the embedded one). It is a
+	// path on this machine, read by the service: only the local operator
+	// may set it (the CLI does); a remote interface such as MCP must not
+	// pass it through from a client.
 	AgentsFile string `json:"agents_file,omitempty"`
 	// MaxPaths caps the crawled paths evaluated per agent besides the
 	// root; 0 means DefaultAIAccessPaths.

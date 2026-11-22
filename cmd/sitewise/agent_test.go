@@ -85,6 +85,10 @@ func TestAgentCommands(t *testing.T) {
 	assert.Equal(t, exitUsage, code)
 }
 
+func TestCleanRemovesControlCharacters(t *testing.T) {
+	assert.Equal(t, "a [31m b c", clean("a\x1b[31m\tb\nc\x7f"))
+}
+
 func TestCrawlAgentFlags(t *testing.T) {
 	site := fixturesite.NewServer(t, &fixturesite.Options{SlowDelay: 50 * time.Millisecond, OversizeBytes: 300 << 10})
 	file := filepath.Join(t.TempDir(), "off.sitewise")

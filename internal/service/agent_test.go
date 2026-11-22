@@ -104,6 +104,9 @@ func testAgentRepresentations(t *testing.T, l *Local, id CrawlID, b string) {
 	js, err := json.Marshal(small.Record)
 	require.NoError(t, err)
 	assert.LessOrEqual(t, len(js), 6000)
+	tiny, err := l.Page(ctx, id, PageRequest{URL: b + "/", MaxBytes: 300})
+	require.NoError(t, err)
+	assert.True(t, tiny.Record.Truncated, "a record that cannot fit still says it was cut")
 }
 
 func testAIAccessReport(t *testing.T, l *Local, id CrawlID, b string) {

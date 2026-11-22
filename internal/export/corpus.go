@@ -12,6 +12,7 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"time"
 
@@ -131,6 +132,7 @@ func MarkdownCorpus(ctx context.Context, st *store.Store, dir string, overwrite 
 	}
 	defer dec.Close()
 	res := Result{Path: dir}
+	used := map[string]bool{}
 	err = st.EachMarkdownPage(ctx, func(p store.MarkdownPage) error {
 		if err := ctx.Err(); err != nil {
 			return fmt.Errorf("export: %w", err)
@@ -159,7 +161,14 @@ func MarkdownCorpus(ctx context.Context, st *store.Store, dir string, overwrite 
 		if len(body) > 0 && body[len(body)-1] != '\n' {
 			b.WriteByte('\n')
 		}
-		path := filepath.Join(dir, CorpusFileName(p.URL))
+		// Two URLs whose slugs and 32-bit hashes collide get numbered
+		// names, in URL order, so no page overwrites another.
+		name := CorpusFileName(p.URL)
+		for n := 2; used[name]; n++ {
+			name = strings.TrimSuffix(CorpusFileName(p.URL), ".md") + "-" + strconv.Itoa(n) + ".md"
+		}
+		used[name] = true
+		path := filepath.Join(dir, name)
 		r, err := ToFileWith(ctx, path, true, func(_ context.Context, w io.Writer) (int64, error) {
 			_, err := w.Write(b.Bytes())
 			return 1, err

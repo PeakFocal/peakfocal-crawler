@@ -257,6 +257,7 @@ func fitRecord(rec *PageRecord, maxBytes int) {
 		return len(b)
 	}
 	trimmed := false
+trim:
 	for size() > maxBytes {
 		switch {
 		case len(rec.StructuredData) > 0:
@@ -274,7 +275,7 @@ func fitRecord(rec *PageRecord, maxBytes int) {
 		case rec.Agent != nil && rec.Agent.Accessibility != nil && len(rec.Agent.Accessibility.Issues) > 0:
 			rec.Agent.Accessibility.Issues = nil
 		default:
-			return
+			break trim
 		}
 		trimmed = true
 	}

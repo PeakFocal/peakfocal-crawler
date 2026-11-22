@@ -9,6 +9,7 @@ import (
 	"strconv"
 	"strings"
 	"text/tabwriter"
+	"unicode"
 
 	"github.com/spf13/cobra"
 
@@ -102,7 +103,7 @@ func printAIAccess(out io.Writer, file string, rep service.AIAccessReport) error
 				if a.PathsChecked > 0 {
 					paths = fmt.Sprintf("%d of %d paths blocked", a.PathsBlocked, a.PathsChecked)
 				}
-				_, _ = fmt.Fprintf(tw, "    %s\t%s\t%s\t%s\t%s\t%s\n", a.Token, a.Vendor, root, group, oneLine(a.RootRule), paths)
+				_, _ = fmt.Fprintf(tw, "    %s\t%s\t%s\t%s\t%s\t%s\n", clean(a.Token), clean(a.Vendor), root, group, clean(a.RootRule), paths)
 			}
 			if err := tw.Flush(); err != nil {
 				return fmt.Errorf("write: %w", err)
@@ -204,8 +205,26 @@ func (e *errWriter) Write(p []byte) (int, error) {
 	return n, err
 }
 
+// printf writes like fmt.Fprintf; string arguments, which may come from
+// the crawled site, are put on one line with control characters removed,
+// so a site cannot drive the terminal.
 func (e *errWriter) printf(format string, args ...any) {
+	for i, a := range args {
+		if s, ok := a.(string); ok {
+			args[i] = clean(s)
+		}
+	}
 	_, _ = fmt.Fprintf(e, format, args...)
+}
+
+// clean removes control characters and collapses white space.
+func clean(s string) string {
+	return oneLine(strings.Map(func(r rune) rune {
+		if unicode.IsControl(r) || r == 0x7f {
+			return ' '
+		}
+		return r
+	}, s))
 }
 
 func newLLMsTxtCmd(opts *globalOptions) *cobra.Command {
