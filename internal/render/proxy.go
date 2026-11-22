@@ -77,8 +77,9 @@ func startProxy(policy *netpolicy.Policy, log *slog.Logger) (*policyProxy, error
 // URL is the proxy address for --proxy-server.
 func (p *policyProxy) URL() string { return "http://" + p.ln.Addr().String() }
 
-// track registers open tunnel ends; it refuses them once the proxy is
-// closing.
+// track registers the ends of a new tunnel and counts its goroutine in
+// wg, under the same lock Close takes, so a tunnel either starts before
+// Close waits or not at all.
 func (p *policyProxy) track(cs ...net.Conn) bool {
 	p.connMu.Lock()
 	defer p.connMu.Unlock()
@@ -88,6 +89,7 @@ func (p *policyProxy) track(cs ...net.Conn) bool {
 	for _, c := range cs {
 		p.conns[c] = struct{}{}
 	}
+	p.wg.Add(1)
 	return true
 }
 
@@ -255,7 +257,8 @@ func (p *policyProxy) connect(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
-	p.wg.Go(func() {
+	go func() {
+		defer p.wg.Done()
 		done := make(chan struct{}, 2)
 		go func() { _, _ = io.Copy(upstream, client); done <- struct{}{} }()
 		go func() { _, _ = io.Copy(client, upstream); done <- struct{}{} }()
@@ -264,7 +267,7 @@ func (p *policyProxy) connect(w http.ResponseWriter, r *http.Request) {
 		_ = upstream.Close()
 		<-done
 		p.untrack(client, upstream)
-	})
+	}()
 }
 
 func withPort(host, scheme string) string {
