@@ -19,7 +19,9 @@ func newDiffCmd(opts *globalOptions) *cobra.Command {
 			"rule and URL: new, resolved, unchanged, and not rechecked (the after crawl did not fetch the URL or did\n" +
 			"not run the rule, so whether it is fixed is unknown). Inferred (LLM) assessments are never compared.\n" +
 			"--format md (default) or json (also --json). With --fail-on-new the command exits with code 3 when new\n" +
-			"findings at or above that severity exist.",
+			"findings at or above that severity exist. A pair is resolved only when the after crawl ran the rule on the\n" +
+			"URL (fetched, rule on, page answering 2xx with HTML for page checks, rendered for rendering checks).\n" +
+			"Files made by an older build must be opened read-write once first (for example 'findings <file> --rerun').",
 		Args: usageArgs(cobra.ExactArgs(2)),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			if format != "md" && format != "json" {

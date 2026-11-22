@@ -10,6 +10,7 @@ import (
 	"fmt"
 	"os"
 	"slices"
+	"strconv"
 	"strings"
 
 	"github.com/cnu/sitewise/internal/config"
@@ -74,8 +75,9 @@ type DiffResult struct {
 	Counts DiffCounts `json:"counts"`
 	// New are in the after file only.
 	New []DiffEntry `json:"new"`
-	// Resolved were in the before file, and the after file checked the
-	// same rule on the same URL and found nothing.
+	// Resolved were in the before file, and the after file ran the same
+	// rule on the same URL (by the conditions in rechecked) and found
+	// nothing.
 	Resolved []DiffEntry `json:"resolved"`
 	// Unchanged are in both (the after file's severity and title).
 	Unchanged []DiffEntry `json:"unchanged"`
@@ -163,12 +165,28 @@ func (f *diffFile) load(ctx context.Context) error {
 	}
 }
 
-// rechecked says whether the after file checked rule on url, and why not.
-func (f *diffFile) rechecked(ctx context.Context, rule, url string) (string, error) {
-	if slices.Contains(f.cfg.Rules.Disabled, rule) {
+// rechecked says why the after crawl cannot have checked rule on url,
+// or "" when it did: a rule turned off, a URL not reached or fetched, a
+// page check on a URL that no longer answers 200 with HTML, a check that
+// needs rendering on a page that was not rendered, or a check whose
+// probe the after crawl turned off. Only then is a missing pair called
+// resolved.
+func (f *diffFile) rechecked(ctx context.Context, e DiffEntry) (string, error) {
+	cfg := f.cfg
+	if slices.Contains(cfg.Rules.Disabled, e.RuleID) {
 		return "the rule was turned off in the after crawl", nil
 	}
-	row, err := f.st.URLByAddress(ctx, url)
+	switch {
+	case strings.HasPrefix(e.RuleID, "MARKDOWN_") && !cfg.Agent.MarkdownProbe:
+		return "the after crawl did not probe for Markdown", nil
+	case strings.HasPrefix(e.RuleID, "LLMS_TXT_") && !cfg.Agent.LLMsTxt:
+		return "the after crawl did not check llms.txt", nil
+	case (e.RuleID == "IMAGE_OVERSIZED" || e.RuleID == "IMAGE_BROKEN") && !cfg.Filters.CheckImages:
+		return "the after crawl did not request images", nil
+	case e.RuleID == "BROKEN_EXTERNAL_LINK" && !cfg.Filters.CheckExternal:
+		return "the after crawl did not check external links", nil
+	}
+	row, err := f.st.URLByAddress(ctx, e.URL)
 	if errors.Is(err, store.ErrNotFound) {
 		return "the after crawl did not reach this URL", nil
 	}
@@ -178,7 +196,36 @@ func (f *diffFile) rechecked(ctx context.Context, rule, url string) (string, err
 	if row.FetchedAt == nil && row.StatusCode == nil {
 		return "the after crawl did not fetch this URL", nil
 	}
+	if needsRender(e) && row.RenderState != store.RenderRendered {
+		return "the after crawl did not render this page", nil
+	}
+	if pageCheck(e) {
+		html := row.ContentType != nil && strings.Contains(strings.ToLower(*row.ContentType), "html")
+		if row.StatusCode == nil || *row.StatusCode < 200 || *row.StatusCode > 299 || !html {
+			status := "no status"
+			if row.StatusCode != nil {
+				status = "status " + strconv.Itoa(*row.StatusCode)
+			}
+			return "in the after crawl the URL did not answer 2xx with HTML (" + status + "), so the page checks did not run on it", nil
+		}
+	}
 	return "", nil
+}
+
+// needsRender reports rules that read the rendered page or its
+// accessibility tree.
+func needsRender(e DiffEntry) bool {
+	return e.Category == rules.CategoryJavaScript || strings.HasPrefix(e.RuleID, "AX_")
+}
+
+// pageCheck reports rules that read a page's HTML, which run only on
+// pages that answer 2xx with HTML.
+func pageCheck(e DiffEntry) bool {
+	switch e.Category {
+	case rules.CategoryOnPage, rules.CategoryImages, rules.CategoryStructuredData, rules.CategoryCanonicalsIntl, rules.CategoryJavaScript:
+		return true
+	}
+	return e.RuleID == "MIXED_CONTENT" || strings.HasPrefix(e.RuleID, "AX_") || strings.HasPrefix(e.RuleID, "MARKDOWN_")
 }
 
 // Diff implements Diffs.
@@ -206,7 +253,7 @@ func (l *Local) Diff(ctx context.Context, req DiffRequest) (DiffResult, error) {
 		if _, ok := after.pairs[k]; ok {
 			continue
 		}
-		reason, err := after.rechecked(ctx, e.RuleID, e.URL)
+		reason, err := after.rechecked(ctx, e)
 		if err != nil {
 			return DiffResult{}, err
 		}

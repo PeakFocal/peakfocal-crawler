@@ -85,7 +85,12 @@ func TestDiff(t *testing.T) {
 	noTitle, longTitle := site.URL+"/onpage/no-title", site.URL+"/onpage/long-title"
 
 	assert.True(t, has(res.Resolved, "TITLE_MISSING", noTitle), "a fixed page resolves its finding")
-	assert.True(t, has(res.Resolved, "TITLE_TOO_LONG", longTitle), "the rule ran on the URL and found nothing")
+	assert.True(t, has(res.NotRechecked, "TITLE_TOO_LONG", longTitle), "a page answering 500 gets no page checks: unknown, not resolved")
+	for _, e := range res.NotRechecked {
+		if e.RuleID == "TITLE_TOO_LONG" {
+			assert.Contains(t, e.Reason, "status 500")
+		}
+	}
 	assert.True(t, has(res.New, "SERVER_ERROR_5XX", longTitle), "a page that now fails is new")
 	assert.False(t, has(res.Unchanged, "TITLE_MISSING", noTitle))
 	assert.NotEmpty(t, res.Unchanged)
@@ -155,4 +160,26 @@ func TestDiffErrors(t *testing.T) {
 	_, err = l.Diff(t.Context(), DiffRequest{Before: filepath.Join(t.TempDir(), "missing.sitewise"), After: "x"})
 	require.ErrorIs(t, err, ErrNotFound)
 	assert.False(t, strings.Contains(err.Error(), "panic"))
+}
+
+func TestDiffRuleConditions(t *testing.T) {
+	for _, c := range []struct {
+		rule   string
+		cat    rules.Category
+		render bool
+		page   bool
+	}{
+		{"TITLE_MISSING", rules.CategoryOnPage, false, true},
+		{"JS_CONSOLE_ERRORS", rules.CategoryJavaScript, true, true},
+		{"AX_UNNAMED_CONTROL", rules.CategoryAIAccess, true, true},
+		{"MARKDOWN_PARITY_GAP", rules.CategoryAIAccess, false, true},
+		{"MIXED_CONTENT", rules.CategoryResponseLinks, false, true},
+		{"CLIENT_ERROR_4XX", rules.CategoryResponseLinks, false, false},
+		{"NOINDEX", rules.CategoryIndexability, false, false},
+		{"ORPHAN_PAGE", rules.CategorySitemaps, false, false},
+	} {
+		e := DiffEntry{RuleID: c.rule, Category: c.cat}
+		assert.Equal(t, c.render, needsRender(e), c.rule)
+		assert.Equal(t, c.page, pageCheck(e), c.rule)
+	}
 }
