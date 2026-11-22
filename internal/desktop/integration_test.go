@@ -102,6 +102,7 @@ func TestCrawlThroughTheDesktopServices(t *testing.T) {
 	src, err := data.Source(t.Context(), id, page, service.RepRaw, 0)
 	require.NoError(t, err)
 	assert.Contains(t, src.Content, "<html", "the raw HTML comes back as text, unchanged")
+	assert.Equal(t, src.Offset+len(src.Content), src.NextOffset)
 	_, err = data.Source(t.Context(), id, page, service.RepMetadata, 0)
 	assert.ErrorIs(t, err, service.ErrInvalid)
 	_, err = data.Details(t.Context(), id, site.URL+"/not-crawled")

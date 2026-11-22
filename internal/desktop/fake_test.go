@@ -76,6 +76,7 @@ type fakeService struct {
 	rowsErr  error
 	status   service.Status
 	watch    chan service.Status
+	watchErr error
 	openErr  map[service.OpenMode]error
 	opened   []service.OpenMode
 	closed   []service.CrawlID
@@ -83,6 +84,7 @@ type fakeService struct {
 	profiles map[string]config.CrawlConfig
 	exported []service.ExportRequest
 	stopErr  error
+	stopFn   func() error
 	exportFn func(ctx context.Context) (service.ExportResult, error)
 }
 
@@ -115,6 +117,9 @@ func (f *fakeService) List(context.Context) ([]service.Status, error) {
 }
 
 func (f *fakeService) Watch(context.Context, service.CrawlID) (<-chan service.Status, error) {
+	if f.watchErr != nil {
+		return nil, f.watchErr
+	}
 	return f.watch, nil
 }
 
@@ -135,7 +140,12 @@ func (f *fakeService) Close(_ context.Context, id service.CrawlID) error {
 	return nil
 }
 
-func (f *fakeService) Stop(context.Context, service.CrawlID) error { return f.stopErr }
+func (f *fakeService) Stop(context.Context, service.CrawlID) error {
+	if f.stopFn != nil {
+		return f.stopFn()
+	}
+	return f.stopErr
+}
 
 func (f *fakeService) DefaultConfig(context.Context) config.CrawlConfig { return config.Default() }
 

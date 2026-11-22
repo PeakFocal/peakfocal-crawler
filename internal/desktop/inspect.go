@@ -102,7 +102,11 @@ type SourceView struct {
 	Offset         int                    `json:"offset"`
 	TotalBytes     int                    `json:"total_bytes"`
 	Truncated      bool                   `json:"truncated"`
-	Unavailable    string                 `json:"unavailable,omitempty"`
+	// NextOffset is where the next slice starts (Offset plus the bytes
+	// of Content as stored, which may differ from its length once
+	// encoded for the interface).
+	NextOffset  int    `json:"next_offset"`
+	Unavailable string `json:"unavailable,omitempty"`
 }
 
 // SourceBytes is how much of a document one Source call returns.
@@ -121,5 +125,5 @@ func (d *DataAPI) Source(ctx context.Context, id service.CrawlID, url string, re
 		return SourceView{}, fmt.Errorf("source: %w", err)
 	}
 	return SourceView{URL: url, Representation: rep, Content: pv.Content, Offset: pv.Offset, TotalBytes: pv.TotalBytes,
-		Truncated: pv.Truncated, Unavailable: pv.Unavailable}, nil
+		Truncated: pv.Truncated, NextOffset: pv.Offset + len(pv.Content), Unavailable: pv.Unavailable}, nil
 }

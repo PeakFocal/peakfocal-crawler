@@ -86,7 +86,12 @@ func (d *DataAPI) Fields(view query.View) ([]query.Field, error) {
 }
 
 // request builds the service query of a grid request.
-func (r GridRequest) request() (query.Request, Section, error) {
+func (r GridRequest) request() (query.Request, Section, error) { return r.build(true) }
+
+// build builds the service query. withInspect adds the section's page-URL
+// field when the visible columns lack it (the inspector needs it); an
+// export leaves it out, so the file has exactly the chosen columns.
+func (r GridRequest) build(withInspect bool) (query.Request, Section, error) {
 	if r.Section == "" {
 		r.Section = "all"
 	}
@@ -128,7 +133,7 @@ func (r GridRequest) request() (query.Request, Section, error) {
 	}
 	// The inspector needs the page URL of a row even when its column is
 	// hidden: it is always fetched, and the interface hides it.
-	if sec.InspectField != "" && !contains(q.Fields, sec.InspectField) {
+	if withInspect && sec.InspectField != "" && !contains(q.Fields, sec.InspectField) {
 		q.Fields = append([]string{sec.InspectField}, q.Fields...)
 	}
 	return q, sec, nil

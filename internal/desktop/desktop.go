@@ -125,13 +125,17 @@ type App struct {
 	interval time.Duration
 	dataDir  string
 
-	mu      sync.Mutex
-	ctx     context.Context
-	cancel  context.CancelFunc
-	watches map[service.CrawlID]context.CancelFunc
+	mu     sync.Mutex
+	ctx    context.Context
+	cancel context.CancelFunc
+	// closed is set by Shutdown: no background work starts afterwards.
+	closed  bool
+	watches map[service.CrawlID]*watcher
 	jobs    map[string]context.CancelFunc
 	jobSeq  int64
-	wg      sync.WaitGroup
+	// stopping marks crawls whose Stop job runs.
+	stopping map[service.CrawlID]bool
+	wg       sync.WaitGroup
 }
 
 // New returns an App. Call Startup before use and Shutdown at exit; the
@@ -160,7 +164,7 @@ func New(opts Options) (*App, error) {
 	ctx, cancel := context.WithCancel(context.Background())
 	return &App{svc: opts.Service, em: opts.Emitter, state: &stateStore{path: path}, log: opts.Logger,
 		interval: opts.StatsInterval, dataDir: opts.DataDir, ctx: ctx, cancel: cancel,
-		watches: map[service.CrawlID]context.CancelFunc{}, jobs: map[string]context.CancelFunc{}}, nil
+		watches: map[service.CrawlID]*watcher{}, jobs: map[string]context.CancelFunc{}, stopping: map[service.CrawlID]bool{}}, nil
 }
 
 // Startup ties the app's background work to ctx (the application's
@@ -170,21 +174,25 @@ func (a *App) Startup(ctx context.Context) {
 	defer a.mu.Unlock()
 	a.cancel()
 	a.ctx, a.cancel = context.WithCancel(ctx)
+	a.closed = false
 }
 
 // Shutdown ends watches and jobs and closes every open crawl, waiting at
 // most until ctx ends.
 func (a *App) Shutdown(ctx context.Context) error {
 	a.mu.Lock()
+	a.closed = true
 	a.cancel()
 	a.mu.Unlock()
 	var errs []error
-	if list, err := a.svc.List(ctx); err == nil {
-		for _, st := range list {
-			a.rememberCount(ctx, st)
-			if err := a.svc.Close(ctx, st.ID); err != nil && !errors.Is(err, service.ErrNotFound) {
-				errs = append(errs, fmt.Errorf("close %s: %w", st.ID, err))
-			}
+	list, err := a.svc.List(ctx)
+	if err != nil {
+		errs = append(errs, fmt.Errorf("shutdown: list crawls: %w", err))
+	}
+	for _, st := range list {
+		a.rememberCount(ctx, st)
+		if err := a.svc.Close(ctx, st.ID); err != nil && !errors.Is(err, service.ErrNotFound) {
+			errs = append(errs, fmt.Errorf("close %s: %w", st.ID, err))
 		}
 	}
 	done := make(chan struct{})
@@ -197,14 +205,24 @@ func (a *App) Shutdown(ctx context.Context) error {
 	return errors.Join(errs...)
 }
 
-// go runs f in the background, tracked by Shutdown.
-func (a *App) spawn(f func()) {
+// spawn runs f in the background, tracked by Shutdown. It returns false,
+// and runs nothing, once Shutdown has begun.
+func (a *App) spawn(f func()) bool {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	if a.closed {
+		return false
+	}
 	a.wg.Add(1)
 	go func() {
 		defer a.wg.Done()
 		f()
 	}()
+	return true
 }
+
+// errClosed is returned for work asked of an app that is shutting down.
+var errClosed = errors.New("the app is closing")
 
 // newJob registers a cancellable job and returns its id and context.
 func (a *App) newJob(kind string) (string, context.Context) {

@@ -78,7 +78,7 @@ func (e *ExportAPI) Start(_ context.Context, in ExportInput) (string, error) {
 	if info.Scoped {
 		g := in.Grid
 		g.CrawlID, g.Offset, g.Limit, g.CountTotal = in.CrawlID, 0, 0, false
-		q, _, err := g.request()
+		q, _, err := g.build(false)
 		if err != nil {
 			return "", err
 		}
@@ -86,9 +86,9 @@ func (e *ExportAPI) Start(_ context.Context, in ExportInput) (string, error) {
 		req.Query = q
 	}
 	job, ctx := e.app.newJob(JobExport)
-	e.app.emitJob(JobProgress{JobID: job, Kind: JobExport, Stage: StageRunning, Total: -1, CrawlID: in.CrawlID, Path: in.Path})
-	e.app.spawn(func() {
+	if !e.app.spawn(func() {
 		defer e.app.endJob(job)
+		e.app.emitJob(JobProgress{JobID: job, Kind: JobExport, Stage: StageRunning, Total: -1, CrawlID: in.CrawlID, Path: in.Path})
 		p := JobProgress{JobID: job, Kind: JobExport, Stage: StageDone, Total: -1, CrawlID: in.CrawlID, Path: in.Path}
 		res, err := e.app.svc.Export(ctx, in.CrawlID, req)
 		if err != nil {
@@ -97,7 +97,10 @@ func (e *ExportAPI) Start(_ context.Context, in ExportInput) (string, error) {
 			p.Path, p.Items, p.Done, p.Total = res.Path, res.Items, res.Items, res.Items
 		}
 		e.app.emitJob(p)
-	})
+	}) {
+		e.app.endJob(job)
+		return "", fmt.Errorf("export: %w", errClosed)
+	}
 	return job, nil
 }
 

@@ -31,6 +31,9 @@ func (c *CrawlAPI) Start(ctx context.Context, cfg config.CrawlConfig) (service.S
 	return c.opened(ctx, id)
 }
 
+// errStopping marks a second Stop of a crawl whose analysis job runs.
+var errStopping = errors.New("the crawl is already stopping")
+
 // Open opens a crawl file. It opens read-write so an interrupted crawl
 // can be resumed, and falls back to read-only when the file cannot be
 // opened for writing (another process holds it, or it is on read-only
@@ -52,16 +55,22 @@ func (c *CrawlAPI) Open(ctx context.Context, path string) (service.Status, error
 	return c.opened(ctx, id)
 }
 
-// opened records the crawl as recent and starts its events.
+// opened records the crawl as recent and starts its events. If that
+// fails the crawl is closed again: the interface reports the error and
+// stays on the start screen, so nothing may be left open behind it.
 func (c *CrawlAPI) opened(ctx context.Context, id service.CrawlID) (service.Status, error) {
 	st, err := c.app.svc.Status(ctx, id)
+	if err == nil {
+		err = c.app.watch(id)
+	}
 	if err != nil {
-		return service.Status{}, fmt.Errorf("status: %w", err)
+		c.app.unwatch(id)
+		if cerr := c.app.svc.Close(context.WithoutCancel(ctx), id); cerr != nil {
+			err = errors.Join(err, cerr)
+		}
+		return service.Status{}, fmt.Errorf("open crawl: %w", err)
 	}
 	c.app.rememberCount(ctx, st)
-	if err := c.app.watch(id); err != nil {
-		return st, fmt.Errorf("watch: %w", err)
-	}
 	return st, nil
 }
 
@@ -116,17 +125,36 @@ func (c *CrawlAPI) Resume(ctx context.Context, id service.CrawlID) error {
 // Stop ends the crawl and runs the analysis pass in the background; the
 // job's progress arrives as events and the state as crawl:state events.
 // It returns the job id.
+// A second Stop while the first one's job runs is refused.
 func (c *CrawlAPI) Stop(_ context.Context, id service.CrawlID) (string, error) {
-	job, ctx := c.app.newJob(JobAnalysis)
-	c.app.emitJob(JobProgress{JobID: job, Kind: JobAnalysis, Stage: StageRunning, Total: -1, CrawlID: id})
-	c.app.spawn(func() {
-		defer c.app.endJob(job)
+	a := c.app
+	a.mu.Lock()
+	if _, ok := a.stopping[id]; ok {
+		a.mu.Unlock()
+		return "", fmt.Errorf("stop %s: %w: %w", id, errStopping, service.ErrState)
+	}
+	a.stopping[id] = true
+	a.mu.Unlock()
+	done := func() {
+		a.mu.Lock()
+		delete(a.stopping, id)
+		a.mu.Unlock()
+	}
+	job, ctx := a.newJob(JobAnalysis)
+	if !a.spawn(func() {
+		defer done()
+		defer a.endJob(job)
+		a.emitJob(JobProgress{JobID: job, Kind: JobAnalysis, Stage: StageRunning, Total: -1, CrawlID: id})
 		p := JobProgress{JobID: job, Kind: JobAnalysis, Stage: StageDone, Total: -1, CrawlID: id}
-		if err := c.app.svc.Stop(ctx, id); err != nil {
+		if err := a.svc.Stop(ctx, id); err != nil {
 			p.Stage, p.Error = StageFailed, err.Error()
 		}
-		c.app.emitJob(p)
-	})
+		a.emitJob(p)
+	}) {
+		done()
+		a.endJob(job)
+		return "", fmt.Errorf("stop: %w", errClosed)
+	}
 	return job, nil
 }
 

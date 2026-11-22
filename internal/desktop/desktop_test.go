@@ -104,17 +104,109 @@ func TestStatsNotRepeatedWhenNothingChanges(t *testing.T) {
 	assert.Len(t, rec.named(EventCrawlChanged), 1)
 }
 
-func TestElapsedTime(t *testing.T) {
+func TestElapsedTimeCountsRunningOnly(t *testing.T) {
 	svc := newFake()
 	a, rec := newTestApp(t, svc)
 	require.NoError(t, a.watch("c1"))
 	st := svc.status
-	st.StartedAt = time.Date(2026, 11, 22, 10, 0, 0, 0, time.UTC)
-	st.UpdatedAt = st.StartedAt.Add(90 * time.Second)
+	// Started long ago (a reopened file): that time is not elapsed time.
+	st.StartedAt = time.Now().Add(-72 * time.Hour)
+	st.UpdatedAt = time.Now()
+	svc.watch <- st
+	time.Sleep(120 * time.Millisecond)
+	st.State = service.StatePaused
 	svc.watch <- st
 	close(svc.watch)
-	waitFor(t, "stats", func() bool { return len(rec.named(EventCrawlStats)) == 1 })
-	assert.Equal(t, int64(90000), payload[CrawlStats](t, rec.named(EventCrawlStats)[0]).ElapsedMs)
+	waitFor(t, "the pump to end", func() bool { a.mu.Lock(); defer a.mu.Unlock(); return len(a.watches) == 0 })
+	stats := rec.named(EventCrawlStats)
+	last := payload[CrawlStats](t, stats[len(stats)-1])
+	assert.GreaterOrEqual(t, last.ElapsedMs, int64(100))
+	assert.Less(t, last.ElapsedMs, int64(5000), "only the time seen running counts")
+}
+
+func TestStatsKeepPaceWithABusyCrawl(t *testing.T) {
+	svc := newFake()
+	rec := &recorder{}
+	a, err := New(Options{Service: svc, Emitter: rec, StatePath: filepath.Join(t.TempDir(), "s.json"), StatsInterval: 50 * time.Millisecond})
+	require.NoError(t, err)
+	a.Startup(t.Context())
+	require.NoError(t, a.watch("c1"))
+	st := svc.status
+	start := time.Now()
+	for i := 0; time.Since(start) < 600*time.Millisecond; i++ {
+		st.Counters.Done = int64(i)
+		svc.watch <- st
+		time.Sleep(5 * time.Millisecond)
+	}
+	close(svc.watch)
+	waitFor(t, "the pump to end", func() bool { a.mu.Lock(); defer a.mu.Unlock(); return len(a.watches) == 0 })
+	n := len(rec.named(EventCrawlStats))
+	// 600 ms at one event per 50 ms is 12; allow scheduling slack, but
+	// not the half rate a ticker-only pump gives.
+	assert.GreaterOrEqual(t, n, 9, "a busy crawl gets about one stats event per interval")
+	assert.LessOrEqual(t, n, 14)
+}
+
+func TestOldPumpLeavesANewWatchAlone(t *testing.T) {
+	a, _ := newTestApp(t, newFake())
+	old := &watcher{cancel: func() {}}
+	ctx, cancel := context.WithCancel(t.Context())
+	defer cancel()
+	current := &watcher{cancel: cancel}
+	a.mu.Lock()
+	a.watches["c1"] = current
+	a.mu.Unlock()
+	a.endWatch("c1", old)
+	a.mu.Lock()
+	assert.Same(t, current, a.watches["c1"], "a reopened crawl keeps its pump")
+	a.mu.Unlock()
+	assert.NoError(t, ctx.Err())
+	a.endWatch("c1", current)
+	assert.Error(t, ctx.Err())
+	a.mu.Lock()
+	assert.Empty(t, a.watches)
+	a.mu.Unlock()
+}
+
+func TestFailedOpenLeavesNothingOpen(t *testing.T) {
+	svc := newFake()
+	svc.watchErr = errors.New("watch failed")
+	a, _ := newTestApp(t, svc)
+	_, err := NewCrawlAPI(a).Open(t.Context(), "/tmp/c1.sitewise")
+	require.ErrorContains(t, err, "watch failed")
+	assert.Equal(t, []service.CrawlID{"c1"}, svc.closed, "the file is closed again")
+	r, err := NewSettingsAPI(a).Recent()
+	require.NoError(t, err)
+	assert.Empty(t, r, "a file that could not be opened is not recent")
+}
+
+func TestStopOnlyOnce(t *testing.T) {
+	svc := newFake()
+	block := make(chan struct{})
+	svc.stopFn = func() error { <-block; return nil }
+	a, rec := newTestApp(t, svc)
+	c := NewCrawlAPI(a)
+	_, err := c.Stop(t.Context(), "c1")
+	require.NoError(t, err)
+	_, err = c.Stop(t.Context(), "c1")
+	assert.ErrorIs(t, err, service.ErrState, "a second Stop while the first runs is refused")
+	close(block)
+	waitFor(t, "the job", func() bool { return len(rec.named(EventJobProgress)) == 2 })
+	waitFor(t, "stop to be allowed again", func() bool { a.mu.Lock(); defer a.mu.Unlock(); return len(a.stopping) == 0 })
+	_, err = c.Stop(t.Context(), "c1")
+	assert.NoError(t, err)
+}
+
+func TestNoWorkAfterShutdown(t *testing.T) {
+	svc := newFake()
+	a, _ := newTestApp(t, svc)
+	require.NoError(t, a.Shutdown(t.Context()))
+	_, err := NewExportAPI(a).Start(t.Context(), ExportInput{CrawlID: "c1", Format: service.ExportCSV, Path: "/x.csv"})
+	assert.ErrorIs(t, err, errClosed)
+	_, err = NewCrawlAPI(a).Stop(t.Context(), "c1")
+	assert.ErrorIs(t, err, errClosed)
+	_, err = NewSettingsAPI(a).InstallBrowser(t.Context())
+	assert.ErrorIs(t, err, errClosed)
 }
 
 func TestSectionsAreValidQueries(t *testing.T) {
@@ -385,11 +477,19 @@ func TestExportJob(t *testing.T) {
 	assert.False(t, q.CountTotal)
 	assert.Contains(t, q.Filter.Conds, query.Cond{Field: "url", Op: query.OpContains, Value: "blog"}, "the export keeps the grid's filters")
 
+	// The export has exactly the chosen columns (the grid adds the URL
+	// for the inspector; the file does not).
+	_, err = e.Start(t.Context(), ExportInput{CrawlID: "c1", Format: service.ExportCSV, Path: "/out/y.csv",
+		Grid: GridRequest{Section: "all", Fields: []string{"status_code", "title"}}})
+	require.NoError(t, err)
+	waitFor(t, "the second export", func() bool { return len(rec.named(EventJobProgress)) == 4 })
+	assert.Equal(t, []string{"status_code", "title"}, svc.exported[1].Query.Fields)
+
 	// Whole-crawl formats ignore the grid.
 	_, err = e.Start(t.Context(), ExportInput{CrawlID: "c1", Format: service.ExportReportHTML, Path: "/out/r.html", Grid: GridRequest{Section: "nope"}})
 	require.NoError(t, err)
-	waitFor(t, "the report", func() bool { return len(rec.named(EventJobProgress)) == 4 })
-	assert.Empty(t, svc.exported[1].Query.View)
+	waitFor(t, "the report", func() bool { return len(rec.named(EventJobProgress)) == 6 })
+	assert.Empty(t, svc.exported[2].Query.View)
 
 	for _, bad := range []ExportInput{{Format: "pdf", Path: "/x"}, {Format: service.ExportCSV, Path: " "},
 		{Format: service.ExportCSV, Path: "/x", Grid: GridRequest{Section: "nope"}}} {

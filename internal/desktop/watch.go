@@ -21,26 +21,45 @@ func (a *App) watch(id service.CrawlID) error {
 		return nil
 	}
 	ctx, cancel := context.WithCancel(a.ctx)
-	a.watches[id] = cancel
+	w := &watcher{cancel: cancel}
+	a.watches[id] = w
 	a.mu.Unlock()
 
 	ch, err := a.svc.Watch(ctx, id)
 	if err != nil {
-		a.unwatch(id)
+		a.endWatch(id, w)
 		return err
 	}
-	a.spawn(func() {
-		defer a.unwatch(id)
+	if !a.spawn(func() {
+		// Only this pump's own entry is removed: after a close and a
+		// quick reopen, the map may already hold the next pump.
+		defer a.endWatch(id, w)
 		a.pump(ctx, ch)
-	})
+	}) {
+		a.endWatch(id, w)
+	}
 	return nil
 }
 
+// watcher is one running pump; its address identifies it.
+type watcher struct{ cancel context.CancelFunc }
+
+// unwatch stops the pump of a crawl, whichever it is.
 func (a *App) unwatch(id service.CrawlID) {
 	a.mu.Lock()
 	defer a.mu.Unlock()
-	if c, ok := a.watches[id]; ok {
-		c()
+	if w, ok := a.watches[id]; ok {
+		w.cancel()
+		delete(a.watches, id)
+	}
+}
+
+// endWatch stops w and removes it if it is still the crawl's pump.
+func (a *App) endWatch(id service.CrawlID, w *watcher) {
+	w.cancel()
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	if a.watches[id] == w {
 		delete(a.watches, id)
 	}
 }
@@ -55,29 +74,41 @@ func dataOf(s service.Status) DataChanged {
 	return DataChanged{ID: s.ID, Discovered: s.Counters.Discovered, Done: s.Counters.Done, Findings: s.Counters.Findings}
 }
 
+// pump turns the status stream into events. A stats event goes out when
+// the status changed and at least one interval has passed since the last
+// one (a timer waits out the rest), so the bound holds exactly and a
+// steadily changing crawl gets close to one event per interval. Elapsed
+// time is the time this pump saw the crawl running: a crawl file reopened
+// days later does not count the days in between.
 func (a *App) pump(ctx context.Context, ch <-chan service.Status) {
-	t := time.NewTicker(a.interval)
-	defer t.Stop()
 	var (
 		latest, sent service.Status
 		have, dirty  bool
 		lastData     DataChanged
 		haveData     bool
 		lastEmit     time.Time
+		timer        *time.Timer
+		due          <-chan time.Time
+		ran          time.Duration
+		runFrom      time.Time
 	)
-	// flush emits the latest status if it is news and at least one
-	// interval has passed since the last emit, so the bound holds exactly
-	// whatever the ticker does.
-	flush := func() {
-		if !dirty || (!lastEmit.IsZero() && time.Since(lastEmit) < a.interval) {
+	defer func() {
+		if timer != nil {
+			timer.Stop()
+		}
+	}()
+	emit := func() {
+		if !dirty {
 			return
 		}
 		dirty = false
 		sent = latest
 		stats := CrawlStats{Status: latest, MemoryBytes: memory()}
-		if !latest.StartedAt.IsZero() {
-			stats.ElapsedMs = latest.UpdatedAt.Sub(latest.StartedAt).Milliseconds()
+		el := ran
+		if !runFrom.IsZero() {
+			el += time.Since(runFrom)
 		}
+		stats.ElapsedMs = el.Milliseconds()
 		lastEmit = time.Now()
 		a.em.Emit(EventCrawlStats, stats)
 		if d := dataOf(latest); !haveData || d != lastData {
@@ -85,36 +116,64 @@ func (a *App) pump(ctx context.Context, ch <-chan service.Status) {
 			a.em.Emit(EventCrawlChanged, d)
 		}
 	}
+	// schedule emits now when an interval has passed, or arms the timer
+	// for the rest of it.
+	schedule := func() {
+		if !dirty || due != nil {
+			return
+		}
+		wait := a.interval - time.Since(lastEmit)
+		if lastEmit.IsZero() || wait <= 0 {
+			emit()
+			return
+		}
+		timer = time.NewTimer(wait)
+		due = timer.C
+	}
 	for {
 		select {
 		case s, ok := <-ch:
 			if !ok {
 				// The stream ended: deliver the last status, still
 				// keeping the interval.
-				if dirty && !lastEmit.IsZero() {
-					if wait := a.interval - time.Since(lastEmit); wait > 0 {
-						select {
-						case <-time.After(wait):
-						case <-ctx.Done():
-							return
-						}
+				if due != nil {
+					select {
+					case <-due:
+					case <-ctx.Done():
+						return
+					}
+				} else if wait := a.interval - time.Since(lastEmit); dirty && !lastEmit.IsZero() && wait > 0 {
+					select {
+					case <-time.After(wait):
+					case <-ctx.Done():
+						return
 					}
 				}
-				flush()
+				emit()
 				return
 			}
-			if have && latest.State != s.State {
-				a.em.Emit(EventCrawlState, StateChange{ID: s.ID, From: latest.State, To: s.State, Error: s.Error})
-			}
-			if !have {
-				a.em.Emit(EventCrawlState, StateChange{ID: s.ID, To: s.State, Error: s.Error})
+			if !have || latest.State != s.State {
+				from := latest.State
+				if !have {
+					from = ""
+				}
+				a.em.Emit(EventCrawlState, StateChange{ID: s.ID, From: from, To: s.State, Error: s.Error})
+				switch {
+				case s.State == service.StateRunning && runFrom.IsZero():
+					runFrom = time.Now()
+				case s.State != service.StateRunning && !runFrom.IsZero():
+					ran += time.Since(runFrom)
+					runFrom = time.Time{}
+				}
 			}
 			latest, have = s, true
 			if !same(latest, sent) {
 				dirty = true
 			}
-		case <-t.C:
-			flush()
+			schedule()
+		case <-due:
+			due = nil
+			emit()
 		case <-ctx.Done():
 			return
 		}

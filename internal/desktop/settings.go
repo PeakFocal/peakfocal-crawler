@@ -171,9 +171,9 @@ func (s *SettingsAPI) Browser(ctx context.Context) (service.BrowserInfo, error) 
 // download button. Progress arrives as job events; it returns the job id.
 func (s *SettingsAPI) InstallBrowser(_ context.Context) (string, error) {
 	job, ctx := s.app.newJob(JobBrowser)
-	s.app.emitJob(JobProgress{JobID: job, Kind: JobBrowser, Stage: StageRunning, Total: -1})
-	s.app.spawn(func() {
+	if !s.app.spawn(func() {
 		defer s.app.endJob(job)
+		s.app.emitJob(JobProgress{JobID: job, Kind: JobBrowser, Stage: StageRunning, Total: -1})
 		b, err := s.app.svc.InstallBrowser(ctx, service.InstallRequest{Consent: true, Progress: func(p service.Progress) {
 			s.app.emitJob(JobProgress{JobID: job, Kind: JobBrowser, Stage: StageRunning, Detail: p.Stage, Done: p.Done, Total: p.Total})
 		}})
@@ -182,7 +182,10 @@ func (s *SettingsAPI) InstallBrowser(_ context.Context) (string, error) {
 			done.Stage, done.Error = StageFailed, err.Error()
 		}
 		s.app.emitJob(done)
-	})
+	}) {
+		s.app.endJob(job)
+		return "", fmt.Errorf("install browser: %w", errClosed)
+	}
 	return job, nil
 }
 
