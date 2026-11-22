@@ -84,7 +84,7 @@ func (r *Report) SummaryText() []string {
 			plural(int64(r.Severities[rules.SeverityNotice]), "notice", "notices")),
 		fmt.Sprintf("The AI Readiness score summarises four areas: whether AI crawlers may fetch the site, whether its content can be extracted as text, whether it carries structured data, and whether its pages can be found through internal links and sitemaps. %s (titles, descriptions, images, hreflang and similar) %s counted beside the score and do not change it.",
 			plural(int64(r.Score.Technical.Findings), "technical finding", "technical findings"), map[bool]string{true: "is", false: "are"}[r.Score.Technical.Findings == 1]),
-		"Start with the blockers (section 3), then the quick wins (section 2). Every finding says why it matters, how to fix it and how to confirm the fix with a new crawl.",
+		"Start with the blockers (section 4), then the quick wins (section 3). Every finding says why it matters, how to fix it and how to confirm the fix with a new crawl.",
 		"The score is this tool's own diagnostic framework. It predicts neither search rankings nor AI citations.",
 	}
 	return out
@@ -170,7 +170,7 @@ func (r *Report) CountsToward(f *Finding) string {
 	return f.ScoreCategory
 }
 
-// ConfigRows lists the crawl configuration for section 7.
+// ConfigRows lists the crawl configuration for section 8.
 func (r *Report) ConfigRows() [][2]string {
 	c := r.Crawl
 	robots := "respected"
@@ -205,7 +205,7 @@ func (r *Report) ConfigRows() [][2]string {
 	return rows
 }
 
-// TimeRows lists the tool versions and timestamps for section 7.
+// TimeRows lists the tool versions and timestamps for section 8.
 func (r *Report) TimeRows() [][2]string {
 	gen := "(not recorded)"
 	if !r.GeneratedAt.IsZero() {
@@ -240,7 +240,7 @@ func (r *Report) LLMRecord() []string {
 		return []string{"No page content was sent to any LLM provider: inferred assessments were not enabled for this report, and no part of it comes from an LLM."}
 	}
 	inf := r.Inferred
-	out := []string{fmt.Sprintf("Inferred assessments (section 5) used provider %s, model %s, prompt version %s.", inf.Provider, inf.Model, inf.PromptVersion)}
+	out := []string{fmt.Sprintf("Inferred assessments (section 6) used provider %s, model %s, prompt version %s.", inf.Provider, inf.Model, inf.PromptVersion)}
 	if len(inf.Sent) == 0 {
 		out = append(out, "No page content was sent.")
 	} else {
@@ -350,10 +350,38 @@ func orNone(s string) string {
 func WriteMarkdown(w io.Writer, r *Report) error {
 	var b strings.Builder
 	p := func(format string, args ...any) { fmt.Fprintf(&b, format, args...) }
-	p("# AI Readiness Audit: %s\n\n", MarkdownCode(r.Crawl.Name))
+	p("# Crawl report: %s\n\n", MarkdownCode(r.Crawl.Name))
 	p("Site: %s. Generated at %s by %s %s.\n", MarkdownCode(r.Crawl.StartURL), r.TimeRows()[1][1], MarkdownText(r.Tool.Name), MarkdownText(r.Tool.Version))
 
-	p("\n## 1. Summary and score\n\n**AI Readiness score: %s**\n\n", MarkdownText(r.ScoreText()))
+	p("\n## 1. Crawl overview\n\n")
+	for _, s := range r.OverviewText() {
+		p("%s\n\n", MarkdownText(s))
+	}
+	p("| Site health | URLs |\n| --- | --- |\n")
+	for _, h := range r.Overview.HealthRows() {
+		p("| %s | %d |\n", MarkdownText(h.Label), h.Count)
+	}
+	p("\n### Fix first\n\n")
+	if len(r.Overview.Top) == 0 {
+		p("No issues were found.\n")
+	} else {
+		p("| Severity | Issue | URLs | Share of pages fetched |\n| --- | --- | --- | --- |\n")
+		for _, i := range r.Overview.Top {
+			p("| %s | %s: %s | %d | %s |\n", i.Severity, i.RuleID, MarkdownText(i.Title), i.URLCount, pct(i.Share))
+		}
+		p("\nThe full list is in sections 3 to 7.\n")
+	}
+	p("\n### Pages by click depth\n\n")
+	if len(r.Overview.Depths) == 0 {
+		p("No HTML page has a depth yet.\n")
+	} else {
+		p("| Depth | Pages |\n| --- | --- |\n")
+		for _, d := range r.Overview.Depths {
+			p("| %s | %d |\n", DepthLabel(d.Depth), d.Pages)
+		}
+	}
+
+	p("\n## 2. Summary and AI Readiness score\n\n**AI Readiness score: %s**\n\n", MarkdownText(r.ScoreText()))
 	p("Coverage: %s of the rubric's weighted checks could be assessed. Scored with %s.\n\n", pct(r.Score.Coverage), MarkdownText(r.RubricLine()))
 	for _, s := range r.SummaryText() {
 		p("%s\n\n", MarkdownText(s))
@@ -374,12 +402,12 @@ func WriteMarkdown(w io.Writer, r *Report) error {
 		}
 	}
 
-	p("\n## 2. Quick wins\n\n")
+	p("\n## 3. Quick wins\n\n")
 	writeEntries(&b, r.QuickWins, "No quick wins: no finding of this crawl is graded low effort and high impact.")
-	p("\n## 3. Blockers\n\n")
+	p("\n## 4. Blockers\n\n")
 	writeEntries(&b, r.Blockers, "No blockers: no finding of this crawl has severity error.")
 
-	p("\n## 4. Findings by category\n")
+	p("\n## 5. Findings by category\n")
 	if len(r.ByCategory) == 0 {
 		p("\nNo findings.\n")
 	}
@@ -390,7 +418,7 @@ func WriteMarkdown(w io.Writer, r *Report) error {
 		}
 	}
 
-	p("\n## 5. Inferred assessments\n\n")
+	p("\n## 6. Inferred assessments\n\n")
 	switch {
 	case r.Inferred == nil && r.InferredStored != "":
 		p("%s\n", MarkdownText(InferredOmittedText(r.InferredStored)))
@@ -400,7 +428,7 @@ func WriteMarkdown(w io.Writer, r *Report) error {
 		writeInferred(&b, r.Inferred)
 	}
 
-	p("\n## 6. Prioritised action list\n\n")
+	p("\n## 7. Prioritised action list\n\n")
 	if len(r.Actions) == 0 {
 		p("Nothing to do: the crawl produced no findings.\n")
 	} else {
@@ -410,7 +438,7 @@ func WriteMarkdown(w io.Writer, r *Report) error {
 		}
 	}
 
-	p("\n## 7. Methodology and limitations\n\n### How the score works\n\n")
+	p("\n## 8. Methodology and limitations\n\n### How the score works\n\n")
 	if r.Rubric != nil {
 		for _, s := range r.Rubric.MethodText() {
 			p("- %s\n", MarkdownText(s))

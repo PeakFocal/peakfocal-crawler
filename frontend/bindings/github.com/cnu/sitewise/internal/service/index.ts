@@ -35,6 +35,7 @@ export type {
     MarkdownProbe,
     NonRenderingView,
     OriginAccess,
+    Overview,
     PageData,
     PageRecord,
     PageUsageSignals,

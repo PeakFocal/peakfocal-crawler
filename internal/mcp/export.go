@@ -32,7 +32,7 @@ var extensions = map[service.ExportFormat]string{
 
 type exportIn struct {
 	CrawlID   string   `json:"crawl_id" jsonschema:"The crawl to export."`
-	Format    string   `json:"format" jsonschema:"csv, ndjson or xlsx write rows of a view; markdown_corpus writes one Markdown file per page into a folder; page_records_ndjson writes one structured page record per line; findings_markdown writes every finding as Markdown for a ticket or pull request; report_markdown and report_html write the AI Readiness Audit report (score, quick wins, blockers, findings, action list, methodology) as Markdown or as one self-contained HTML file, and the answer carries the score."`
+	Format    string   `json:"format" jsonschema:"csv, ndjson or xlsx write rows of a view; markdown_corpus writes one Markdown file per page into a folder; page_records_ndjson writes one structured page record per line; findings_markdown writes every finding as Markdown for a ticket or pull request; report_markdown and report_html write the crawl report (overview, AI Readiness score, quick wins, blockers, findings, action list, methodology) as Markdown or as one self-contained HTML file, and the answer carries the score."`
 	FileName  string   `json:"file_name" jsonschema:"Name of the file (or folder, for markdown_corpus) to create in the operator's export directory: letters, digits, dot, dash and underscore only, no path. The format's extension is added when the name does not end with it."`
 	View      string   `json:"view,omitempty" jsonschema:"csv, ndjson and xlsx: the view to export (default urls)."`
 	Filter    []condIn `json:"filter,omitempty" jsonschema:"csv, ndjson and xlsx: conditions that must all hold."`

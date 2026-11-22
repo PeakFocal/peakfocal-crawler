@@ -44,7 +44,7 @@ sitewise ai-access example.sitewise                      # AI bot access matrix,
 sitewise report example.sitewise       # example-report.md and a self-contained example-report.html
 ```
 
-The report has a 0 to 100 score in four categories (AI crawler access, content extractability, structured data, internal discoverability) computed from deterministic findings only; checks that could not run are listed as not assessed. The score is this tool's own diagnostic framework and predicts neither rankings nor AI citations. Its weights are proposed and await the owner's approval ([rubric](../RUBRIC.md)).
+The report opens with a crawl overview (what was crawled, how the site is working, the issues to fix first), then the AI Readiness Audit. The audit has a 0 to 100 score in four categories (AI crawler access, content extractability, structured data, internal discoverability) computed from deterministic findings only; checks that could not run are listed as not assessed. The score is this tool's own diagnostic framework and predicts neither rankings nor AI citations. Its weights are proposed and await the owner's approval ([rubric](../RUBRIC.md)).
 
 ## Export
 

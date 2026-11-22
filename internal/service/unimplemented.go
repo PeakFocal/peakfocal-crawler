@@ -128,6 +128,11 @@ func (Unimplemented) Export(context.Context, CrawlID, ExportRequest) (ExportResu
 	return ExportResult{}, notYet("export")
 }
 
+// Overview implements Reports.
+func (Unimplemented) Overview(context.Context, CrawlID) (Overview, error) {
+	return Overview{}, notYet("overview")
+}
+
 // Report implements Reports.
 func (Unimplemented) Report(context.Context, CrawlID, ReportRequest) (ReportResult, error) {
 	return ReportResult{}, notYet("report")

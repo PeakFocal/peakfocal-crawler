@@ -125,8 +125,8 @@ func TestReportGolden(t *testing.T) {
 		require.NoError(t, err, "run go test ./internal/service -run TestReportGolden -update")
 		assert.Equal(t, string(want), got, name)
 	}
-	for _, s := range []string{"## 1. Summary and score", "## 2. Quick wins", "## 3. Blockers", "## 4. Findings by category",
-		"## 5. Inferred assessments", "## 6. Prioritised action list", "## 7. Methodology and limitations",
+	for _, s := range []string{"## 1. Crawl overview", "## 2. Summary and AI Readiness score", "## 3. Quick wins", "## 4. Blockers", "## 5. Findings by category",
+		"## 6. Inferred assessments", "## 7. Prioritised action list", "## 8. Methodology and limitations",
 		"Approved by the owner, 22 Nov 2026", "predicts neither search rankings nor AI citations", "robots.txt was respected",
 		"No page content was sent to any LLM provider", "### Checks not assessed", "JavaScript rendering was off"} {
 		assert.Contains(t, md, s)
@@ -146,7 +146,7 @@ func TestReportWithoutAPIKey(t *testing.T) {
 	require.NoError(t, err)
 	require.NotNil(t, res.Score.Score)
 	md := readFile(t, filepath.Join(dir, "r.md"))
-	assert.Contains(t, md, "## 5. Inferred assessments\n\nNot enabled.")
+	assert.Contains(t, md, "## 6. Inferred assessments\n\nNot enabled.")
 	assert.Contains(t, md, "No page content was sent to any LLM provider")
 	// Export serves the report formats too, with the score.
 	er, err := l.Export(t.Context(), id, ExportRequest{Format: ExportReportHTML, Path: filepath.Join(dir, "e.html"),

@@ -20,13 +20,13 @@ The analysis screens:
 
 | Screen | Shortcut | What it shows |
 | --- | --- | --- |
-| Overview | Ctrl+0 (Cmd+0 on macOS) | The first screen of a crawl. The score, the broken-URL and indexability figures, the issues to fix first, how the site is working (redirects, errors, non-indexable pages), AI readiness by category, pages by click depth and the crawl's own counts. Every figure opens the screen that lists it. A crawl you open from disk or that has just finished opens here; a crawl that is still running opens on the URL list and switches to the Overview when it finishes, if you are still on that list |
+| Overview | Ctrl+0 (Cmd+0 on macOS) | The first screen of a crawl. The score, the broken-URL and indexability figures, the issues to fix first, how the site is working (redirects, errors, non-indexable pages), AI readiness by category, pages by click depth and the crawl's own counts. Every figure opens the screen that lists it. Export HTML and Export Markdown in its header save the crawl report, whose first section holds the same figures; the buttons are off while the crawl runs. A crawl you open from disk or that has just finished opens here; a crawl that is still running opens on the URL list and switches to the Overview when it finishes, if you are still on that list |
 | All URLs | Ctrl+1 (Cmd+1 on macOS) | Every URL with its status, indexability and fields |
 | Issues | Ctrl+2 | Findings by severity with what was found, why it matters, how to fix and check it, the rule's documentation, examples and the URLs (export them as CSV) |
 | Raw vs rendered | Ctrl+3 | For the selected URL: each field before and after JavaScript, both documents side by side as text, render timing, console errors, failed and blocked requests, the screenshot and the accessibility tree |
 | Agent view | Ctrl+4 | For the selected URL: what an AI agent gets without JavaScript, token estimates, Markdown negotiation, usage-preference headers and the extracted Markdown |
 | AI access audit | Ctrl+5 | Which AI user agents robots.txt allows by purpose, usage preferences, the llms.txt check and a draft llms.txt |
-| Report | Ctrl+6 | The AI Readiness score and report, shown in a sandboxed frame; export Markdown and HTML |
+| Report | Ctrl+6 | A preview of the crawl report (the overview, then the AI Readiness score and audit), shown in a sandboxed frame; export Markdown and HTML |
 | Site structure | Ctrl+7 | Internal URLs by folder and a depth histogram |
 | Duplicates | Ctrl+8 | Groups of exact duplicate titles, descriptions, H1s and content, and of near-duplicate content |
 

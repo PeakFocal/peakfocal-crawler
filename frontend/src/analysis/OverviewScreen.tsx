@@ -1,18 +1,21 @@
 // SPDX-License-Identifier: Apache-2.0
 // Overview: the first screen of a crawl. How the crawl went, how the site is
-// working, and the issues to deal with first. It only reads what the other
-// screens read (counts, the issue list, the score); every figure links to the
-// screen that lists it, and Back returns here.
+// working and the issues to deal with first. It shows the same summary the
+// report's first section holds (one Go call, service Overview), so the screen
+// and the exported file agree. Every figure links to the screen that lists it,
+// and Back returns here.
 
-import { ArrowRight, CircleCheck } from "lucide-react";
+import { ArrowRight, CircleCheck, FileDown } from "lucide-react";
 import type { ReactNode } from "react";
-import type { DepthCount, FindingRow, FindingsList, ReportPreview, SectionCount, Status } from "../api/types";
+import type { Overview, OverviewIssue, ReportPreview, Status } from "../api/types";
+import { ExportFormat } from "../api/types";
 import { Pending, useLoad } from "../components/load";
 import { Button, cx } from "../components/ui";
 import { count, elapsed, megabytes, when } from "../lib/format";
 import { useApi, useApp, useGrid } from "../store/context";
 import { asSeverity, Heading, ScreenHeader, SeverityLabel } from "./common";
 import { CategoryRow } from "./ReportScreen";
+import { useReportExport } from "./useReportExport";
 
 const busy = ["running", "pausing", "stopping", "analysing"];
 
@@ -26,6 +29,8 @@ const stateText: Record<string, string> = {
   analysing: "Analysing",
 };
 
+type Loaded<T> = ReturnType<typeof useLoad<T>>;
+
 export function OverviewScreen() {
   const api = useApi();
   const crawl = useApp((s) => s.crawl);
@@ -33,18 +38,14 @@ export function OverviewScreen() {
   const working = crawl ? busy.includes(crawl.state) : false;
   // The figures follow the crawl while it runs; the score waits for the end.
   const stamp = crawl ? `${crawl.state}|${crawl.counters.findings}|${crawl.counters.done}` : "";
-  const counts = useLoad<SectionCount[]>(id ? `${id}|ov-counts|${stamp}` : null, () => api.counts(id ?? ""));
-  const issues = useLoad<FindingsList>(id ? `${id}|ov-issues|${stamp}` : null, () => api.findings(id ?? "", "", 0, 5));
-  const depths = useLoad<DepthCount[]>(id ? `${id}|ov-depths|${stamp}` : null, () => api.depths(id ?? ""));
+  const overview = useLoad<Overview>(id ? `${id}|ov|${stamp}` : null, () => api.overview(id ?? ""));
   const report = useLoad<ReportPreview>(id && !working ? `${id}|ov-report|${stamp}` : null, () =>
     api.report(id ?? "", false),
   );
   if (!crawl || !id) return null;
-  const n: Record<string, number> = {};
-  if (counts?.state === "ready") for (const c of counts.value) n[c.id] = c.count;
   return (
     <div className="flex h-full min-h-0 flex-col">
-      <Header crawl={crawl} />
+      <Header crawl={crawl} working={working} o={overview?.state === "ready" ? overview.value : null} />
       <div className="min-h-0 flex-1 overflow-y-auto p-5">
         <div className="mx-auto max-w-5xl space-y-6">
           {working ? (
@@ -52,37 +53,61 @@ export function OverviewScreen() {
               The crawl is still running. These figures update as it goes; the score appears when it finishes.
             </p>
           ) : null}
-          <Cards n={n} ready={counts?.state === "ready"} report={report} working={working} />
-          <div className="grid gap-6 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
-            <TopIssues list={issues} report={report} />
-            <div className="space-y-6">
-              <SiteHealth n={n} ready={counts?.state === "ready"} />
-              <Pending d={report}>{(r) => <Categories r={r} />}</Pending>
-            </div>
-          </div>
-          <div className="grid gap-6 lg:grid-cols-2">
-            <Depths d={depths} />
-            <CrawlFacts crawl={crawl} />
-          </div>
+          <Pending d={overview}>
+            {(o) => (
+              <>
+                <Cards o={o} report={report} working={working} />
+                <div className="grid gap-6 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
+                  <TopIssues o={o} report={report} />
+                  <div className="space-y-6">
+                    <SiteHealth o={o} />
+                    <Pending d={report}>{(r) => <Categories r={r} />}</Pending>
+                  </div>
+                </div>
+                <div className="grid gap-6 lg:grid-cols-2">
+                  <Depths o={o} />
+                  <CrawlFacts crawl={crawl} />
+                </div>
+              </>
+            )}
+          </Pending>
         </div>
       </div>
     </div>
   );
 }
 
-function Header({ crawl }: { crawl: Status }) {
+function Header({ crawl, working, o }: { crawl: Status; working: boolean; o: Overview | null }) {
   const open = useGrid((s) => s.open);
-  const ms = crawl.started_at && crawl.updated_at ? Date.parse(crawl.updated_at) - Date.parse(crawl.started_at) : 0;
+  const exportReport = useReportExport();
+  // The duration is the crawl's own: from its first request to its last, not
+  // the time since the file was last touched.
+  const ms = o?.started_at && o.ended_at ? Date.parse(o.ended_at) - Date.parse(o.started_at) : 0;
   const parts = [
     crawl.start_url,
     stateText[crawl.state] ?? crawl.state,
-    crawl.updated_at ? when(crawl.updated_at) : "",
+    o?.ended_at ? when(o.ended_at) : "",
     ms > 0 ? `took ${elapsed(ms)}` : "",
   ].filter(Boolean);
   return (
     <ScreenHeader title="Overview" subtitle={parts.join(" · ")}>
-      <Button onClick={() => open("report")}>Full report</Button>
-      <Button onClick={() => open("all")}>All URLs</Button>
+      <Button
+        disabled={working}
+        title={working ? "Available when the crawl is not running" : "Save the crawl report as an HTML file"}
+        onClick={() => void exportReport(ExportFormat.ExportReportHTML, ".html")}
+      >
+        <FileDown className="size-4" aria-hidden /> Export HTML
+      </Button>
+      <Button
+        disabled={working}
+        title={working ? "Available when the crawl is not running" : "Save the crawl report as a Markdown file"}
+        onClick={() => void exportReport(ExportFormat.ExportReportMarkdown, ".md")}
+      >
+        <FileDown className="size-4" aria-hidden /> Export Markdown
+      </Button>
+      <Button variant="ghost" onClick={() => open("report")}>
+        Preview
+      </Button>
     </ScreenHeader>
   );
 }
@@ -121,117 +146,95 @@ function Card({
   );
 }
 
-function Cards({
-  n,
-  ready,
-  report,
-  working,
-}: {
-  n: Record<string, number>;
-  ready: boolean;
-  report: ReturnType<typeof useLoad<ReportPreview>>;
-  working: boolean;
-}) {
+function Cards({ o, report, working }: { o: Overview; report: Loaded<ReportPreview>; working: boolean }) {
   const open = useGrid((s) => s.open);
-  const num = (k: string) => (ready ? n[k] : undefined);
-  const html = num("internal_html");
-  const bad = ready ? (n.client_errors ?? 0) + (n.server_errors ?? 0) + (n.failed ?? 0) : undefined;
-  const nonIndexable = num("non_indexable");
-  const indexable =
-    html !== undefined && nonIndexable !== undefined && html > 0
-      ? Math.round(((html - nonIndexable) / html) * 100)
-      : null;
+  const indexable = o.pages > 0 ? Math.round((o.indexable / o.pages) * 100) : null;
   const s = report?.state === "ready" ? report.value.score : null;
   return (
     <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
       <Card
         label="AI readiness"
-        value={s ? (s.score != null ? `${Math.round(s.score)}` : "–") : "–"}
+        value={s?.score != null ? Math.round(s.score) : "–"}
         note={s ? (s.score != null ? "out of 100" : s.withheld) : working ? "after the crawl" : "calculating"}
         onClick={() => open("report")}
       />
       <Card
         label="Pages crawled"
-        value={count(html)}
-        note={ready ? `${count(n.all)} URLs found, ${count(n.external)} external` : undefined}
+        value={count(o.pages)}
+        note={`${count(o.urls)} URLs found, ${count(o.external)} external`}
         onClick={() => open("internal_html")}
       />
       <Card
         label="Broken URLs"
-        value={count(bad)}
+        value={count(o.broken)}
         note="4xx, 5xx and fetch errors"
-        tone={bad === undefined ? undefined : bad > 0 ? "bad" : "good"}
+        tone={o.broken > 0 ? "bad" : "good"}
         onClick={() =>
-          open(bad && (n.client_errors ?? 0) === 0 && (n.server_errors ?? 0) === 0 ? "failed" : "client_errors")
+          open(
+            o.client_errors + o.server_errors === 0
+              ? "failed"
+              : o.client_errors > 0
+                ? "client_errors"
+                : "server_errors",
+          )
         }
       />
       <Card
         label="Indexable pages"
         value={indexable === null ? "–" : `${indexable}%`}
-        note={nonIndexable !== undefined ? `${count(nonIndexable)} not indexable` : undefined}
+        note={`${count(o.not_indexable)} not indexable`}
         onClick={() => open("non_indexable")}
       />
     </div>
   );
 }
 
-function TopIssues({
-  list,
-  report,
-}: {
-  list: ReturnType<typeof useLoad<FindingsList>>;
-  report: ReturnType<typeof useLoad<ReportPreview>>;
-}) {
+function TopIssues({ o, report }: { o: Overview; report: Loaded<ReportPreview> }) {
   const open = useGrid((s) => s.open);
   const focusFinding = useGrid((s) => s.focusFinding);
   const go = (id: number | null) => {
     focusFinding(id);
     open("issues");
   };
-  const counts = list?.state === "ready" ? (list.value.counts ?? []) : [];
-  const of = (sev: string) => counts.find((c) => c.severity === sev)?.count ?? 0;
   const r = report?.state === "ready" ? report.value : null;
+  const top = o.top ?? [];
   return (
     <section>
       <Heading>Fix first</Heading>
-      <Pending d={list}>
-        {(l) =>
-          (l.items ?? []).length === 0 ? (
-            <p className="flex items-center gap-2 rounded-lg border border-border bg-surface p-4 text-sm">
-              <CircleCheck className="size-4 text-accent" aria-hidden /> No issues were found in this crawl.
-            </p>
-          ) : (
-            <div className="rounded-lg border border-border bg-surface">
-              <p className="border-b border-border px-4 py-2.5 text-sm text-muted">
-                {count(of("error"))} errors, {count(of("warning"))} warnings, {count(of("notice"))} notices
-                {r ? (
-                  <>
-                    {" "}
-                    · {count(r.blockers)} blockers and {count(r.quick_wins)} quick wins for AI readiness
-                  </>
-                ) : null}
-              </p>
-              <ul>
-                {(l.items ?? []).map((f) => (
-                  <IssueLine key={f.finding_id} f={f} onOpen={() => go(f.finding_id)} />
-                ))}
-              </ul>
-              <button
-                type="button"
-                onClick={() => go(null)}
-                className="flex w-full items-center justify-between px-4 py-2.5 text-sm text-accent hover:bg-raised"
-              >
-                All {count(of(""))} issues <ArrowRight className="size-4" aria-hidden />
-              </button>
-            </div>
-          )
-        }
-      </Pending>
+      {top.length === 0 ? (
+        <p className="flex items-center gap-2 rounded-lg border border-border bg-surface p-4 text-sm">
+          <CircleCheck className="size-4 text-accent" aria-hidden /> No issues were found in this crawl.
+        </p>
+      ) : (
+        <div className="rounded-lg border border-border bg-surface">
+          <p className="border-b border-border px-4 py-2.5 text-sm text-muted">
+            {count(o.errors)} errors, {count(o.warnings)} warnings, {count(o.notices)} notices
+            {r ? (
+              <>
+                {" "}
+                · {count(r.blockers)} blockers and {count(r.quick_wins)} quick wins for AI readiness
+              </>
+            ) : null}
+          </p>
+          <ul>
+            {top.map((f) => (
+              <IssueLine key={f.finding_id} f={f} onOpen={() => go(f.finding_id)} />
+            ))}
+          </ul>
+          <button
+            type="button"
+            onClick={() => go(null)}
+            className="flex w-full items-center justify-between px-4 py-2.5 text-sm text-accent hover:bg-raised"
+          >
+            All {count(o.issue_types)} issues <ArrowRight className="size-4" aria-hidden />
+          </button>
+        </div>
+      )}
     </section>
   );
 }
 
-function IssueLine({ f, onOpen }: { f: FindingRow; onOpen: () => void }) {
+function IssueLine({ f, onOpen }: { f: OverviewIssue; onOpen: () => void }) {
   return (
     <li className="border-b border-border">
       <button
@@ -249,38 +252,33 @@ function IssueLine({ f, onOpen }: { f: FindingRow; onOpen: () => void }) {
   );
 }
 
-function SiteHealth({ n, ready }: { n: Record<string, number>; ready: boolean }) {
+function SiteHealth({ o }: { o: Overview }) {
   const open = useGrid((s) => s.open);
-  const rows: [string, string, string][] = [
-    ["redirects_3xx", "Redirects (3xx)", "notice"],
-    ["client_errors", "Client errors (4xx)", "bad"],
-    ["server_errors", "Server errors (5xx)", "bad"],
-    ["failed", "Fetch errors", "bad"],
-    ["non_indexable", "Not indexable", "notice"],
+  const rows: [string, string, number, boolean][] = [
+    ["redirects_3xx", "Redirects (3xx)", o.redirects, false],
+    ["client_errors", "Client errors (4xx)", o.client_errors, true],
+    ["server_errors", "Server errors (5xx)", o.server_errors, true],
+    ["failed", "Fetch errors", o.fetch_errors, true],
+    ["non_indexable", "Not indexable", o.not_indexable, false],
   ];
   return (
     <section>
       <Heading>How the site is working</Heading>
       <ul className="rounded-lg border border-border bg-surface">
-        {rows.map(([id, label, kind]) => {
-          const v = ready ? (n[id] ?? 0) : undefined;
-          return (
-            <li key={id} className="border-b border-border last:border-b-0">
-              <button
-                type="button"
-                onClick={() => open(id)}
-                className="flex w-full items-center justify-between px-4 py-2 text-sm hover:bg-raised"
-              >
-                <span>{label}</span>
-                <span
-                  className={cx("font-mono text-xs", v ? (kind === "bad" ? "text-error" : "text-warn") : "text-muted")}
-                >
-                  {count(v)}
-                </span>
-              </button>
-            </li>
-          );
-        })}
+        {rows.map(([id, label, n, bad]) => (
+          <li key={id} className="border-b border-border last:border-b-0">
+            <button
+              type="button"
+              onClick={() => open(id)}
+              className="flex w-full items-center justify-between px-4 py-2 text-sm hover:bg-raised"
+            >
+              <span>{label}</span>
+              <span className={cx("font-mono text-xs", n ? (bad ? "text-error" : "text-warn") : "text-muted")}>
+                {count(n)}
+              </span>
+            </button>
+          </li>
+        ))}
       </ul>
     </section>
   );
@@ -301,33 +299,30 @@ function Categories({ r }: { r: ReportPreview }) {
   );
 }
 
-function Depths({ d }: { d: ReturnType<typeof useLoad<DepthCount[]>> }) {
+function Depths({ o }: { o: Overview }) {
+  const list = (o.depths ?? []).filter((x) => x.pages > 0);
+  const max = Math.max(1, ...list.map((x) => x.pages));
   return (
     <section>
       <Heading>Pages by click depth</Heading>
-      <Pending d={d}>
-        {(rows) => {
-          const list = rows.filter((x) => x.pages > 0);
-          const max = Math.max(1, ...list.map((x) => x.pages));
-          if (list.length === 0) return <p className="text-sm text-muted">No pages have a depth yet.</p>;
-          return (
-            <ul className="space-y-1.5 rounded-lg border border-border bg-surface p-4">
-              {list.map((x) => (
-                <li key={x.depth} className="grid grid-cols-[56px_minmax(0,1fr)_56px] items-center gap-3 text-sm">
-                  <span className="text-muted">{x.depth < 0 ? "Deeper" : `Depth ${x.depth}`}</span>
-                  <span className="h-1.5 rounded-full bg-raised">
-                    <span
-                      className="block h-full rounded-full bg-accent"
-                      style={{ width: `${Math.max(2, (x.pages / max) * 100)}%` }}
-                    />
-                  </span>
-                  <span className="text-right font-mono text-xs">{count(x.pages)}</span>
-                </li>
-              ))}
-            </ul>
-          );
-        }}
-      </Pending>
+      {list.length === 0 ? (
+        <p className="text-sm text-muted">No pages have a depth yet.</p>
+      ) : (
+        <ul className="space-y-1.5 rounded-lg border border-border bg-surface p-4">
+          {list.map((x) => (
+            <li key={x.depth} className="grid grid-cols-[56px_minmax(0,1fr)_56px] items-center gap-3 text-sm">
+              <span className="text-muted">{x.depth < 0 ? "Deeper" : `Depth ${x.depth}`}</span>
+              <span className="h-1.5 rounded-full bg-raised">
+                <span
+                  className="block h-full rounded-full bg-accent"
+                  style={{ width: `${Math.max(2, (x.pages / max) * 100)}%` }}
+                />
+              </span>
+              <span className="text-right font-mono text-xs">{count(x.pages)}</span>
+            </li>
+          ))}
+        </ul>
+      )}
     </section>
   );
 }

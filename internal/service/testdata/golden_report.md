@@ -1,8 +1,45 @@
-# AI Readiness Audit: `fixture`
+# Crawl report: `fixture`
 
 Site: `{{BASE}}/`. Generated at {{TIME}} by Sitewise Crawler dev.
 
-## 1. Summary and score
+## 1. Crawl overview
+
+The crawl found 182 URLs: 174 URLs on this site and 8 URLs on other sites. It fetched 158 internal URLs, 154 of them with the HTML content type; 113 of those 154 (73%) are indexable.
+
+17 URLs could not be fetched or answered with an error (5 client errors, 4 server errors, 8 fetch errors).
+
+43 issue types found: 5 errors, 19 warnings and 19 notices.
+
+| Site health | URLs |
+| --- | --- |
+| Redirects (3xx) | 17 |
+| Client errors (4xx) | 5 |
+| Server errors (5xx) | 4 |
+| Fetch errors | 8 |
+| Not indexable | 41 |
+
+### Fix first
+
+| Severity | Issue | URLs | Share of pages fetched |
+| --- | --- | --- | --- |
+| error | SERVER_ERROR_5XX: Internal URL answers with a 5xx server error or 429 | 4 | 3% |
+| error | CLIENT_ERROR_4XX: Internal URL answers with a 4xx client error | 3 | 2% |
+| error | REDIRECT_LOOP: Internal URL is caught in a redirect loop | 3 | 2% |
+| error | REDIRECT_TO_ERROR: Internal URL redirects to a URL that does not answer 2xx | 3 | 2% |
+| error | BROKEN_INTERNAL_LINK: Page links to an internal URL that answers with an error | 2 | 1% |
+
+The full list is in sections 3 to 7.
+
+### Pages by click depth
+
+| Depth | Pages |
+| --- | --- |
+| Depth 0 | 1 |
+| Depth 1 | 71 |
+| Depth 2 | 73 |
+| Depth 3 | 9 |
+
+## 2. Summary and AI Readiness score
 
 **AI Readiness score: 75 / 100**
 
@@ -12,7 +49,7 @@ This crawl fetched 158 internal URLs, 132 of them HTML pages that answered succe
 
 The AI Readiness score summarises four areas: whether AI crawlers may fetch the site, whether its content can be extracted as text, whether it carries structured data, and whether its pages can be found through internal links and sitemaps. 20 technical findings (titles, descriptions, images, hreflang and similar) are counted beside the score and do not change it.
 
-Start with the blockers (section 3), then the quick wins (section 2). Every finding says why it matters, how to fix it and how to confirm the fix with a new crawl.
+Start with the blockers (section 4), then the quick wins (section 3). Every finding says why it matters, how to fix it and how to confirm the fix with a new crawl.
 
 The score is this tool's own diagnostic framework. It predicts neither search rankings nor AI citations.
 
@@ -42,7 +79,7 @@ These checks could not run on this crawl. They count as not assessed, not as fai
 | AX_CLICK_NON_INTERACTIVE: Rendered page has click handlers on non-interactive elements | Content extractability | no accessibility tree was checked (needs rendering) |
 | LINKS_ONLY_AFTER_JS: Page has links that exist only after JavaScript runs | Internal discoverability | no page was rendered (rendering off or failed) |
 
-## 2. Quick wins
+## 3. Quick wins
 
 ### AI_SEARCH_BLOCKED_TRAINING_ALLOWED: robots.txt blocks a vendor's AI search crawler but allows its training crawler
 
@@ -63,7 +100,7 @@ These checks could not run on this crawl. They count as not assessed, not as fai
 - **Estimated score gain:** about +0.2 points
 
 
-## 3. Blockers
+## 4. Blockers
 
 ### SERVER_ERROR_5XX: Internal URL answers with a 5xx server error or 429
 
@@ -111,7 +148,7 @@ These checks could not run on this crawl. They count as not assessed, not as fai
 - **Estimated score gain:** about +0.1 points
 
 
-## 4. Findings by category
+## 5. Findings by category
 
 ### Response codes and links
 
@@ -1461,11 +1498,11 @@ These checks could not run on this crawl. They count as not assessed, not as fai
 | --- | --- | --- | --- |
 | `{{BASE}}/` | robots | `{{BASE}}/robots.txt lines 44, 45` | `line 45 gives a usage preference for the whole site, but the same group disallows it (line 44: Disallow: /); usage preferences apply only to what may be crawled, so this line has no effect` |
 
-## 5. Inferred assessments
+## 6. Inferred assessments
 
 Not enabled. Inferred (LLM) assessments are optional, off by default and need the operator's own API key; none was configured for this report, so no page content was sent to any LLM provider. They never change the score.
 
-## 6. Prioritised action list
+## 7. Prioritised action list
 
 | # | Priority | Finding | URLs | Estimated score gain | Effort | Impact |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -1513,7 +1550,7 @@ Not enabled. Inferred (LLM) assessments are optional, off by default and need th
 | 42 | other | TITLE_TOO_LONG: Title is longer than the configured maximum | 1 | technical (not in the score) | low | low |
 | 43 | other | DESCRIPTION_DUPLICATE: Several indexable pages share the same meta description | 9 | technical (not in the score) | medium | low |
 
-## 7. Methodology and limitations
+## 8. Methodology and limitations
 
 ### How the score works
 

@@ -49,6 +49,10 @@ export type {
   URLFinding,
 } from "../../bindings/github.com/cnu/sitewise/internal/desktop/models";
 export type { Column, Field, Sort, Window } from "../../bindings/github.com/cnu/sitewise/internal/query/models";
+export type {
+  DepthCount as OverviewDepth,
+  Issue as OverviewIssue,
+} from "../../bindings/github.com/cnu/sitewise/internal/report/models";
 export type { Evidence } from "../../bindings/github.com/cnu/sitewise/internal/rules/models";
 export type { CategoryResult, CheckResult } from "../../bindings/github.com/cnu/sitewise/internal/score/models";
 export type {
@@ -66,6 +70,7 @@ export type {
   LLMsTxtDraft,
   LLMsTxtStatus,
   OriginAccess,
+  Overview,
   PageRecord,
   RecordField,
   RedirectHop,

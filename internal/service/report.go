@@ -273,6 +273,10 @@ func (l *Local) buildReport(ctx context.Context, h *handle, opts ReportOptions) 
 	if err != nil {
 		return nil, err
 	}
+	ov, err := overview(ctx, st, cat)
+	if err != nil {
+		return nil, err
+	}
 	inferred, inferredStored, err := inferredSection(ctx, st, opts.IncludeAssessments)
 	if err != nil {
 		return nil, err
@@ -319,6 +323,7 @@ func (l *Local) buildReport(ctx context.Context, h *handle, opts ReportOptions) 
 		Rubric:         rub,
 		Score:          score.Compute(rub, facts, counted),
 		Findings:       findings,
+		Overview:       ov,
 		Inferred:       inferred,
 		InferredStored: inferredStored,
 	}

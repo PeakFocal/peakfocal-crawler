@@ -115,6 +115,14 @@ export function Findings(id: service$0.CrawlID, severity: string, offset: number
 }
 
 /**
+ * Overview is the summary a crawl opens on: the same figures as the first
+ * section of the report, so the screen and the exported file agree.
+ */
+export function Overview(id: service$0.CrawlID): $CancellablePromise<service$0.Overview> {
+    return $Call.ByID(1586423248, id);
+}
+
+/**
  * Report builds the report into a temporary folder and returns both
  * documents. includeAssessments adds the stored inferred assessments
  * (it never calls a provider).

@@ -437,18 +437,11 @@ describe("sections", () => {
 describe("overview", () => {
   it("shows the score, the top issues and the health counts, and links to the screens that list them", async () => {
     const api = new FakeApi();
-    api.countsOverride = [
-      { id: "all", count: 120 },
-      { id: "internal_html", count: 100 },
-      { id: "client_errors", count: 3 },
-      { id: "server_errors", count: 0 },
-      { id: "failed", count: 1 },
-      { id: "non_indexable", count: 10 },
-    ];
     const { grid } = await mount(api, <OverviewScreen />);
     grid.setState({
       sections: [makeSection(), makeSection({ id: "issues", label: "Issues", screen: "findings", group: "analysis" })],
     });
+    expect(api.callsOf("overview")).toHaveLength(1);
     expect(screen.getByText("Missing page title")).toBeTruthy();
     expect(screen.getByText(/1 errors, 1 warnings, 0 notices/)).toBeTruthy();
     expect(screen.getByText("90%")).toBeTruthy(); // 90 of 100 pages are indexable
@@ -458,11 +451,28 @@ describe("overview", () => {
     expect(grid.getState().trail.at(-1)?.sectionId).toBe("all");
   });
 
-  it("holds the score back while the crawl is still running", async () => {
+  it("exports the crawl report as HTML or Markdown from its header", async () => {
+    const api = new FakeApi();
+    api.savePath = "/out/report.html";
+    await mount(api, <OverviewScreen />);
+    fireEvent.click(screen.getByRole("button", { name: /Export HTML/ }));
+    await tick();
+    expect(api.callsOf("startExport")[0]?.args[0]).toMatchObject({
+      crawl_id: "c1",
+      format: "report_html",
+      overwrite: true,
+    });
+    fireEvent.click(screen.getByRole("button", { name: /Export Markdown/ }));
+    await tick();
+    expect(api.callsOf("startExport")[1]?.args[0]).toMatchObject({ format: "report_markdown" });
+  });
+
+  it("holds the score back and disables the export while the crawl is still running", async () => {
     const api = new FakeApi();
     const { app } = await mount(api, <OverviewScreen />);
     app.setState({ crawl: makeStatus({ state: State.StateRunning }) });
     await tick();
     expect(screen.getByRole("status").textContent).toContain("still running");
+    expect((screen.getByRole("button", { name: /Export HTML/ }) as HTMLButtonElement).disabled).toBe(true);
   });
 });

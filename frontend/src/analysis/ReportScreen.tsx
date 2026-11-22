@@ -13,9 +13,9 @@ import { Pending, useLoad } from "../components/load";
 import { Button, Checkbox, Code, cx } from "../components/ui";
 import { brand } from "../generated/brand";
 import { count } from "../lib/format";
-import { errorText } from "../store/app";
 import { useApi, useApp } from "../store/context";
 import { Chip, Heading, ScreenHeader } from "./common";
+import { useReportExport } from "./useReportExport";
 
 /** The policy the report frame's document gets on top of the sandbox. */
 export const reportFramePolicy =
@@ -49,7 +49,6 @@ export function ReportScreen() {
   const api = useApi();
   const crawlId = useApp((s) => s.crawl?.id ?? null);
   const crawlState = useApp((s) => s.crawl?.state ?? "");
-  const setNotice = useApp((s) => s.setNotice);
   const [include, setInclude] = useState(false);
   const [view, setView] = useState<View>("html");
   const status = useLoad<AssessmentStatus>(crawlId ? `${crawlId}|status` : null, () =>
@@ -60,31 +59,19 @@ export function ReportScreen() {
     api.report(crawlId ?? "", include && keyPresent),
   );
 
-  const exportAs = async (format: ExportFormat, ext: string) => {
-    if (!crawlId) return;
-    try {
-      const path = await api.pickSavePath("Export the report", `${crawlId}-report${ext}`);
-      if (!path) return;
-      await api.startExport({
-        crawl_id: crawlId,
-        format,
-        path,
-        overwrite: true,
-        include_assessments: include && keyPresent,
-        grid: { crawl_id: crawlId, section: "all", offset: 0, limit: 0 },
-      });
-    } catch (e) {
-      setNotice({ tone: "error", text: errorText(e) });
-    }
-  };
+  const exportReport = useReportExport(include && keyPresent);
+  const exportAs = (format: ExportFormat, ext: string) => void exportReport(format, ext);
 
   return (
     <div className="flex h-full min-h-0 flex-col">
-      <ScreenHeader title="AI Readiness Audit" subtitle="Preview of the report files, built from this crawl file only">
-        <Button onClick={() => void exportAs(ExportFormat.ExportReportHTML, ".html")}>
+      <ScreenHeader
+        title="Crawl report"
+        subtitle="Preview of the report files: the overview, then the AI Readiness Audit. Built from this crawl file only"
+      >
+        <Button onClick={() => exportAs(ExportFormat.ExportReportHTML, ".html")}>
           <FileDown className="size-4" aria-hidden /> Export HTML
         </Button>
-        <Button onClick={() => void exportAs(ExportFormat.ExportReportMarkdown, ".md")}>
+        <Button onClick={() => exportAs(ExportFormat.ExportReportMarkdown, ".md")}>
           <FileDown className="size-4" aria-hidden /> Export Markdown
         </Button>
       </ScreenHeader>

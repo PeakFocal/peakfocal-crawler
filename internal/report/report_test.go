@@ -117,8 +117,8 @@ func TestHTMLIsSelfContainedAndEscaped(t *testing.T) {
 	assert.Contains(t, html, "<style>")
 	assert.Contains(t, html, "Content-Security-Policy")
 	assert.Contains(t, html, `<th scope="col">`)
-	for _, s := range []string{"1. Summary and score", "2. Quick wins", "3. Blockers", "4. Findings by category", "5. Inferred assessments",
-		"6. Prioritised action list", "7. Methodology and limitations"} {
+	for _, s := range []string{"1. Crawl overview", "2. Summary and AI Readiness score", "3. Quick wins", "4. Blockers", "5. Findings by category", "6. Inferred assessments",
+		"7. Prioritised action list", "8. Methodology and limitations"} {
 		assert.Contains(t, html, s)
 	}
 }
@@ -195,7 +195,7 @@ func TestInferredSection(t *testing.T) {
 	assert.Equal(t, in.Score, rep.Score, "the score is what the caller computed")
 
 	md, html := render(t, in)
-	sec := md[strings.Index(md, "## 5. Inferred assessments"):strings.Index(md, "## 6. Prioritised action list")]
+	sec := md[strings.Index(md, "## 6. Inferred assessments"):strings.Index(md, "## 7. Prioritised action list")]
 	for _, s := range []string{"provider anthropic, model claude-sonnet-5-5, prompt version v1", "never change the score",
 		"### Content sent to the provider", strings.Repeat("ab", 32), "confidence 0.72", "INFERRED\\_ENTITY\\_CLARITY", "Limits: max\\_pages = 10."} {
 		assert.Contains(t, sec, s)

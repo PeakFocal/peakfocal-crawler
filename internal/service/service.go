@@ -43,6 +43,10 @@ type Reports interface {
 	// the request names (none computes the score only). The same crawl
 	// file and options give the same score and byte-identical files.
 	Report(ctx context.Context, id CrawlID, req ReportRequest) (ReportResult, error)
+	// Overview summarises a crawl: what it found, how the site is working
+	// and which issues come first. It is the first section of the report
+	// and the desktop's Overview screen.
+	Overview(ctx context.Context, id CrawlID) (Overview, error)
 }
 
 // AgentQueries read the site-level agent-native checks (handoff section

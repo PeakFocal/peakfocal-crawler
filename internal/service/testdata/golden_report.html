@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="referrer" content="no-referrer">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'">
-<title>AI Readiness Audit: fixture</title>
+<title>Crawl report: fixture</title>
 <style>
 :root{color-scheme:light;--fg:#1b1f24;--muted:#4a5560;--line:#c9d1d9;--bg:#ffffff;--soft:#f3f5f7;--accent:#0b5cad;--bar:#1f6f43}
 *{box-sizing:border-box}
@@ -36,18 +36,63 @@ nav ol{columns:2}
 <body>
 <a class="skip" href="#main">Skip to the report</a>
 <header>
-<p class="note">Sitewise Crawler AI Readiness Audit</p>
-<h1>AI Readiness Audit: <code>fixture</code></h1>
+<p class="note">Sitewise Crawler crawl report</p>
+<h1>Crawl report: <code>fixture</code></h1>
 <p>Site: <code>{{BASE}}/</code>. Generated at {{TIME}} by Sitewise Crawler dev.</p>
 <nav aria-label="Sections"><ol>
-<li><a href="#summary">Summary and score</a></li><li><a href="#quick-wins">Quick wins</a></li><li><a href="#blockers">Blockers</a></li>
+<li><a href="#overview">Crawl overview</a></li><li><a href="#summary">Summary and AI Readiness score</a></li><li><a href="#quick-wins">Quick wins</a></li><li><a href="#blockers">Blockers</a></li>
 <li><a href="#findings">Findings by category</a></li><li><a href="#inferred">Inferred assessments</a></li>
 <li><a href="#actions">Prioritised action list</a></li><li><a href="#method">Methodology and limitations</a></li>
 </ol></nav>
 </header>
 <main id="main">
+<section aria-labelledby="overview">
+<h2 id="overview">1. Crawl overview</h2>
+<p>The crawl found 182 URLs: 174 URLs on this site and 8 URLs on other sites. It fetched 158 internal URLs, 154 of them with the HTML content type; 113 of those 154 (73%) are indexable.</p>
+<p>17 URLs could not be fetched or answered with an error (5 client errors, 4 server errors, 8 fetch errors).</p>
+<p>43 issue types found: 5 errors, 19 warnings and 19 notices.</p>
+
+<table>
+<caption>Site health</caption>
+<thead><tr><th scope="col">Site health</th><th scope="col">URLs</th></tr></thead>
+<tbody>
+<tr><th scope="row">Redirects (3xx)</th><td>17</td></tr>
+<tr><th scope="row">Client errors (4xx)</th><td>5</td></tr>
+<tr><th scope="row">Server errors (5xx)</th><td>4</td></tr>
+<tr><th scope="row">Fetch errors</th><td>8</td></tr>
+<tr><th scope="row">Not indexable</th><td>41</td></tr>
+</tbody>
+</table>
+<h3>Fix first</h3>
+<table>
+<caption>The most severe issues, with the most URLs first</caption>
+<thead><tr><th scope="col">Severity</th><th scope="col">Issue</th><th scope="col">URLs</th><th scope="col">Share of pages fetched</th></tr></thead>
+<tbody>
+<tr><td>error</td><td>SERVER_ERROR_5XX: Internal URL answers with a 5xx server error or 429</td><td>4</td><td>3%</td></tr>
+<tr><td>error</td><td>CLIENT_ERROR_4XX: Internal URL answers with a 4xx client error</td><td>3</td><td>2%</td></tr>
+<tr><td>error</td><td>REDIRECT_LOOP: Internal URL is caught in a redirect loop</td><td>3</td><td>2%</td></tr>
+<tr><td>error</td><td>REDIRECT_TO_ERROR: Internal URL redirects to a URL that does not answer 2xx</td><td>3</td><td>2%</td></tr>
+<tr><td>error</td><td>BROKEN_INTERNAL_LINK: Page links to an internal URL that answers with an error</td><td>2</td><td>1%</td></tr>
+</tbody>
+</table>
+<p>The full list is in sections 3 to 7.</p>
+
+<h3>Pages by click depth</h3>
+<table>
+<caption>Internal HTML pages by click depth</caption>
+<thead><tr><th scope="col">Depth</th><th scope="col">Pages</th></tr></thead>
+<tbody>
+<tr><th scope="row">Depth 0</th><td>1</td></tr>
+<tr><th scope="row">Depth 1</th><td>71</td></tr>
+<tr><th scope="row">Depth 2</th><td>73</td></tr>
+<tr><th scope="row">Depth 3</th><td>9</td></tr>
+</tbody>
+</table>
+
+</section>
+
 <section aria-labelledby="summary">
-<h2 id="summary">1. Summary and score</h2>
+<h2 id="summary">2. Summary and AI Readiness score</h2>
 <div class="score" role="group" aria-label="AI Readiness score">
 <div class="value">75<span class="note"> / 100</span></div>
 <div class="bar" aria-hidden="true"><span style="width:75%"></span></div>
@@ -55,7 +100,7 @@ nav ol{columns:2}
 </div>
 <p>This crawl fetched 158 internal URLs, 132 of them HTML pages that answered successfully. It produced 43 findings: 5 errors, 19 warnings and 19 notices.</p>
 <p>The AI Readiness score summarises four areas: whether AI crawlers may fetch the site, whether its content can be extracted as text, whether it carries structured data, and whether its pages can be found through internal links and sitemaps. 20 technical findings (titles, descriptions, images, hreflang and similar) are counted beside the score and do not change it.</p>
-<p>Start with the blockers (section 3), then the quick wins (section 2). Every finding says why it matters, how to fix it and how to confirm the fix with a new crawl.</p>
+<p>Start with the blockers (section 4), then the quick wins (section 3). Every finding says why it matters, how to fix it and how to confirm the fix with a new crawl.</p>
 <p>The score is this tool&#39;s own diagnostic framework. It predicts neither search rankings nor AI citations.</p>
 
 <table>
@@ -89,7 +134,7 @@ nav ol{columns:2}
 </section>
 
 <section aria-labelledby="quick-wins">
-<h2 id="quick-wins">2. Quick wins</h2>
+<h2 id="quick-wins">3. Quick wins</h2>
 <div class="finding sev-warning">
 <h3>AI_SEARCH_BLOCKED_TRAINING_ALLOWED: robots.txt blocks a vendor&#39;s AI search crawler but allows its training crawler</h3>
 <dl class="meta">
@@ -114,7 +159,7 @@ nav ol{columns:2}
 </section>
 
 <section aria-labelledby="blockers">
-<h2 id="blockers">3. Blockers</h2>
+<h2 id="blockers">4. Blockers</h2>
 <div class="finding sev-error">
 <h3>SERVER_ERROR_5XX: Internal URL answers with a 5xx server error or 429</h3>
 <dl class="meta">
@@ -169,7 +214,7 @@ nav ol{columns:2}
 </section>
 
 <section aria-labelledby="findings">
-<h2 id="findings">4. Findings by category</h2>
+<h2 id="findings">5. Findings by category</h2>
 
 <h3>Response codes and links</h3>
 <div class="finding sev-error">
@@ -1236,12 +1281,12 @@ nav ol{columns:2}
 </section>
 
 <section aria-labelledby="inferred">
-<h2 id="inferred">5. Inferred assessments</h2>
+<h2 id="inferred">6. Inferred assessments</h2>
 <p>Not enabled. Inferred (LLM) assessments are optional, off by default and need the operator's own API key; none was configured for this report, so no page content was sent to any LLM provider. They never change the score.</p>
 </section>
 
 <section aria-labelledby="actions">
-<h2 id="actions">6. Prioritised action list</h2>
+<h2 id="actions">7. Prioritised action list</h2>
 <table><caption>Every finding, most urgent first</caption>
 <thead><tr><th scope="col">#</th><th scope="col">Priority</th><th scope="col">Finding</th><th scope="col">URLs</th><th scope="col">Estimated score gain</th><th scope="col">Effort</th><th scope="col">Impact</th></tr></thead>
 <tbody>
@@ -1293,7 +1338,7 @@ nav ol{columns:2}
 </section>
 
 <section aria-labelledby="method">
-<h2 id="method">7. Methodology and limitations</h2>
+<h2 id="method">8. Methodology and limitations</h2>
 <h3>How the score works</h3>
 <ul><li>The AI Readiness score is this tool&#39;s own diagnostic framework. It summarises deterministic checks of the crawl; it does not predict search rankings, AI citations or how any AI system will use the site, and no robots.txt setting guarantees inclusion, exclusion, training behaviour or citation.</li><li>Only deterministic findings count. Inferred (LLM) assessments, when enabled, are reported separately and never change the score.</li><li>Each rubric check is one rule. A site check earns all its points when its rule has no finding and none when it has one. A share check earns its points times the share of its page population that the rule&#39;s finding does not name (for example 10 points, 3 of 30 HTML pages affected: 9 points).</li><li>A check that could not run is not assessed, never failed: for example rendering was off, robots.txt was unreachable, no sitemap was read, the site serves no Markdown, the crawl did not finish, or the rule was turned off. Not-assessed checks are listed with the reason and left out of both the earned and the possible points.</li><li>A category&#39;s score is 100 times its earned points divided by its assessed points, rounded to a whole number. It is shown only when at least 20% of the category&#39;s points could be assessed.</li><li>The overall score is the weighted mean of the shown categories&#39; scores, rounded to a whole number. It is shown only when at least 50% of all rubric points, weighted by category, could be assessed (the coverage), and never when the stored findings are incomplete.</li><li>Findings of rules outside the rubric (titles, descriptions, images, hreflang, duplicates and other technical checks) are counted beside the score, not in it. Rules whose finding may well be intended (NOINDEX, BLOCKED_BY_ROBOTS, CANONICALISED) and the llms.txt notices (evidence that llms.txt affects any system is weak) are technical findings.</li><li>The same crawl file and rubric always give the same score: nothing depends on the clock, the network or the order of storage.</li></ul>
 <h3>Rubric and results for this crawl</h3>

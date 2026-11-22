@@ -138,7 +138,9 @@ type Input struct {
 	Rubric      *score.Rubric
 	Score       score.Result
 	Findings    []Finding
-	Inferred    *Inferred
+	// Overview is the summary section that opens the report.
+	Overview Overview
+	Inferred *Inferred
 	// InferredStored names the provider and model of inferred
 	// assessments the crawl file holds when Inferred is nil (the report
 	// was asked to leave them out); empty when it holds none.

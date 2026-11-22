@@ -12,6 +12,9 @@ import * as parse$0 from "../parse/models.js";
 import * as render$0 from "../render/models.js";
 // eslint-disable-next-line @typescript-eslint/ban-ts-comment
 // @ts-ignore: Unused imports
+import * as report$0 from "../report/models.js";
+// eslint-disable-next-line @typescript-eslint/ban-ts-comment
+// @ts-ignore: Unused imports
 import * as rules$0 from "../rules/models.js";
 // eslint-disable-next-line @typescript-eslint/ban-ts-comment
 // @ts-ignore: Unused imports
@@ -420,6 +423,12 @@ export interface OriginAccess {
     "signals"?: UsageSignal[] | null;
     "conflicts"?: UsageConflict[] | null;
 }
+
+/**
+ * Overview is the summary a crawl opens on (internal/report.Overview): the
+ * desktop's Overview screen and the first section of the report read it.
+ */
+export type Overview = report$0.Overview;
 
 /**
  * Aliases let interface packages use these types while importing only

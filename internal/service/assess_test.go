@@ -161,7 +161,7 @@ func TestAssessEndToEnd(t *testing.T) {
 	}
 
 	// The report: without the option it leaves them out and says so;
-	// with it, section 5 lists them and what was sent where.
+	// with it, section 6 lists them and what was sent where.
 	dir := t.TempDir()
 	plain, err := l.Report(t.Context(), id, ReportRequest{MarkdownPath: filepath.Join(dir, "plain.md"), Options: ReportOptions{GeneratedAt: fixedTime}})
 	require.NoError(t, err)
@@ -175,7 +175,7 @@ func TestAssessEndToEnd(t *testing.T) {
 	assert.Equal(t, plain.Score, with.Score)
 	assert.Equal(t, before, with.Score)
 	mdw := readFile(t, filepath.Join(dir, "with.md"))
-	sec := mdw[strings.Index(mdw, "## 5. Inferred assessments"):strings.Index(mdw, "## 6. Prioritised action list")]
+	sec := mdw[strings.Index(mdw, "## 6. Inferred assessments"):strings.Index(mdw, "## 7. Prioritised action list")]
 	assert.Contains(t, sec, "provider anthropic, model claude-sonnet-5-5, prompt version v1")
 	assert.Contains(t, sec, "Summary of entity\\_clarity")
 	for _, p := range res.Pages {
@@ -185,7 +185,7 @@ func TestAssessEndToEnd(t *testing.T) {
 	assert.Contains(t, mdw, "Page content sent to anthropic")
 	// Every section but the fifth (and the LLM record) is the same.
 	cut := func(s string) string {
-		i, j := strings.Index(s, "## 5. Inferred assessments"), strings.Index(s, "## 6. Prioritised action list")
+		i, j := strings.Index(s, "## 6. Inferred assessments"), strings.Index(s, "## 7. Prioritised action list")
 		require.Positive(t, i)
 		require.Greater(t, j, i)
 		s = s[:i] + s[j:]

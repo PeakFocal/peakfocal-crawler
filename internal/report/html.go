@@ -49,24 +49,56 @@ const reportHTML = `<!DOCTYPE html>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="referrer" content="no-referrer">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'">
-<title>AI Readiness Audit: {{.Crawl.Name}}</title>
+<title>Crawl report: {{.Crawl.Name}}</title>
 <style>{{css}}</style>
 </head>
 <body>
 <a class="skip" href="#main">Skip to the report</a>
 <header>
-<p class="note">{{.Tool.Name}} AI Readiness Audit</p>
-<h1>AI Readiness Audit: <code>{{.Crawl.Name}}</code></h1>
+<p class="note">{{.Tool.Name}} crawl report</p>
+<h1>Crawl report: <code>{{.Crawl.Name}}</code></h1>
 <p>Site: <code>{{.Crawl.StartURL}}</code>. Generated at {{index (index .TimeRows 1) 1}} by {{.Tool.Name}} {{.Tool.Version}}.</p>
 <nav aria-label="Sections"><ol>
-<li><a href="#summary">Summary and score</a></li><li><a href="#quick-wins">Quick wins</a></li><li><a href="#blockers">Blockers</a></li>
+<li><a href="#overview">Crawl overview</a></li><li><a href="#summary">Summary and AI Readiness score</a></li><li><a href="#quick-wins">Quick wins</a></li><li><a href="#blockers">Blockers</a></li>
 <li><a href="#findings">Findings by category</a></li><li><a href="#inferred">Inferred assessments</a></li>
 <li><a href="#actions">Prioritised action list</a></li><li><a href="#method">Methodology and limitations</a></li>
 </ol></nav>
 </header>
 <main id="main">
+<section aria-labelledby="overview">
+<h2 id="overview">1. Crawl overview</h2>
+{{range .OverviewText}}<p>{{.}}</p>
+{{end}}
+<table>
+<caption>Site health</caption>
+<thead><tr><th scope="col">Site health</th><th scope="col">URLs</th></tr></thead>
+<tbody>
+{{range .Overview.HealthRows}}<tr><th scope="row">{{.Label}}</th><td>{{.Count}}</td></tr>
+{{end}}</tbody>
+</table>
+<h3>Fix first</h3>
+{{if .Overview.Top}}<table>
+<caption>The most severe issues, with the most URLs first</caption>
+<thead><tr><th scope="col">Severity</th><th scope="col">Issue</th><th scope="col">URLs</th><th scope="col">Share of pages fetched</th></tr></thead>
+<tbody>
+{{range .Overview.Top}}<tr><td>{{.Severity}}</td><td>{{.RuleID}}: {{.Title}}</td><td>{{.URLCount}}</td><td>{{pct .Share}}</td></tr>
+{{end}}</tbody>
+</table>
+<p>The full list is in sections 3 to 7.</p>
+{{else}}<p>No issues were found.</p>{{end}}
+<h3>Pages by click depth</h3>
+{{if .Overview.Depths}}<table>
+<caption>Internal HTML pages by click depth</caption>
+<thead><tr><th scope="col">Depth</th><th scope="col">Pages</th></tr></thead>
+<tbody>
+{{range .Overview.Depths}}<tr><th scope="row">{{depthlabel .Depth}}</th><td>{{.Pages}}</td></tr>
+{{end}}</tbody>
+</table>
+{{else}}<p>No HTML page has a depth yet.</p>{{end}}
+</section>
+
 <section aria-labelledby="summary">
-<h2 id="summary">1. Summary and score</h2>
+<h2 id="summary">2. Summary and AI Readiness score</h2>
 <div class="score" role="group" aria-label="AI Readiness score">
 {{- if .Score.Score}}
 <div class="value">{{deref .Score.Score}}<span class="note"> / 100</span></div>
@@ -97,24 +129,24 @@ const reportHTML = `<!DOCTYPE html>
 </section>
 
 <section aria-labelledby="quick-wins">
-<h2 id="quick-wins">2. Quick wins</h2>
+<h2 id="quick-wins">3. Quick wins</h2>
 {{if .QuickWins}}{{range .QuickWins}}{{template "entry" .}}{{end}}{{else}}<p>No quick wins: no finding of this crawl is graded low effort and high impact.</p>{{end}}
 </section>
 
 <section aria-labelledby="blockers">
-<h2 id="blockers">3. Blockers</h2>
+<h2 id="blockers">4. Blockers</h2>
 {{if .Blockers}}{{range .Blockers}}{{template "entry" .}}{{end}}{{else}}<p>No blockers: no finding of this crawl has severity error.</p>{{end}}
 </section>
 
 <section aria-labelledby="findings">
-<h2 id="findings">4. Findings by category</h2>
+<h2 id="findings">5. Findings by category</h2>
 {{if not .ByCategory}}<p>No findings.</p>{{end}}
 {{range .ByCategory}}<h3>{{.Title}}</h3>
 {{range .Findings}}{{template "finding" (pair $ .)}}{{end}}{{end}}
 </section>
 
 <section aria-labelledby="inferred">
-<h2 id="inferred">5. Inferred assessments</h2>
+<h2 id="inferred">6. Inferred assessments</h2>
 {{if .Inferred}}{{with .Inferred}}<p>{{inferredintro .}}</p>
 {{with kept .}}<p>{{.}}</p>{{end}}
 {{if .Settings}}<p>Limits: {{range $i, $s := .Settings}}{{if $i}}, {{end}}{{$s}}{{end}}.</p>{{end}}
@@ -139,7 +171,7 @@ const reportHTML = `<!DOCTYPE html>
 </section>
 
 <section aria-labelledby="actions">
-<h2 id="actions">6. Prioritised action list</h2>
+<h2 id="actions">7. Prioritised action list</h2>
 {{if .Actions}}<table><caption>Every finding, most urgent first</caption>
 <thead><tr><th scope="col">#</th><th scope="col">Priority</th><th scope="col">Finding</th><th scope="col">URLs</th><th scope="col">Estimated score gain</th><th scope="col">Effort</th><th scope="col">Impact</th></tr></thead>
 <tbody>
@@ -149,7 +181,7 @@ const reportHTML = `<!DOCTYPE html>
 </section>
 
 <section aria-labelledby="method">
-<h2 id="method">7. Methodology and limitations</h2>
+<h2 id="method">8. Methodology and limitations</h2>
 <h3>How the score works</h3>
 <ul>{{range method}}<li>{{.}}</li>{{end}}</ul>
 <h3>Rubric and results for this crawl</h3>
@@ -237,16 +269,17 @@ func newTemplate(r *Report) (*template.Template, error) {
 		"width": func(p *int) template.CSS {
 			return template.CSS(fmt.Sprintf("%d%%", max(0, min(100, *p)))) //nolint:gosec // an integer
 		},
-		"pct":      pct,
-		"num":      num,
-		"catscore": CategoryScoreText,
-		"title":    RuleTitle,
-		"cattitle": func(id string) string { return categoryTitle(r, id) },
-		"tier":     TierText,
-		"gain":     GainText,
-		"status":   StatusText,
-		"inc":      func(i int) int { return i + 1 },
-		"sub":      func(a, b int) int { return a - b },
+		"pct":        pct,
+		"depthlabel": DepthLabel,
+		"num":        num,
+		"catscore":   CategoryScoreText,
+		"title":      RuleTitle,
+		"cattitle":   func(id string) string { return categoryTitle(r, id) },
+		"tier":       TierText,
+		"gain":       GainText,
+		"status":     StatusText,
+		"inc":        func(i int) int { return i + 1 },
+		"sub":        func(a, b int) int { return a - b },
 		"method": func() []string {
 			if r.Rubric == nil {
 				return nil

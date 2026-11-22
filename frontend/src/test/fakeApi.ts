@@ -24,6 +24,7 @@ import type {
   LLMsTxtDraft,
   MenuAction,
   OpenFile,
+  Overview,
   PageRecord,
   ReportPreview,
   Secrets,
@@ -243,6 +244,45 @@ export class FakeApi implements Api {
   assessment: AssessmentStatus = { key_present: false, key_env: "ANTHROPIC_API_KEY", stored: false };
   folders: Record<string, FolderNode[]> = {};
   depthList: DepthCount[] = [];
+  overviewData: Overview = {
+    urls: 120,
+    external: 20,
+    fetched: 100,
+    pages: 100,
+    indexable: 90,
+    not_indexable: 10,
+    redirects: 5,
+    client_errors: 3,
+    server_errors: 0,
+    fetch_errors: 1,
+    broken: 4,
+    depths: [
+      { depth: 0, pages: 1 },
+      { depth: 1, pages: 40 },
+    ],
+    issue_types: 2,
+    errors: 1,
+    warnings: 1,
+    notices: 0,
+    top: [
+      {
+        finding_id: 1,
+        rule_id: "TITLE_MISSING",
+        title: "Missing page title",
+        severity: Severity.SeverityError,
+        url_count: 4,
+        share: 0.04,
+      },
+      {
+        finding_id: 2,
+        rule_id: "H1_MULTIPLE",
+        title: "Multiple H1 headings",
+        severity: Severity.SeverityWarning,
+        url_count: 2,
+        share: 0.02,
+      },
+    ],
+  };
   dupes: DuplicateGroups = { items: [], offset: 0, limit: 100, total: 0, has_more: false, kinds: [] };
   members: string[] = [];
   savePath: string | null = null;
@@ -405,6 +445,10 @@ export class FakeApi implements Api {
   async structure(id: string, prefix: string, offset: number, limit: number) {
     this.rec("structure", id, prefix, offset, limit);
     return win(this.folders[prefix] ?? [], offset, limit);
+  }
+  async overview(id: string) {
+    this.rec("overview", id);
+    return this.overviewData;
   }
   async depths(id: string) {
     this.rec("depths", id);

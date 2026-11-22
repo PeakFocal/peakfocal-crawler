@@ -65,6 +65,7 @@ export const wailsApi: Api = {
   draftLLMsTxt: (id, maxLinks) => Analysis.DraftLLMsTxt(id, maxLinks),
   saveLLMsTxt: (id, maxLinks, path) => Analysis.SaveLLMsTxt(id, maxLinks, path),
   report: (id, include) => Analysis.Report(id, include),
+  overview: (id) => Analysis.Overview(id),
   assessmentStatus: (id) => Analysis.AssessmentStatus(id),
   structure: (id, prefix, offset, limit) => Analysis.Structure(id, prefix, offset, limit),
   depths: (id) => list(Analysis.Depths(id)),

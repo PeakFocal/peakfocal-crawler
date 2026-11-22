@@ -423,6 +423,16 @@ type ReportPreview struct {
 	IncludedAssessments bool                     `json:"included_assessments"`
 }
 
+// Overview is the summary a crawl opens on: the same figures as the first
+// section of the report, so the screen and the exported file agree.
+func (a *AnalysisAPI) Overview(ctx context.Context, id service.CrawlID) (service.Overview, error) {
+	o, err := a.app.svc.Overview(ctx, id)
+	if err != nil {
+		return service.Overview{}, fmt.Errorf("overview: %w", err)
+	}
+	return o, nil
+}
+
 // Report builds the report into a temporary folder and returns both
 // documents. includeAssessments adds the stored inferred assessments
 // (it never calls a provider).
