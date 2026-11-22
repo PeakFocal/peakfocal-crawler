@@ -207,6 +207,8 @@ func TestInferredSection(t *testing.T) {
 	}
 	assert.NotRegexp(t, `[^\\]\]\(javascript:`, sec, "model text never becomes a link")
 	assert.Contains(t, sec, `\[a link\](javascript:`, "brackets are escaped")
+	assert.Contains(t, sec, `http:\/\/evil.test`, "a URL in model text cannot become an autolink")
+	assert.Equal(t, "see https:\\/\\/x.test or www\\.x.test", ModelText("see https://x.test or www.x.test"))
 
 	for _, bad := range []string{"<script", "<img", `href="javascript:`, `href="http://`} {
 		assert.NotContains(t, html, bad)

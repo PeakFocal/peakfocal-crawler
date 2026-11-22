@@ -20,6 +20,13 @@ var mdEscaper = strings.NewReplacer("\\", "\\\\", "`", "\\`", "*", "\\*", "_", "
 // cannot become markup.
 func MarkdownText(s string) string { return mdEscaper.Replace(s) }
 
+// ModelText escapes text written by a language model for Markdown prose:
+// MarkdownText, and "://" and "www." broken so a URL the model repeats
+// from a page never becomes an autolink.
+func ModelText(s string) string {
+	return strings.NewReplacer("://", ":\\/\\/", "www.", "www\\.").Replace(MarkdownText(s))
+}
+
 // MarkdownCode prints crawled text (a URL, an observation, an evidence
 // value) as an inline code span, so it can never become Markdown markup,
 // a live link or a mention; "(none)" when blank.
@@ -276,11 +283,11 @@ func writeInferred(b *strings.Builder, inf *Inferred) {
 		p("No assessment was kept.\n")
 	}
 	for _, f := range inf.Findings {
-		p("- %s on %s (%s, confidence %s): %s\n", MarkdownText(f.ID), MarkdownCode(firstURL(f)), f.Severity, ConfidenceText(f.Confidence), MarkdownText(f.Observed))
+		p("- %s on %s (%s, confidence %s): %s\n", MarkdownText(f.ID), MarkdownCode(firstURL(f)), f.Severity, ConfidenceText(f.Confidence), ModelText(f.Observed))
 		for _, e := range f.Evidence {
 			p("  - Passage: %s\n", MarkdownCode(e.Value))
 		}
-		p("  - Suggested change: %s\n", MarkdownText(f.Fix))
+		p("  - Suggested change: %s\n", ModelText(f.Fix))
 		if len(f.Rule.Rationale) > 0 {
 			links := make([]string, len(f.Rule.Rationale))
 			for i, l := range f.Rule.Rationale {
