@@ -24,20 +24,21 @@ Written 22 Nov 2026 from `docs/HANDOFF.md` sections 5, 8 and 12 (copied below, s
 | `internal/fetch` | HTTP client: manual redirects with every hop recorded and re-checked by the policy, loop and hop-limit detection, gzip, deflate, Brotli and zstd, charset decoding, size and time limits, Retry-After, credentials and custom headers only for private hosts (Phase 1) |
 | `internal/sitemap` | Sitemap and sitemap-index reader, gzip by magic bytes, hreflang alternates, protocol limits, partial results on error (Phase 1) |
 | `internal/crawl` | The engine: seeding, level-synchronous breadth-first scheduler, workers, per-host slots, rate cap, back-off, indexability, inline page stage, pause, stop, cancel, analysis stage (Phase 1) |
-| `internal/export` | Streaming CSV and NDJSON exports of any view (Phase 1) |
+| `internal/export` | Streaming CSV and NDJSON exports of any view (Phase 1); streaming XLSX with excelize (Phase 2) |
 | `internal/query` | Leaf contract for windowed queries: views, per-view field catalogue, operators, compact filter and sort syntax, `Result`, `Window[T]` |
 | `internal/store` | Schema v1, migration runner, Create/Open/OpenReadOnly, single `Writer`, row types, `Query` and streaming `QueryEach` over every view, crawl operations and typed reads (Phase 1) |
 | `internal/parse` | `PageData` and `Parse` (title, description, canonicals, robots, headings, links, images, hreflang, pagination, structured data, word count, content hash), `ApplyHeaders` (Link-header canonical and hreflang, X-Robots-Tag) and `Directives` |
 | `internal/rules` | Twelve-field `Finding`, severities, kinds, categories, `Meta`, `PageRule`/`SiteRule`, the catalogue (one rule so far) and `docs/RULES.md` generation |
 | `internal/config` | `CrawlConfig` (TOML), defaults, MCP defaults, validation, secret-free persistence, profiles |
 | `internal/service` | The `Service` interface, its types, the lifecycle state machine, `Unimplemented`, and `Local`, the in-process implementation (Phase 1: lifecycle, Rows, Links, Page metadata/links/raw, CSV and NDJSON exports, profiles) |
-| `internal/render` | Browser discovery and the chromedp spike (`chrome` build tag) |
+| `internal/render` | Browser provisioning (configured path, installed Chrome/Chromium/Edge, managed chrome-headless-shell, consented Chrome for Testing download), the `Renderer` interface and its chromedp `Pool`: request interception, strict-policy proxy, wait strategy, capture of DOM, console, requests, timings, accessibility tree and screenshot (Phase 2) |
+| `internal/analyze` | The analysis pass: duplicates, near duplicates, chains, rendered inlinks and orphans, hreflang return links, summary (Phase 2) |
 | `internal/markdown` | Readability extraction and HTML-to-Markdown conversion wiring |
 | `internal/mcp` | MCP SDK server with no tools yet |
 | `internal/fixturesite`, `cmd/fixture` | The fixture site (handoff section 14) as a library and a standalone command |
 | `internal/archtest` | The import guard |
 
-Packages listed in the layout below but not yet present (`analyze`, `aiaccess`, `llm`, `report`, `desktop`) arrive in the phase that builds them.
+Packages listed in the layout below but not yet present (`aiaccess`, `llm`, `report`, `desktop`) arrive in the phase that builds them.
 
 ## Crawl engine (Phase 1)
 
@@ -49,12 +50,35 @@ How the pipeline of handoff section 5 is built:
 - **Workers.** Each claimed URL goes through robots.txt (per-origin cache; RFC 9309 semantics; a robots.txt that cannot be fetched at all fails the URL, one answering 5xx or 429 skips it), a per-host slot (`per_host`, default 5), the optional URLs-per-second cap, the host's back-off, then the fetch. A 429 or 503 is retried up to `max_retries` times after `Retry-After` (or 1, 2, 4 s), capped at `max_backoff`, and holds the whole host meanwhile. Redirect hops pass robots.txt and the rate cap before the fetcher requests them (`fetch.Request.BeforeHop`). Credentials and custom headers go to internal URLs only, and over http only when the crawl started on http.
 - **Inline stage.** HTML bodies (of any status) are parsed; headers add Link canonicals, hreflang and X-Robots-Tag; indexability is decided (blocked by robots, fetch error, redirect, 4xx, 5xx, other non-200, noindex for all crawlers or Googlebot, canonicalised); links are only followed from 2xx pages. Raw HTML is stored zstd-compressed when `store.raw_html` is on.
 - **Single writer.** Every page is one `Result` operation (URL row with the grid copies, page fields, headings, links, images, hreflang, structured data, hops, body, discovered URLs), submitted asynchronously and committed in batches of 200 or every 500 ms. Claims use `Exec`, which commits what was submitted before them.
-- **Lifecycle.** Pause stops claiming and lets in-flight URLs finish. Stop and cancellation cancel in-flight requests and return those URLs to the queue (`Requeue`). Completion and stop run the analysis stage (`Finalize`: sitemap entries linked to URLs, `in_sitemap`, redirect targets, inlink and outlink counts); Phase 2 adds duplicates, chains and the rest. `crawl_meta.state` records running, paused, interrupted or complete. A killed process leaves `fetching` rows, which `Open` resets to `queued`.
-- **Counters.** Atomic counters in the engine; `Service.Watch` samples them every 250 ms.
+- **Lifecycle.** Pause stops claiming and lets in-flight URLs (and their renders) finish. Stop and cancellation cancel in-flight requests and renders and return those URLs to the queue (`Requeue`). Completion and stop run the analysis pass (`internal/analyze`, state `analysing`; see below); `Service.Stop` on a paused or interrupted crawl runs it too. `crawl_meta.state` records running, paused, interrupted or complete. A killed process leaves `fetching` rows, which `Open` resets to `queued`.
+- **Counters.** Atomic counters in the engine (including rendered pages and render failures); `Service.Watch` samples them every 250 ms.
+
+## Rendering (Phase 2)
+
+- **When.** Render mode `off` (default), `all` (every internal HTML page answering 2xx) or `auto` (R10: pages whose raw HTML has a framework mount point such as `#root` or `#__next` with no content, fewer than 50 words and a script, or inline scripts more than three times the size of the text on a page under 300 words; these thresholds are this tool's defaults).
+- **Where in the pipeline.** A worker fetches and parses the raw page, releases its host slot, then asks the pool for a tab; waiting for a tab is the back-pressure on workers. Raw and rendered observations of a page are written in one `Result`. A render cut short by stop or cancel returns the URL to the queue.
+- **Browser.** `render.Pool`: one browser started with each run and stopped when it ends (any outcome), M tabs (default 4), a fresh browser context per page, a throwaway profile `<binary>-render-<pid>-*` in the temp directory. The page's own document is served to the browser from the raw response bytes (decoded to UTF-8, `charset=utf-8`), so rendering does not request the page twice and grows from the same bytes as the raw observation; subresources are requested by the browser.
+- **Wait strategy.** Load event, then network idle (at most two requests in flight for `idle_wait`, 500 ms), capped at `wait_cap` (5 s) after load; hard `timeout` 30 s. Mobile viewport 412x732 (device scale 2.625, touch) or desktop 1366x768; the crawl's user agent.
+- **Interception.** Every request the page makes is paused (CDP Fetch domain): images, fonts and media are skipped by default; the network policy's URL check and robots.txt (crawl's token, when respected) can block it. Under `strict` the browser also reaches the network only through a local proxy that dials through `netpolicy` (`--proxy-server`, loopback not bypassed, WebRTC limited to the proxy), so a name resolving to a private address is refused at connection time. Site isolation is turned off so cross-site frames stay in the intercepted page.
+- **Captured.** Rendered DOM (parsed by the same parser, stored as `source = rendered` rows beside the raw ones), final URL, console messages and uncaught exceptions, failed requests (network errors and status 400+) and blocked requests with reasons, load and total time, a compact accessibility tree with the DOM nodes that have click listeners (zstd JSON), optional viewport PNG (R11), optional rendered HTML (`store.rendered_html`), and the per-field diff (`render_diff`: title, description, canonical, meta robots, H1, links, word count, each with `changed` and `only_rendered`). Links found only in the rendered DOM are queued with `discovered_via = rendered_link`. A failed render stores `render_state = failed` and the reason, never a rendered page.
+- **No browser outlives the crawler.** The browser is driven over its DevTools pipe, which closes when the crawler exits for any reason; Chromium then exits (observed on Linux with and without Pdeathsig). On Linux chromedp also sets `PR_SET_PDEATHSIG`. `Close` kills leftovers using the profile (Linux) and removes it; profiles left by a killed crawler are removed at the next start.
+- **Provisioning.** `render.Provisioner`: configured path or `SITEWISE_BROWSER` (via `brand.EnvPrefix`), installed Chrome, Chromium or Edge, the managed `chrome-headless-shell` in `<user cache>/<binary>/browser`, then (only with consent) the Stable download from the Chrome for Testing JSON endpoint over HTTPS, checked by length, size floor and cap, zip CRC-32 and the binary's presence, its SHA-256 recorded in `manifest.json`.
+
+## Analysis pass (Phase 2)
+
+`analyze.Run` runs when the frontier empties or a crawl is stopped; each step rebuilds what it wrote:
+
+1. `Finalize` (Phase 1): sitemap entries and link and image targets resolved, `in_sitemap`, redirect targets, inlinks and outlinks.
+2. A1 exact duplicates: groups of indexable 2xx internal pages sharing a non-empty title, description, first H1 or content hash.
+3. A6 near duplicates: SimHash of the visible words (weighted by frequency), pairs within `analysis.near_duplicate_distance` bits (default 3) found through four 16-bit bands, union-find into `near_content` groups (exact duplicates of each other are left to A1).
+4. A2 redirect chains (two hops or more, or loops, with the whole path) and canonical chains (two steps or more, or loops, walked to 10 steps).
+5. A3 and G3: rendered inlinks, `linked_only_after_js`, and `orphan` (an internal page no crawled page links to, raw or rendered, other than the start URL, redirect targets and image checks; not computed in list mode).
+6. D5 and A5: sitemap `xhtml:link` alternates of crawled entries become hreflang rows of source `sitemap`; `has_return` is 1 when the target annotates the page back by any method, 0 when not, NULL when the target was not crawled.
+7. A4 and a summary: counts (duplicate groups, chains, loops, orphans, sitemap URLs not crawled, indexable URLs not in a sitemap, hreflang without return, pages linked only after JavaScript, fields changed by or only after JavaScript, render failures) stored as JSON in `crawl_meta.analysis`.
 
 ## CLI (Phase 1)
 
-`crawl`, `resume`, `query`, `export` and `version`. Every crawl setting has a flag; `--config` reads a TOML profile file and `--profile` a saved profile, and flags the user sets override them. Secrets come from `SITEWISE_BASIC_AUTH_PASSWORD`, `SITEWISE_PROXY_USER` and `SITEWISE_PROXY_PASSWORD` (the prefix is `brand.EnvPrefix`) and are given again on resume. Progress goes to stderr once a second; `--json` prints only the final status, rows or export result on stdout. Exit codes: 0, 1 runtime error or interrupted, 2 usage error (including invalid configuration and unknown files), 3 findings at or above `--fail-on`. Ctrl-C or SIGTERM closes the crawl resumable. The default crawl file is `<host>-<UTC timestamp>.sitewise` in the current directory.
+`crawl`, `resume`, `query`, `export` (CSV, NDJSON, XLSX), `browser` (`detect`, `install --yes`, `remove`) and `version`. Every crawl setting has a flag, rendering included (`--render`, `--render-tabs`, `--viewport`, `--browser`, `--render-timeout`, `--render-wait-cap`, `--render-idle`, `--load-media`, `--store-rendered-html`, `--screenshots`, `--check-images`, and `--no-sandbox`, which is never stored); `--config` reads a TOML profile file and `--profile` a saved profile, and flags the user sets override them. Secrets come from `SITEWISE_BASIC_AUTH_PASSWORD`, `SITEWISE_PROXY_USER` and `SITEWISE_PROXY_PASSWORD` (the prefix is `brand.EnvPrefix`) and are given again on resume. Progress goes to stderr once a second; `--json` prints only the final status, rows or export result on stdout. Exit codes: 0, 1 runtime error or interrupted, 2 usage error (including invalid configuration and unknown files), 3 findings at or above `--fail-on`. Ctrl-C or SIGTERM closes the crawl resumable. The default crawl file is `<host>-<UTC timestamp>.sitewise` in the current directory.
 
 ## Service layer surface
 
@@ -77,9 +101,9 @@ Every list paginates with an offset and a limit capped at `query.MaxLimit` (1000
 
 A `query.Request` names a view, conditions (`eq`, `ne`, `lt`, `le`, `gt`, `ge`, `contains`, `not_contains`, `prefix`, `in`, `is_null`, `not_null`), up to four sort keys, the fields to return, an offset and a limit. `Request.Validate` checks every name against the view's field catalogue (`query.Fields`) before `store.Query` builds SQL; field names map to fixed column expressions inside the store, every value is a bound parameter, `LIKE` wildcards in user text are escaped, and the row id is always the last sort key so windows are stable. `CountTotal` adds a `COUNT(*)` only when asked. The CLI and MCP accept the compact syntax `status_code>=400`, `title~widget`, `url^=https://a/`, `canonical:null`, `content_type:in:text/html,application/pdf` and `-status_code` for sorting.
 
-Views: `urls`, `links`, `images`, `redirects`, `headings`, `hreflang`, `structured_data`, `sitemap`, `duplicates`, `findings`, `finding_urls`, `render`.
+Views: `urls`, `links`, `images`, `redirects`, `headings`, `hreflang`, `structured_data`, `sitemap`, `duplicates`, `findings`, `finding_urls`, `render`, `render_diff`, `chains` (the last two from Phase 2).
 
-## Crawl file schema (v1)
+## Crawl file schema (v2)
 
 One SQLite file per crawl (extension `.sitewise`), WAL mode, `PRAGMA application_id = 0x53574346`, schema version in `PRAGMA user_version` (ADR 0021). One writer goroutine owns a single write connection and commits in batches (200 operations or 500 ms); queries use a separate pool opened with `mode=ro` and `query_only`. On close the WAL is checkpointed so the crawl is one file again. Times are Unix milliseconds; booleans are 0 or 1; `source` columns hold `raw` or `rendered` (hreflang also `header` and `sitemap`). The authoritative DDL is `internal/store/schema.go`.
 
@@ -98,14 +122,17 @@ One SQLite file per crawl (extension `.sitewise`), WAL mode, `PRAGMA application
 | `sitemap_entries` | Sitemap id, loc, URL id, lastmod, changefreq, priority | sitemap, url, loc, lastmod, changefreq, priority |
 | `bodies` | Raw HTML, rendered HTML, extracted Markdown, site-served Markdown; zstd or identity encoding; optional | `(url_id, kind)` unique |
 | `extractions` | Markdown extraction method, version, low-confidence flag, warnings | url |
-| `render_diag` | Render status (`ok`, `failed`, `timeout`), error, final URL, timings, console, failed and blocked request counts and details, accessibility tree (zstd) | status, error, timings, counts |
-| `duplicate_groups`, `duplicate_members` | Groups of URLs sharing a title, description, H1 or content hash (and near-duplicate content later) | `(kind, value_hash)` unique, size, value; member url |
+| `render_diag` | Render status (`ok`, `failed`, `timeout`), error, final URL, timings, console, failed and blocked request counts and details, accessibility tree (zstd JSON); schema 2 adds viewport, browser version and screenshot (PNG) | status, error, final URL, timings, counts |
+| `render_diff` (2) | Per URL and field (title, description, canonical, meta robots, H1, links, word count): raw value, rendered value, changed, only after JavaScript, detail (JSON: links added and removed) | field, raw, rendered, changed, only_rendered |
+| `chains` (2) | Redirect and canonical chains: kind, starting URL, length, final URL and id and status, loop flag, path (JSON) | kind, url, length, final URL, final status, loop |
+| `sitemap_alternates` (2) | `xhtml:link` hreflang alternates of a sitemap entry | entry |
+| `duplicate_groups`, `duplicate_members` | Groups of URLs sharing a title, description, H1 or content hash, and near-duplicate content (`near_content`) | `(kind, value_hash)` unique, size, value; member url |
 | `findings` | Rule id, category, severity, kind, observed, evidence (JSON), threshold, rationale (JSON), why, fix, validate, confidence (inferred only, enforced by a CHECK), URL count, created time | rule, category, severity, kind, URL count, confidence |
 | `finding_urls` | Finding id, URL id, evidence source, per-URL evidence (JSON) | url, source |
 
 `store.TestSortableColumnsAreIndexed` fails if a sortable field of any view lacks an index, and `store.TestSortUsesIndex` checks with `EXPLAIN QUERY PLAN` that sorting any view by a column of its base table (including every raw field of the URL grid) needs no temporary sort. Sorting by a joined column (rendered values in the URL grid, the page URL in the links, images or headings views) may still sort in a temporary B-tree; those views are normally filtered to one page, and the Phase 1 scale benchmark decides whether they need copies too.
 
-Opening a crawl file read-write takes an exclusive OS lock on `<file>.lock` (`flock` or `LockFileEx`), so two processes never write one crawl; the OS releases it if the process dies. Read-only opens take no lock. Phase 3 adds the AI-access tables (Markdown probe, bot matrix, usage preferences, llms.txt) as migration 2.
+Opening a crawl file read-write takes an exclusive OS lock on `<file>.lock` (`flock` or `LockFileEx`), so two processes never write one crawl; the OS releases it if the process dies. Read-only opens take no lock. Migration 2 (Phase 2) added `render_diff`, `chains`, `sitemap_alternates`, `urls.rendered_inlinks`, `urls.linked_only_after_js`, `urls.orphan`, `page_fields.simhash` and three `render_diag` columns. Phase 3 adds the AI-access tables (Markdown probe, bot matrix, usage preferences, llms.txt) as migration 3.
 
 On opening a file read-write, any URL in state `fetching` is reset to `queued`; that is how a killed crawl resumes.
 

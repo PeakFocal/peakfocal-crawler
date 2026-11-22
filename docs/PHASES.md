@@ -91,3 +91,41 @@ Verification run on the development machine (Linux x86_64, go1.27.3-X:nodwarf5 l
 Two checker reviews (the second on the fixes from the first) and an advisor review were run before closing the phase; the bugs they found were fixed with tests and are listed at the end of the Phase 1 section of `docs/DECISIONS.md`.
 
 Gaps and follow-ups: findings (and so `--fail-on` exit 3), duplicates, chains and the other analysis passes arrive in Phase 2; sitemap hreflang, image file sizes and rendered fields too. The proxy path and a 1,000,000-URL engine crawl are untested. CI has still never run (no remote).
+
+## Phase 2a: Rendering and analysis, part 1 of 2 (22 Nov 2026)
+
+Part 2 (finding schema in use, the first 40 rules, F4 thresholds in use, `findings`, F10, `--fail-on` exit 3) is built separately; its items are not marked here.
+
+Verification run on the development machine (Linux x86_64, go1.27.3, golangci-lint 2.15.0, Google Chrome 158.0.8127.36 and Chromium 155.0.8059.84): `gofmt -l .` empty; `go vet ./...` and `go vet -tags chrome ./...` clean, also with `GOOS=darwin` and `GOOS=windows`; `golangci-lint run ./...` 0 issues (its configuration includes the `chrome` tag); `CGO_ENABLED=0 go test ./...` all 22 packages with tests pass; the `chrome`-tagged tests of `internal/render`, `internal/crawl` and `cmd/sitewise` pass with Chrome (default discovery) and with Chromium (`SITEWISE_BROWSER=/usr/bin/chromium`); `go test -race` clean for render, crawl, analyze, export and service, and for the chrome-tagged pool, strict-policy and rendered-crawl tests. A checker review was run before closing; its findings were fixed (see the decisions log).
+
+| Item | Result | Evidence |
+| --- | --- | --- |
+| R1 render modes Off (default) and All | Pass | `crawl.TestRenderOffAndAuto` (off starts no browser), `crawl.TestRenderedPagesStoredBesideRaw`, `crawl.TestRenderedFixtureCrawl` (real browser). |
+| R2 provisioning in four steps, HTTPS, consent; Linux arm64 fallback | Pass (no real download) | `render.TestInstallDetectRemove` (none, consent refused, download with progress, managed found, installed beats managed, configured beats both, missing configured path is an error, remove), `render.TestInstallRefusals` (no build for the platform, windows/arm64, http endpoint, truncated, too small, no binary, zip slip, corrupt CRC), `TestDownloadRefusesPlainHTTPRedirects`, `TestExtractBudget`; endpoint and keys checked live (decisions log). Linux arm64 now has a build; the fallback note covers platforms without one. A real download was never made. |
+| R3 one browser, 4 tabs, fresh context, wait strategy | Pass | `render.TestPoolRendersFixturePages` (JS-built page, fetched content, late content beyond the idle period not waited for), `render.TestIdleWaiter`, `render.TestPoolTimeoutIsAFailure`. |
+| R3a mobile viewport, media blocked, robots.txt and network policy on subresources, sandbox only with the flag | Pass | `render.TestDecide`; `render.TestStrictPolicyKeepsTheBrowserOffInternalAddresses` and `crawl.TestRenderedStrictPolicy`: loopback literal, localhost, a name resolving to loopback, a redirect to loopback and fetch() are all blocked and the fixture's hit counter for the probe stays 0 (positive control under local); robots.txt keeps the browser off `/private/tracker.js` (0 hits); the lifetime test checks the browser command line has no `--no-sandbox`; `render.TestPolicyProxy`. |
+| R4 rendered values beside raw, with a source flag | Pass | `store.TestRenderedResult`, `crawl.TestRenderedPagesStoredBesideRaw`, `service.TestRenderedRepresentations` (metadata record has raw and rendered). |
+| R5 per-field diff | Pass | `crawl.TestRenderedFixtureCrawl` in a real browser: `/js/app` (title, H1, links only after JS), `/js/canonical-change` (title, description, canonical, H1), `/js/noindex-injected` and `/js/noindex-removed` (meta robots), `/js/links-only-rendered` (3 links added), static and Latin-1 pages unchanged; `render_diff` view. |
+| R6 console errors, failed and blocked requests, timing | Pass | `render.TestPoolRendersFixturePages` (2 console errors on `/js/console-error`, robots block, skipped images), `crawl.TestRenderedFixtureCrawl` (stored in `render_diag`). |
+| R7 accessibility tree | Pass | `render.TestCompactAXTree`; the pool test finds the rendered heading in the tree; `service.TestRenderedRepresentations` serves it. |
+| R8 render failure recorded with its reason, never an empty page | Pass | `render.TestPoolTimeoutIsAFailure`, `crawl.TestRenderedPagesStoredBesideRaw` (timeout stored, no rendered fields), `service.TestRenderedRepresentations`. |
+| R9 no Chromium survives a stop or a crash | Pass on Linux; macOS and Windows not verifiable here | `render.TestPoolLeavesNoProcess` (close, context cancelled mid-render), `cmd/sitewise.TestNoBrowserSurvivesTheCLI`: the built CLI renders, is killed with SIGKILL (18 browser processes seen before), none survives within 5 s, a resume sweeps the dead run's profile; an interrupt exits cleanly with no process and no profile left. Mechanism per OS in `internal/render/doc.go`. |
+| R10 auto mode (P1) | Pass | `crawl.TestRenderOffAndAuto` (renders `/js/app` and `/js/framework-root` only), `crawl.TestLooksScriptBuilt`, `parse.TestScriptsAndAppRoot`. |
+| R11 screenshot (P1) | Pass | `render.TestPoolRendersFixturePages`, `crawl.TestRenderedPagesStoredBesideRaw`. |
+| C12 network policy for the renderer | Pass | See R3a. |
+| D5 hreflang from HTML, headers and sitemaps; pagination | Pass | Phase 1 (HTML, headers, pagination); `analyze.TestFixtureAnalysis` (sitemap alternates become hreflang rows), `analyze.TestSitemapHreflangLanguages`, `store.TestSaveSitemapAndFinalize`. |
+| D6 images with alt, dimensions and file size | Pass (size optional) | `crawl.TestImageChecks` (sizes and statuses with `check_images`, none requested without it, image checks do not count toward `max_urls`). |
+| D7 structured data presence and parse errors | Pass | Phase 1 parse tests; `crawl.TestRenderedFixtureCrawl` (JSON-LD injected by JavaScript found only in the rendered DOM). |
+| A1 exact duplicates | Pass | `analyze.TestFixtureAnalysis` (title, description, H1, content groups; canonicalised and unique pages excluded). |
+| A2 redirect and canonical chains | Pass | `analyze.TestFixtureAnalysis` (3-hop chain with full path, loop, single hop excluded, canonical chain of 2), `analyze.TestWalkChains`. |
+| A3 inlinks and orphans | Pass | `analyze.TestFixtureAnalysis` (orphans: canonical-only targets; start and redirect targets excluded), `TestListModeHasNoOrphans`. |
+| A4 sitemap comparison both ways | Pass | `analyze.TestFixtureAnalysis` (`/orphan/in-sitemap-only` listed and never crawled; summary counts both directions). |
+| A5 hreflang reciprocity | Pass | `analyze.TestFixtureAnalysis` (en/fr returned, de/en not), `analyze.TestSitemapHreflangLanguages`. |
+| A6 near duplicates (P1) | Pass | `analyze.TestGroupNear`, `analyze.TestFixtureAnalysis` (`/dup/near` joins the exact duplicates, unrelated pages do not), `parse.TestSimHash`. |
+| G3 data: what exists only after JavaScript | Pass | `render_diff.only_rendered`, `urls.linked_only_after_js` (`crawl.TestRenderedPagesStoredBesideRaw`), analysis summary counts. |
+| E2 XLSX with a streaming writer | Pass | `export.TestXLSX` (text never a formula, numbers stay numbers), `TestXLSXSplitsSheets`, `cmd/sitewise.TestCrawlQueryExport`. |
+| Fixture JavaScript pages produce correct rendered fields and diffs | Pass | See R5. |
+| `sitewise browser` (detect, install, remove) | Pass | `cmd/sitewise.TestBrowserCommands` (no download without `--yes`), `service.TestBrowsers` (fake endpoint). |
+| Bounded crawl stays deterministic | Pass | `service.TestGoldenCrawl` unchanged (no golden regeneration). |
+
+Gaps and follow-ups: a configured proxy is not passed to the browser; the URLs-per-second cap does not apply to subresources; rendering on macOS and Windows and the CLI kill test on Windows are not verified; Linux arm64 download path untested on that platform; the G3 view itself, the accessibility-tree checks and MCP representations are Phase 3; findings and rules are part 2.
