@@ -1,0 +1,274 @@
+// SPDX-License-Identifier: Apache-2.0
+// The grid's query and its window of rows. The query (section, type
+// chip, URL filter, sort, columns) lives here; the rows live in a
+// WindowCache that holds only blocks around what is visible. Change
+// events from the crawl re-query the visible blocks and the counts,
+// throttled.
+
+import { createStore } from "zustand/vanilla";
+import type { Api, Unsubscribe } from "../api/api";
+import type { Column, CrawlID, Field, Section, Sort, TypeFilter } from "../api/types";
+import { type Cells, scrollableRows, throttle, WindowCache } from "../grid/windowing";
+import { grid as geometry } from "../theme/tokens";
+import { errorText } from "./app";
+
+/** Shortest time between two re-queries caused by crawl progress. */
+export const REFRESH_MS = 1000;
+/** Shortest time between two recounts of the navigation. */
+export const COUNTS_MS = 2000;
+
+export interface Selection {
+  index: number;
+  url: string | null;
+}
+
+export interface GridState {
+  crawlId: CrawlID | null;
+  sections: Section[];
+  typeFilters: TypeFilter[];
+  sectionId: string;
+  typeFilter: string;
+  search: string;
+  sort: Sort[];
+  /** Chosen columns per section; absent means the section's default. */
+  chosen: Record<string, string[]>;
+  /** Field catalogue of the current section's view. */
+  fields: Field[];
+  columns: Column[];
+  inspectColumn: number;
+  /** Matching rows, or -1 before the first count. */
+  total: number;
+  counts: Record<string, number>;
+  /** Bumped whenever the held rows change, to re-render. */
+  version: number;
+  loading: boolean;
+  error: string | null;
+  selected: Selection | null;
+
+  attach(crawlId: CrawlID): Promise<void>;
+  detach(): void;
+  setSection(id: string): void;
+  setTypeFilter(id: string): void;
+  setSearch(s: string): void;
+  toggleSort(field: string): void;
+  setColumns(fields: string[]): void;
+  ensureRange(first: number, last: number): void;
+  refresh(): void;
+  refreshCounts(): Promise<void>;
+  select(index: number): void;
+  row(index: number): Cells | undefined;
+  section(): Section | undefined;
+  /** Rows the scroll area shows (the total, capped). */
+  scrollRows(): number;
+}
+
+export function createGridStore(api: Api, cache = new WindowCache()) {
+  let unsubscribe: Unsubscribe | undefined;
+  let lastRange: [number, number] = [0, 0];
+  let countTotal = true;
+
+  return createStore<GridState>()((set, get) => {
+    const section = () => get().sections.find((s) => s.id === get().sectionId);
+
+    const fetchBlock = async (block: number, generation: number) => {
+      const s = get();
+      const sec = section();
+      if (!s.crawlId || !sec || sec.pending) {
+        cache.fail(block, generation);
+        return;
+      }
+      const wantCount = countTotal;
+      countTotal = false;
+      set({ loading: true });
+      try {
+        const w = await api.rows({
+          crawl_id: s.crawlId,
+          section: sec.id,
+          type_filter: sec.type_filters ? s.typeFilter : "",
+          search: s.search,
+          sort: s.sort,
+          fields: s.chosen[sec.id] ?? [],
+          offset: block * cache.blockSize,
+          limit: cache.blockSize,
+          count_total: wantCount,
+        });
+        const rows = (w.rows ?? []).map((r) => r.cells ?? []);
+        if (!cache.put(block, generation, rows, (lastRange[0] + lastRange[1]) / 2)) return;
+        const patch: Partial<GridState> = {
+          columns: w.columns ?? [],
+          inspectColumn: w.inspect_column,
+          version: get().version + 1,
+          loading: false,
+          error: null,
+        };
+        if (wantCount && w.total >= 0) patch.total = w.total;
+        set(patch);
+      } catch (e) {
+        cache.fail(block, generation);
+        if (wantCount) countTotal = true;
+        set({ loading: false, error: errorText(e) });
+      }
+    };
+
+    const load = () => {
+      const gen = cache.generation;
+      for (const b of cache.claim(lastRange[0], lastRange[1])) void fetchBlock(b, gen);
+    };
+
+    /** The query changed: forget rows, count again, load what is visible. */
+    const requery = () => {
+      cache.reset();
+      countTotal = true;
+      set({ total: -1, version: get().version + 1, selected: null, error: null });
+      lastRange = [0, Math.max(lastRange[1] - lastRange[0], 40)];
+      load();
+    };
+
+    const refreshRows = throttle(() => {
+      cache.refresh();
+      countTotal = true;
+      load();
+    }, REFRESH_MS);
+
+    const refreshCounts = throttle(() => {
+      void get().refreshCounts();
+    }, COUNTS_MS);
+
+    const loadFields = async () => {
+      const sec = section();
+      if (!sec) return;
+      try {
+        set({ fields: await api.fields(sec.view) });
+      } catch (e) {
+        set({ error: errorText(e) });
+      }
+    };
+
+    return {
+      crawlId: null,
+      sections: [],
+      typeFilters: [],
+      sectionId: "all",
+      typeFilter: "all",
+      search: "",
+      sort: [],
+      chosen: {},
+      fields: [],
+      columns: [],
+      inspectColumn: -1,
+      total: -1,
+      counts: {},
+      version: 0,
+      loading: false,
+      error: null,
+      selected: null,
+
+      async attach(crawlId) {
+        get().detach();
+        set({ crawlId, sectionId: "all", typeFilter: "all", search: "", sort: [], selected: null });
+        try {
+          const [sections, typeFilters] = await Promise.all([api.sections(), api.typeFilters()]);
+          set({ sections, typeFilters });
+        } catch (e) {
+          set({ error: errorText(e) });
+          return;
+        }
+        unsubscribe = api.onChanged((d) => {
+          if (d.id !== get().crawlId) return;
+          refreshRows();
+          refreshCounts();
+        });
+        requery();
+        void loadFields();
+        void get().refreshCounts();
+      },
+
+      detach() {
+        unsubscribe?.();
+        unsubscribe = undefined;
+        refreshRows.cancel();
+        refreshCounts.cancel();
+        cache.reset();
+        set({ crawlId: null, total: -1, counts: {}, columns: [], version: get().version + 1 });
+      },
+
+      setSection(id) {
+        if (id === get().sectionId) return;
+        set({ sectionId: id, sort: [], typeFilter: "all", search: "" });
+        requery();
+        void loadFields();
+      },
+
+      setTypeFilter(id) {
+        set({ typeFilter: id });
+        requery();
+      },
+
+      setSearch(s) {
+        set({ search: s });
+        requery();
+      },
+
+      toggleSort(field) {
+        const cur = get().sort[0];
+        let sort: Sort[];
+        if (!cur || cur.field !== field) sort = [{ field }];
+        else if (!cur.desc) sort = [{ field, desc: true }];
+        else sort = [];
+        set({ sort });
+        requery();
+      },
+
+      setColumns(fields) {
+        const sec = section();
+        if (!sec) return;
+        set({ chosen: { ...get().chosen, [sec.id]: fields } });
+        requery();
+      },
+
+      ensureRange(first, last) {
+        // A window never asks for more rows than the cache keeps: if the
+        // layout ever gives the grid an unbounded height, it still holds
+        // only a window.
+        lastRange = [first, Math.min(last, first + cache.blockSize * (cache.maxBlocks - 1) - 1)];
+        load();
+      },
+
+      refresh() {
+        refreshRows();
+      },
+
+      async refreshCounts() {
+        const id = get().crawlId;
+        if (!id) return;
+        try {
+          const list = await api.counts(id);
+          const counts: Record<string, number> = {};
+          for (const c of list) counts[c.id] = c.count;
+          if (get().crawlId === id) set({ counts });
+        } catch {
+          // Counts are a convenience; the grid itself reports errors.
+        }
+      },
+
+      select(index) {
+        const row = cache.row(index);
+        const col = get().inspectColumn;
+        const url = row && col >= 0 ? (row[col] ?? null) : null;
+        set({ selected: { index, url } });
+      },
+
+      row(index) {
+        return cache.row(index);
+      },
+
+      section,
+
+      scrollRows() {
+        return scrollableRows(get().total, geometry.rowHeight);
+      },
+    };
+  });
+}
+
+export type GridStore = ReturnType<typeof createGridStore>;

@@ -1,0 +1,56 @@
+/* SPDX-License-Identifier: Apache-2.0 */
+@import "tailwindcss";
+
+/* Theme variables: the values of src/theme/tokens.ts. */
+@theme {
+  --color-bg: #0e1013;
+  --color-surface: #15181d;
+  --color-raised: #1d2129;
+  --color-selected: #262b35;
+  --color-border: #2b303a;
+  --color-text: #e6e8eb;
+  --color-muted: #808893;
+  --color-accent: #c8f169;
+  --color-on-accent: #0e1013;
+  --color-accent-soft: #222b14;
+  --color-ok: #6fd39a;
+  --color-info: #82a8f5;
+  --color-warn: #f0a85a;
+  --color-error: #f07a7a;
+
+  --font-sans: "Inter Variable", system-ui, sans-serif;
+  --font-heading: "Space Grotesk Variable", "Inter Variable", system-ui, sans-serif;
+  --font-mono: "JetBrains Mono Variable", ui-monospace, monospace;
+}
+
+@layer base {
+  html,
+  body,
+  #root {
+    height: 100%;
+  }
+  body {
+    margin: 0;
+    background: var(--color-bg);
+    color: var(--color-text);
+    font-family: var(--font-sans);
+    font-size: 14px;
+    -webkit-font-smoothing: antialiased;
+    overflow: hidden;
+    user-select: none;
+  }
+  input,
+  textarea,
+  select,
+  pre,
+  [data-selectable] {
+    user-select: text;
+  }
+  :focus-visible {
+    outline: 2px solid var(--color-accent);
+    outline-offset: 1px;
+  }
+  ::selection {
+    background: var(--color-accent-soft);
+  }
+}

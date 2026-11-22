@@ -1,0 +1,84 @@
+// SPDX-License-Identifier: Apache-2.0
+import { Download, Pause, Play, Square, X } from "lucide-react";
+import { useState } from "react";
+import { Logo } from "../components/Logo";
+import { Button } from "../components/ui";
+import { count } from "../lib/format";
+import { useApp } from "../store/context";
+import { ExportDialog } from "./ExportDialog";
+
+export function TopBar() {
+  const crawl = useApp((s) => s.crawl);
+  const pause = useApp((s) => s.pause);
+  const resume = useApp((s) => s.resume);
+  const stop = useApp((s) => s.stop);
+  const closeCrawl = useApp((s) => s.closeCrawl);
+  const busy = useApp((s) => s.busy);
+  const [exporting, setExporting] = useState(false);
+  if (!crawl) return null;
+  const c = crawl.counters;
+  const fetched = c.done + c.failed;
+  const found = Math.max(c.discovered - c.skipped, fetched);
+  const share = found > 0 ? Math.min(1, fetched / found) : 0;
+  const state = crawl.state;
+  const running = state === "running";
+  const canResume = !crawl.read_only && (state === "paused" || state === "idle");
+  const canStop = !crawl.read_only && (running || state === "paused" || state === "pausing");
+
+  return (
+    <header className="flex h-14 items-center gap-4 border-b border-border bg-surface px-4">
+      <Logo size="sm" />
+      <div className="ml-6 flex min-w-0 flex-1 items-center gap-3">
+        <span className="text-sm text-muted">Start URL</span>
+        <span
+          data-selectable
+          className="min-w-0 flex-1 truncate rounded-md border border-border bg-bg px-3 py-1.5 font-mono text-sm"
+          title={crawl.start_url}
+        >
+          {crawl.start_url ?? ""}
+        </span>
+      </div>
+      {running ? (
+        <Button onClick={() => void pause()}>
+          <Pause className="size-4" aria-hidden /> Pause
+        </Button>
+      ) : (
+        <Button onClick={() => void resume()} disabled={!canResume}>
+          <Play className="size-4" aria-hidden /> {state === "idle" ? "Resume" : "Continue"}
+        </Button>
+      )}
+      <Button onClick={() => void stop()} disabled={!canStop}>
+        <Square className="size-4" aria-hidden /> Stop
+      </Button>
+      <div className="w-56">
+        <div className="flex justify-between text-xs">
+          <span className="font-medium">{count(fetched)} crawled</span>
+          <span className="text-muted">of about {count(found)} found</span>
+        </div>
+        <div
+          className="mt-1.5 h-1.5 rounded-full bg-raised"
+          role="progressbar"
+          aria-label="Crawl progress"
+          aria-valuenow={Math.round(share * 100)}
+          aria-valuemin={0}
+          aria-valuemax={100}
+        >
+          <div className="h-full rounded-full bg-accent" style={{ width: `${share * 100}%` }} />
+        </div>
+      </div>
+      <Button onClick={() => setExporting(true)}>
+        <Download className="size-4" aria-hidden /> Export
+      </Button>
+      <Button
+        variant="ghost"
+        aria-label="Close crawl"
+        title="Close this crawl file"
+        onClick={() => void closeCrawl()}
+        disabled={busy}
+      >
+        <X className="size-4" aria-hidden />
+      </Button>
+      <ExportDialog open={exporting} onOpenChange={setExporting} />
+    </header>
+  );
+}
