@@ -93,6 +93,7 @@ const DiffStatus = "proposed (PRD F11), pending owner approval"
 
 type diffFile struct {
 	side     DiffSide
+	cat      *rules.Catalogue
 	st       *store.Store
 	cfg      config.CrawlConfig
 	complete bool
@@ -112,7 +113,12 @@ func (l *Local) openDiffFile(ctx context.Context, path string) (*diffFile, error
 		}
 		return nil, fmt.Errorf("open %s: %w", path, err)
 	}
-	f := &diffFile{st: st, pairs: map[string]DiffEntry{}, cfg: l.opts.Defaults()}
+	cat, err := rules.Default()
+	if err != nil {
+		_ = st.Close()
+		return nil, err
+	}
+	f := &diffFile{st: st, cat: cat, pairs: map[string]DiffEntry{}, cfg: l.opts.Defaults()}
 	meta, err := st.Meta(ctx)
 	if err != nil {
 		_ = st.Close()
@@ -199,6 +205,14 @@ func (f *diffFile) rechecked(ctx context.Context, e DiffEntry) (string, error) {
 	if needsRender(e) && row.RenderState != store.RenderRendered {
 		return "the after crawl did not render this page", nil
 	}
+	if needsIndexable(e.RuleID) && (row.Indexable == nil || !*row.Indexable) {
+		return "in the after crawl the page is not indexable, so this check did not run on it", nil
+	}
+	if r, ok := f.cat.Get(e.RuleID); ok && !f.complete {
+		if _, site := r.(rules.SiteRule); site {
+			return "the after crawl is not complete, so the site checks did not run", nil
+		}
+	}
 	if pageCheck(e) {
 		html := row.ContentType != nil && strings.Contains(strings.ToLower(*row.ContentType), "html")
 		if row.StatusCode == nil || *row.StatusCode < 200 || *row.StatusCode > 299 || !html {
@@ -210,6 +224,15 @@ func (f *diffFile) rechecked(ctx context.Context, e DiffEntry) (string, error) {
 		}
 	}
 	return "", nil
+}
+
+// needsIndexable reports rules that check indexable pages only.
+func needsIndexable(rule string) bool {
+	switch rule {
+	case "LOW_WORD_COUNT", "STRUCTURED_DATA_MISSING", "NOT_IN_SITEMAP":
+		return true
+	}
+	return false
 }
 
 // needsRender reports rules that read the rendered page or its

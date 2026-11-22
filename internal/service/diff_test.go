@@ -182,4 +182,6 @@ func TestDiffRuleConditions(t *testing.T) {
 		assert.Equal(t, c.render, needsRender(e), c.rule)
 		assert.Equal(t, c.page, pageCheck(e), c.rule)
 	}
+	assert.True(t, needsIndexable("STRUCTURED_DATA_MISSING"))
+	assert.False(t, needsIndexable("TITLE_MISSING"))
 }
