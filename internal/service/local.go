@@ -118,6 +118,9 @@ type handle struct {
 	// closing is set by Close; launch refuses to start afterwards.
 	closing bool
 	closed  chan struct{}
+	// busy counts work that uses the store outside a run (Stop's analysis
+	// pass, RerunRules); Close waits for it before closing the store.
+	busy sync.WaitGroup
 }
 
 func (l *Local) get(id CrawlID) (*handle, error) {
@@ -310,6 +313,11 @@ func (l *Local) launch(h *handle, seed bool) error {
 	}
 	if h.running {
 		return fmt.Errorf("crawl %q is running: %w", h.id, ErrState)
+	}
+	// Checked again under the lock: the state may have changed since the
+	// caller read it (a re-run of the rules shows as analysing).
+	if !seed && !CanTransition(h.state, StateRunning) {
+		return fmt.Errorf("crawl %q is %s: %w", h.id, h.state, ErrState)
 	}
 	if h.eng == nil {
 		eng, err := l.engineFor(h)
@@ -532,6 +540,8 @@ func (l *Local) Stop(ctx context.Context, id CrawlID) error {
 	// start while the analysis runs.
 	h.state = StateAnalysing
 	cfg := h.cfg
+	h.busy.Add(1)
+	defer h.busy.Done()
 	h.mu.Unlock()
 	if err := l.finish(ctx, h, cfg); err != nil {
 		// Back to where it was, so the crawl can be stopped or resumed
@@ -601,6 +611,7 @@ func (l *Local) Close(_ context.Context, id CrawlID) error {
 		cancel()
 		<-done
 	}
+	h.busy.Wait()
 	l.mu.Lock()
 	delete(l.crawls, id)
 	l.mu.Unlock()
@@ -609,6 +620,7 @@ func (l *Local) Close(_ context.Context, id CrawlID) error {
 	h.mu.Lock()
 	if h.eng != nil {
 		h.eng.Close()
+		h.eng = nil
 	}
 	h.mu.Unlock()
 	if h.w != nil {

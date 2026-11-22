@@ -116,6 +116,10 @@ func TestFindings(t *testing.T) {
 	_, err = l.RerunRules(ctx, id, RulesRequest{})
 	require.ErrorIs(t, err, ErrState)
 	h.mu.Lock()
+	h.state = StateAnalysing // as during a re-run
+	h.mu.Unlock()
+	require.ErrorIs(t, l.launch(h, false), ErrState, "a resume cannot start while the rules run")
+	h.mu.Lock()
 	h.state = StateComplete
 	h.mu.Unlock()
 	require.NoError(t, h.w.Exec(ctx, store.SetMeta{Key: store.MetaRulesState, Value: "running"}))

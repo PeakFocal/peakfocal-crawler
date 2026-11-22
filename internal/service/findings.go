@@ -258,11 +258,13 @@ func (l *Local) RerunRules(ctx context.Context, id CrawlID, req RulesRequest) (R
 		return RulesResult{}, fmt.Errorf("crawl %q changed state: %w", id, ErrState)
 	}
 	h.state = StateAnalysing
+	h.busy.Add(1)
 	h.mu.Unlock()
 	defer func() {
 		h.mu.Lock()
 		h.state = StateComplete
 		h.mu.Unlock()
+		h.busy.Done()
 	}()
 	if err := run.Rerun(ctx, h.st, h.w); err != nil {
 		return RulesResult{}, fmt.Errorf("rerun rules: %w", err)
