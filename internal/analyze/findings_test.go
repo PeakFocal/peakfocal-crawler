@@ -109,6 +109,8 @@ func TestFixtureFindings(t *testing.T) {
 		"LLMS_TXT_LINK_NOT_INDEXABLE":        {"/noindex/meta"},
 		"MARKDOWN_NO_VARY":                   {"/markdown/no-vary"},
 		"MARKDOWN_PARITY_GAP":                {"/markdown/mismatch"},
+		// Phase 4.
+		"STRUCTURED_DATA_MISSING": {"/structured/none", "/about"},
 	}
 	quiet := map[string][]string{
 		"BROKEN_INTERNAL_LINK":   {"/about", "/links/external"},
@@ -140,12 +142,15 @@ func TestFixtureFindings(t *testing.T) {
 		"MARKDOWN_PARITY_GAP":            {"/markdown/negotiated", "/markdown/no-vary"},
 		"LLMS_TXT_LINK_ERROR":            {"/about", "/markdown/negotiated.md", "/noindex/meta"},
 		"LLMS_TXT_LINK_NOT_INDEXABLE":    {"/about", "/status/404"},
+		"STRUCTURED_DATA_MISSING":        {"/structured/invalid-json", "/structured/microdata", "/structured/rdfa", "/noindex/meta", "/status/404"},
+		"HTML_LANG_MISSING":              {"/", "/about"},
 	}
 	// The fixture's llms.txt is well formed, its Markdown alternate works,
 	// no allow-list robots.txt blocks AI agents through "*", and with
 	// rendering off no accessibility check runs.
+	// The main host is http, so mixed content does not apply.
 	for _, id := range []string{"LLMS_TXT_MALFORMED", "MARKDOWN_ALTERNATE_BROKEN", "AI_BOT_BLOCKED_BY_WILDCARD", "AI_SEARCH_BLOCKED_SEARCH_ALLOWED",
-		"AX_UNNAMED_CONTROL", "AX_UNLABELLED_FIELD", "AX_CLICK_NON_INTERACTIVE"} {
+		"AX_UNNAMED_CONTROL", "AX_UNLABELLED_FIELD", "AX_CLICK_NON_INTERACTIVE", "MIXED_CONTENT"} {
 		assert.Empty(t, got[id], id)
 	}
 	for id, paths := range fires {

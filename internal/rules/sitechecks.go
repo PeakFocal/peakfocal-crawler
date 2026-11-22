@@ -31,6 +31,7 @@ func (r siteRule) CheckSite(ctx context.Context, data SiteData, p Params, emit f
 // site declares a site rule; the scope and kind are filled in.
 func site(m Meta, check func(context.Context, SiteData, Params, func(Hit) error) error) Rule {
 	m.Scope, m.Kind = ScopeSite, KindDeterministic
+	m.Effort, m.Impact = priorityOf(m.ID)
 	return siteRule{m: m, check: check}
 }
 

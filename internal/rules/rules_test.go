@@ -98,7 +98,7 @@ func (r metaOnly) Meta() Meta { return r.m }
 func goodMeta(id string) Meta {
 	return Meta{ID: id, Title: "t", Category: CategoryOnPage, Severity: SeverityNotice, Kind: KindDeterministic, Scope: ScopePage,
 		Rationale: []Link{{Title: "Doc", URL: "https://example.org/doc"}}, Why: "w", Fix: "f", Validate: "v",
-		Thresholds: []Threshold{{Name: "max_chars", Default: 60, Unit: "characters", Doc: "d"}}}
+		Thresholds: []Threshold{{Name: "max_chars", Default: 60, Unit: "characters", Doc: "d"}}, Effort: LevelLow, Impact: LevelHigh}
 }
 
 func TestCatalogueValidation(t *testing.T) {
@@ -124,6 +124,8 @@ func TestCatalogueValidation(t *testing.T) {
 		"no rationale":      {bad(func(m *Meta) { m.Rationale = nil })},
 		"no fix":            {bad(func(m *Meta) { m.Fix = "" })},
 		"bad scope":         {bad(func(m *Meta) { m.Scope = "global" })},
+		"no effort":         {bad(func(m *Meta) { m.Effort = "" })},
+		"bad impact":        {bad(func(m *Meta) { m.Impact = "huge" })},
 		"page rule as site": {bad(func(m *Meta) { m.Scope = ScopeSite })},
 		"dup threshold":     {bad(func(m *Meta) { m.Thresholds = append(m.Thresholds, m.Thresholds[0]) })},
 		"neither kind":      {metaOnly{goodMeta("Y_RULE")}},
@@ -183,4 +185,22 @@ func TestRulesDoc(t *testing.T) {
 	want, err := os.ReadFile(path)
 	require.NoError(t, err, "run go test ./internal/rules -run TestRulesDoc -update")
 	require.Equal(t, string(want), buf.String(), "docs/RULES.md is stale; run go test ./internal/rules -run TestRulesDoc -update")
+}
+
+func TestRulePriorities(t *testing.T) {
+	require.Greater(t, LevelHigh.Rank(), LevelMedium.Rank())
+	require.Greater(t, LevelMedium.Rank(), LevelLow.Rank())
+	require.False(t, Level("huge").Valid())
+	c, err := Default()
+	require.NoError(t, err)
+	ids := map[string]bool{}
+	for _, r := range c.Rules() {
+		m := r.Meta()
+		ids[m.ID] = true
+		require.True(t, m.Effort.Valid() && m.Impact.Valid(), m.ID)
+	}
+	for id := range rulePriorities() {
+		require.True(t, ids[id], "rulePriorities names %s, which is not in the catalogue", id)
+	}
+	require.Len(t, rulePriorities(), len(ids))
 }

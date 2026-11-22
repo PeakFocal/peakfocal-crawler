@@ -34,6 +34,7 @@ func (r pageRule) CheckPage(_ context.Context, in PageInput, p Params) []Hit {
 // page declares a page rule; the scope and kind are filled in.
 func page(m Meta, check func(PageInput, Params) []Hit) Rule {
 	m.Scope, m.Kind = ScopePage, KindDeterministic
+	m.Effort, m.Impact = priorityOf(m.ID)
 	return pageRule{m: m, check: check}
 }
 
@@ -633,4 +634,65 @@ func checkBlockedResources(in PageInput, _ Params) []Hit {
 		return nil
 	}
 	return one(in, fmt.Sprintf("robots.txt blocks %d resource(s) the page requests, first: %s.", n, ev[0].Value), ev...)
+}
+
+// insecureSub is one element of page_fields.insecure_subresources.
+type insecureSub struct {
+	URL       string `json:"url"`
+	Element   string `json:"element"`
+	Blockable bool   `json:"blockable"`
+}
+
+func checkMixedContent(in PageInput, _ Params) []Hit {
+	if !in.IsHTML() || in.R.Raw == nil || in.R.Raw.InsecureSubresources == nil {
+		return nil
+	}
+	var subs []insecureSub
+	if err := json.Unmarshal([]byte(*in.R.Raw.InsecureSubresources), &subs); err != nil {
+		return nil
+	}
+	var blockable, upgradeable []Evidence
+	for _, s := range subs {
+		ev := Evidence{Source: EvidenceRaw, Field: s.Element, Value: s.URL}
+		if s.Blockable {
+			blockable = append(blockable, ev)
+		} else {
+			upgradeable = append(upgradeable, ev)
+		}
+	}
+	if len(blockable) == 0 {
+		return nil
+	}
+	n := len(blockable)
+	ev := slices.Concat(blockable, upgradeable)
+	if len(ev) > maxEvidence {
+		ev = ev[:maxEvidence]
+	}
+	return one(in, fmt.Sprintf("The https page loads %d blockable resource(s) over http, starting with the %s %s.", n,
+		blockable[0].Field, quote(blockable[0].Value)), ev...)
+}
+
+func checkHTMLLangMissing(in PageInput, _ Params) []Hit {
+	if !in.IsHTML() || in.R.Raw == nil || strings.TrimSpace(deref(in.R.Raw.Lang)) != "" {
+		return nil
+	}
+	if in.R.Rendered != nil && strings.TrimSpace(deref(in.R.Rendered.Lang)) != "" {
+		return nil
+	}
+	return one(in, "The html element has no lang attribute.", Evidence{Source: EvidenceRaw, Field: "html lang", Value: "absent"})
+}
+
+func checkStructuredDataMissing(in PageInput, _ Params) []Hit {
+	if !in.IsHTML() || in.Status() != 200 || in.R.Raw == nil || in.R.Indexable == nil || !*in.R.Indexable {
+		return nil
+	}
+	if in.R.Raw.StructuredBlocks > 0 || (in.R.Rendered != nil && in.R.Rendered.StructuredBlocks > 0) {
+		return nil
+	}
+	where := "raw HTML"
+	if in.R.Rendered != nil {
+		where = "raw HTML and rendered DOM"
+	}
+	return one(in, "The page has no JSON-LD, microdata or RDFa block.",
+		Evidence{Source: EvidenceRaw, Field: "structured_data", Value: "0 blocks in the " + where})
 }

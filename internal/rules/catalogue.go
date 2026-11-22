@@ -112,6 +112,14 @@ var (
 		URL: "https://www.w3.org/WAI/WCAG22/Understanding/labels-or-instructions.html"}
 	linkWCAGKeyboard = Link{Title: "W3C WCAG 2.2: Understanding Success Criterion 2.1.1 Keyboard",
 		URL: "https://www.w3.org/WAI/WCAG22/Understanding/keyboard.html"}
+
+	// Phase 4.
+	linkMixedContent = Link{Title: "W3C Mixed Content",
+		URL: "https://www.w3.org/TR/mixed-content/"}
+	linkWebDevMixed = Link{Title: "web.dev: What is mixed content?",
+		URL: "https://web.dev/articles/what-is-mixed-content"}
+	linkWCAGLanguage = Link{Title: "W3C WCAG 2.2: Understanding Success Criterion 3.1.1 Language of Page",
+		URL: "https://www.w3.org/WAI/WCAG22/Understanding/language-of-page.html"}
 )
 
 // verifiedLinks lists every rationale URL checked on RationaleCheckedOn.
@@ -122,7 +130,8 @@ func verifiedLinks() []Link {
 		linkJSBasics, linkFixJS, linkStructured, linkJSONLD,
 		linkOpenAIBots, linkAnthropicBots, linkGoogleCrawlers, linkContentSignals, linkAIPrefAttach, linkAIPrefVocab, linkLLMsTxt,
 		linkRFC9110Vary, linkRFC9110Negotiation, linkRFC9111Vary, linkHTMLAlternate, linkWCAGNameRoleValue, linkWCAGLabels,
-		linkWCAGKeyboard}
+		linkWCAGKeyboard,
+		linkMixedContent, linkWebDevMixed, linkWCAGLanguage}
 }
 
 func links(l ...Link) []Link { return l }
@@ -132,8 +141,9 @@ func Default() (*Catalogue, error) {
 	return NewCatalogue(catalogue()...)
 }
 
-// catalogue declares every rule. Phase 2 shipped 43; Phase 3 adds 15 AI
-// access rules and Phase 4 brings the total to about 60.
+// catalogue declares every rule. Phase 2 shipped 43, Phase 3 added 15 AI
+// access rules and Phase 4 adds MIXED_CONTENT, HTML_LANG_MISSING and
+// STRUCTURED_DATA_MISSING (61).
 func catalogue() []Rule {
 	return []Rule{
 		// Response and links.
@@ -180,6 +190,12 @@ func catalogue() []Rule {
 			Why:       "The redirect ends at a URL that answers with an error, cannot be fetched or stops redirecting nowhere (for example a redirect without a Location header or more than 10 hops); Google reports such failed redirections and indexes nothing for them.",
 			Fix:       "Point the redirect at a URL that answers 200, or answer 404 or 410 here if the content is gone.",
 			Validate:  "Re-crawl: the redirects from this URL end at a URL with a 2xx status."}, checkRedirectToError),
+		page(Meta{ID: "MIXED_CONTENT", Title: "https page loads scripts, stylesheets or frames over plain http",
+			Category: CategoryResponseLinks, Severity: SeverityWarning,
+			Rationale: links(linkMixedContent, linkWebDevMixed),
+			Why:       "The page is served over https but its raw HTML loads blockable content (a script, stylesheet, frame, embedded object or text track) from an http URL. The W3C Mixed Content specification has browsers block such requests, so the page can lose its styling, behaviour or embedded content for visitors, and for any agent that renders it. Images, audio and video over http are upgradeable (browsers upgrade them to https) and are listed as evidence but do not trigger the rule.",
+			Fix:       "Load every subresource over https: change the http:// URLs to https:// (or to relative URLs on the same https site), after checking that each resource is available over https.",
+			Validate:  "Re-crawl: the page's raw HTML loads no script, stylesheet, frame, object, embed or track from an http:// URL."}, checkMixedContent),
 
 		// Indexability.
 		page(Meta{ID: "NOINDEX", Title: "Page has a noindex rule",
@@ -277,6 +293,12 @@ func catalogue() []Rule {
 			Why:       "Several rank 1 headings make the main heading of the page unclear to screen reader users, who navigate by heading rank (W3C accessibility tutorial). Google's SEO Starter Guide says the number and order of headings do not matter to Google Search, so this is a structure check, not a ranking one.",
 			Fix:       "Keep one <h1> for the page's main heading and make the others lower-rank headings that nest under it.",
 			Validate:  "Re-crawl: the page has exactly one <h1>."}, checkH1Multiple),
+		page(Meta{ID: "HTML_LANG_MISSING", Title: "Page does not declare its language",
+			Category: CategoryOnPage, Severity: SeverityNotice,
+			Rationale: links(linkWCAGLanguage),
+			Why:       "The html element has no lang attribute (or an empty one) in the raw HTML or, when the page was rendered, in the rendered DOM, so the page's language cannot be programmatically determined. WCAG 2.2 success criterion 3.1.1 asks for it; screen readers, translation tools and software that processes the text use it to read the content correctly.",
+			Fix:       "Add the page's main language to the html element, for example <html lang=\"en\">.",
+			Validate:  "Re-crawl: the page's html element has a non-empty lang attribute."}, checkHTMLLangMissing),
 		page(Meta{ID: "LOW_WORD_COUNT", Title: "Page has fewer words than the configured minimum",
 			Category: CategoryOnPage, Severity: SeverityNotice,
 			Rationale:  links(linkHelpful),
@@ -409,6 +431,12 @@ func catalogue() []Rule {
 			Validate:  "Re-crawl with rendering: no request of the page is blocked by robots.txt."}, checkBlockedResources),
 
 		// Structured data.
+		page(Meta{ID: "STRUCTURED_DATA_MISSING", Title: "Indexable page has no structured data",
+			Category: CategoryStructuredData, Severity: SeverityNotice,
+			Rationale: links(linkStructured),
+			Why:       "Neither the raw HTML nor the rendered DOM has a JSON-LD, microdata or RDFa block. Google uses structured data it finds to understand the content of a page and to make it eligible for rich results; structured data is optional and its absence is not an error, but a page without it gives search engines and other machines no explicit description of what it is about.",
+			Fix:       "Where a structured data type fits the page (for example Article, Product, Organization or BreadcrumbList), add it as JSON-LD that describes content visible on the page.",
+			Validate:  "Re-crawl: the page has at least one structured data block that parses."}, checkStructuredDataMissing),
 		page(Meta{ID: "STRUCTURED_DATA_PARSE_ERROR", Title: "Structured data block cannot be parsed",
 			Category: CategoryStructuredData, Severity: SeverityWarning,
 			Rationale: links(linkStructured, linkJSONLD),
@@ -511,4 +539,54 @@ func catalogue() []Rule {
 			Fix:       "Use a button or a link for the action, or give the element a role, a tabindex and keyboard handling.",
 			Validate:  "Re-crawl with rendering: no non-interactive element in the tree has a click listener."}, checkAX(aiaccess.AXClick)),
 	}
+}
+
+// rulePriorities grades every rule's effort to fix and impact (Phase 4).
+// Effort: low is a template, header, configuration or single-line change;
+// medium is content or several templates; high is server, rendering or
+// architecture work. Impact: high when the problem keeps pages or content
+// from being crawled, indexed or extracted, medium when it degrades what
+// crawlers and agents get, low for polish. Rules whose finding may well
+// be intended (NOINDEX, BLOCKED_BY_ROBOTS, CANONICALISED) are medium so
+// they never appear as quick wins. These are editorial grades, not facts;
+// the report orders quick wins and actions by them (docs/RUBRIC.md).
+func rulePriorities() map[string][2]Level {
+	l, m, h := LevelLow, LevelMedium, LevelHigh
+	return map[string][2]Level{
+		// Response and links.
+		"BROKEN_INTERNAL_LINK": {l, h}, "BROKEN_EXTERNAL_LINK": {l, l}, "CLIENT_ERROR_4XX": {m, h}, "SERVER_ERROR_5XX": {h, h},
+		"REDIRECT_CHAIN": {l, m}, "REDIRECT_LOOP": {l, h}, "REDIRECT_TO_ERROR": {l, h}, "MIXED_CONTENT": {l, m},
+		// Indexability.
+		"NOINDEX": {l, m}, "BLOCKED_BY_ROBOTS": {l, m}, "CANONICALISED": {l, m}, "CANONICAL_TO_NON_200": {l, m},
+		"CONFLICTING_CANONICALS": {l, m}, "CONFLICTING_ROBOTS_DIRECTIVES": {l, m},
+		// On-page.
+		"TITLE_MISSING": {l, h}, "TITLE_DUPLICATE": {m, m}, "TITLE_TOO_LONG": {l, l}, "TITLE_TOO_SHORT": {l, l},
+		"DESCRIPTION_MISSING": {l, l}, "DESCRIPTION_DUPLICATE": {m, l}, "DESCRIPTION_TOO_LONG": {l, l},
+		"H1_MISSING": {l, m}, "H1_MULTIPLE": {l, l}, "HTML_LANG_MISSING": {l, m}, "LOW_WORD_COUNT": {h, m},
+		"CONTENT_DUPLICATE": {m, m},
+		// Canonicals and international.
+		"CANONICAL_CHAIN": {l, m}, "HREFLANG_NO_RETURN": {m, m}, "HREFLANG_INVALID_LANG": {l, m}, "HREFLANG_MISSING_SELF": {l, l},
+		// Images.
+		"IMAGE_MISSING_ALT": {m, m}, "IMAGE_OVERSIZED": {m, l}, "IMAGE_BROKEN": {l, m},
+		// Sitemaps.
+		"SITEMAP_NON_200": {l, m}, "SITEMAP_NON_INDEXABLE": {l, m}, "ORPHAN_PAGE": {m, h}, "NOT_IN_SITEMAP": {l, m},
+		// JavaScript.
+		"TITLE_CHANGED_BY_JS": {m, m}, "CANONICAL_CHANGED_BY_JS": {m, h}, "ROBOTS_CHANGED_BY_JS": {m, h}, "H1_CHANGED_BY_JS": {m, l},
+		"LINKS_ONLY_AFTER_JS": {h, h}, "JS_CONSOLE_ERRORS": {m, l}, "BLOCKED_RESOURCES": {l, h},
+		// Structured data.
+		"STRUCTURED_DATA_PARSE_ERROR": {l, m}, "STRUCTURED_DATA_MISSING": {m, m},
+		// AI access.
+		"AI_SEARCH_BLOCKED_TRAINING_ALLOWED": {l, h}, "AI_SEARCH_BLOCKED_SEARCH_ALLOWED": {l, h}, "AI_BOT_BLOCKED_BY_WILDCARD": {l, h},
+		"USAGE_PREF_UNRECOGNISED": {l, m}, "USAGE_PREF_CONFLICT": {l, m}, "USAGE_PREF_HEADER_UNRECOGNISED": {l, m},
+		"LLMS_TXT_MALFORMED": {l, l}, "LLMS_TXT_LINK_ERROR": {l, l}, "LLMS_TXT_LINK_NOT_INDEXABLE": {l, l},
+		"MARKDOWN_NO_VARY": {l, m}, "MARKDOWN_ALTERNATE_BROKEN": {l, m}, "MARKDOWN_PARITY_GAP": {m, m},
+		"AX_UNNAMED_CONTROL": {l, m}, "AX_UNLABELLED_FIELD": {l, m}, "AX_CLICK_NON_INTERACTIVE": {m, l},
+	}
+}
+
+// priorityOf returns a rule's effort and impact; an id missing from
+// rulePriorities gets empty levels, which catalogue validation refuses.
+func priorityOf(id string) (effort, impact Level) {
+	p := rulePriorities()[id]
+	return p[0], p[1]
 }

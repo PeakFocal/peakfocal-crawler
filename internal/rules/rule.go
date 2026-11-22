@@ -46,6 +46,11 @@ type Meta struct {
 	Why        string
 	Fix        string
 	Validate   string
+	// Effort is the typical work to fix a finding of the rule and Impact
+	// how much the problem can hold back crawling, indexing or
+	// extraction; both order the report (catalogue.go, rulePriorities).
+	Effort Level
+	Impact Level
 }
 
 // Params holds the threshold values in force for one rule.
@@ -182,6 +187,9 @@ func checkMeta(m Meta) error {
 	if m.Scope != ScopePage && m.Scope != ScopeSite {
 		errs = append(errs, fmt.Errorf("bad scope %q", m.Scope))
 	}
+	if !m.Effort.Valid() || !m.Impact.Valid() {
+		errs = append(errs, fmt.Errorf("bad effort %q or impact %q", m.Effort, m.Impact))
+	}
 	if err := checkRationale(m.Rationale); err != nil {
 		errs = append(errs, err)
 	}
@@ -278,7 +286,8 @@ func (c *Catalogue) WriteMarkdown(w io.Writer) error {
 	b.WriteString("# Rules\n\nGenerated from internal/rules/catalogue.go by `go generate ./internal/rules` (or `make rules-doc`). Do not edit by hand.\n\n")
 	fmt.Fprintf(&b, "%d rules. Every rule links to the documentation or standard it is based on; every link returned HTTP 200 when checked on %s. ", len(c.rules), RationaleCheckedOn)
 	b.WriteString("Thresholds are configurable defaults, not facts: override them with `rules.thresholds` (\"RULE_ID.threshold_name\" = value) in a profile, and turn rules off with `rules.disabled`. ")
-	b.WriteString("Page rules run as each result is written; site rules run in the analysis pass. No rule claims that a robots.txt setting guarantees inclusion, exclusion, training behaviour or AI citation.\n")
+	b.WriteString("Page rules run as each result is written; site rules run in the analysis pass. No rule claims that a robots.txt setting guarantees inclusion, exclusion, training behaviour or AI citation. ")
+	b.WriteString("Effort (the typical work to fix) and impact (how much the problem can hold back crawling, indexing or extraction) are this tool's editorial grades; the audit report orders quick wins and actions by them (docs/RUBRIC.md).\n")
 	for _, cat := range Categories() {
 		var in []Meta
 		for _, r := range c.rules {
@@ -291,7 +300,8 @@ func (c *Catalogue) WriteMarkdown(w io.Writer) error {
 		}
 		b.WriteString("\n## " + string(cat) + "\n")
 		for _, m := range in {
-			fmt.Fprintf(&b, "\n### %s\n\n%s.\n\n- Severity: %s\n- Kind: %s\n- Scope: %s\n", m.ID, m.Title, m.Severity, m.Kind, m.Scope)
+			fmt.Fprintf(&b, "\n### %s\n\n%s.\n\n- Severity: %s\n- Kind: %s\n- Scope: %s\n- Effort: %s\n- Impact: %s\n", m.ID, m.Title, m.Severity,
+				m.Kind, m.Scope, m.Effort, m.Impact)
 			for _, t := range m.Thresholds {
 				fmt.Fprintf(&b, "- Threshold %s: %s %s (default). %s\n", t.Name, strconv.FormatFloat(t.Default, 'f', -1, 64), t.Unit, t.Doc)
 			}

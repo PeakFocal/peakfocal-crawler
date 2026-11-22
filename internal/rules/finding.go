@@ -94,6 +94,34 @@ func (c Category) Valid() bool {
 	return false
 }
 
+// Level grades a rule's effort to fix and its impact (Phase 4): the
+// report's quick wins and action list are ordered by them. They are this
+// tool's editorial judgement, set per rule in catalogue.go, not facts.
+type Level string
+
+// Levels.
+const (
+	LevelLow    Level = "low"
+	LevelMedium Level = "medium"
+	LevelHigh   Level = "high"
+)
+
+// Rank orders levels: high 3, medium 2, low 1, unknown 0.
+func (l Level) Rank() int {
+	switch l {
+	case LevelHigh:
+		return 3
+	case LevelMedium:
+		return 2
+	case LevelLow:
+		return 1
+	}
+	return 0
+}
+
+// Valid reports whether l is a known level.
+func (l Level) Valid() bool { return l.Rank() > 0 }
+
 // Link is a rationale reference.
 type Link struct {
 	Title string `json:"title"`

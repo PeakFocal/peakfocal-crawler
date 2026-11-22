@@ -26,7 +26,8 @@ func clean() *store.Result {
 	return &store.Result{URLID: 1, State: store.StateDone, StatusCode: p(200), Indexable: p(true),
 		Raw: &store.PageFieldsRow{Source: store.SourceRaw, Title: p("A descriptive page title"), TitleCount: 1,
 			MetaDescription: p("A short summary of the page."), DescriptionCount: 1, H1: p("Main heading"), H1Count: 1,
-			Canonical: p(pageURL), CanonicalCount: 1, Canonicals: p(`["` + pageURL + `"]`), MetaRobots: p("index, follow"), WordCount: p(600)},
+			Canonical: p(pageURL), CanonicalCount: 1, Canonicals: p(`["` + pageURL + `"]`), MetaRobots: p("index, follow"), WordCount: p(600),
+			Lang: p("en"), StructuredBlocks: 1},
 		Headings:   []store.HeadingRow{{Source: store.SourceRaw, Level: 1, Text: "Main heading"}, {Source: store.SourceRaw, Level: 2, Text: "Sub"}},
 		Images:     []store.ImageInput{{ImageRow: store.ImageRow{Src: "http://h.test/a.png", Source: store.SourceRaw, HasAlt: true, Alt: p("a")}}},
 		Structured: []store.StructuredDataRow{{Source: store.SourceRaw, Format: "json-ld", ParseOK: true}},
@@ -85,6 +86,50 @@ func pageCases() map[string][]pageCase {
 	extStatus := status(404)
 	extStatus.Internal = false
 	return map[string][]pageCase{
+		"MIXED_CONTENT": {
+			pos("script and stylesheet over http", with(func(r *store.Result) {
+				r.Raw.InsecureSubresources = p(`[{"url":"http://cdn.test/a.js","element":"script","blockable":true},{"url":"http://cdn.test/a.css","element":"stylesheet","blockable":true},{"url":"http://cdn.test/i.png","element":"img","blockable":false}]`)
+			}), "loads 2 blockable resource(s) over http, starting with the script \"http://cdn.test/a.js\""),
+			neg("images only are upgraded by browsers", with(func(r *store.Result) {
+				r.Raw.InsecureSubresources = p(`[{"url":"http://cdn.test/i.png","element":"img","blockable":false}]`)
+			})),
+			neg("https page with none", with(func(r *store.Result) { r.Raw.InsecureSubresources = p(`[]`) })),
+			neg("http page (not recorded)", with(func(*store.Result) {})),
+			neg("404 page", with(func(r *store.Result) {
+				r.StatusCode = p(404)
+				r.Raw.InsecureSubresources = p(`[{"url":"http://cdn.test/a.js","element":"script","blockable":true}]`)
+			})),
+		},
+		"HTML_LANG_MISSING": {
+			pos("no lang", with(func(r *store.Result) { r.Raw.Lang = nil }), "no lang attribute"),
+			pos("blank lang", with(func(r *store.Result) { r.Raw.Lang = p("  ") }), "no lang attribute"),
+			pos("rendered without lang", with(func(r *store.Result) {
+				r.Raw.Lang = nil
+				rendered(r)
+			}), "no lang attribute"),
+			neg("lang set", with(func(*store.Result) {})),
+			neg("lang set by JavaScript", with(func(r *store.Result) {
+				r.Raw.Lang = nil
+				rendered(r)
+				r.Rendered.Lang = p("fr")
+			})),
+			neg("not HTML", with(func(r *store.Result) { r.Raw = nil })),
+		},
+		"STRUCTURED_DATA_MISSING": {
+			pos("none in raw HTML", with(func(r *store.Result) { r.Raw.StructuredBlocks = 0 }), "no JSON-LD"),
+			pos("none after rendering either", with(func(r *store.Result) {
+				r.Raw.StructuredBlocks = 0
+				rendered(r)
+			}), "no JSON-LD"),
+			neg("has a block", with(func(*store.Result) {})),
+			neg("added by JavaScript", with(func(r *store.Result) {
+				r.Raw.StructuredBlocks = 0
+				rendered(r)
+				r.Rendered.StructuredBlocks = 1
+			})),
+			neg("noindex page", with(func(r *store.Result) { r.Raw.StructuredBlocks, r.Indexable = 0, p(false) })),
+			neg("redirect target answers 204", with(func(r *store.Result) { r.Raw.StructuredBlocks, r.StatusCode = 0, p(204) })),
+		},
 		"CLIENT_ERROR_4XX": {
 			pos("404", status(404), "answered 404"), pos("410", status(410), "410"),
 			neg("200", status(200)), neg("429 is a server error", status(429)), neg("500", status(500)),
