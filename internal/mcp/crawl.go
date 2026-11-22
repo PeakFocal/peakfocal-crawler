@@ -189,7 +189,7 @@ func (s *Server) crawlStart(ctx context.Context, in crawlStartIn) ([]byte, error
 	out := crawlStartOut{CrawlID: string(id), State: string(st.State), Target: target, Mode: string(mode),
 		MaxURLs: cfg.Limits.MaxURLs, MaxDepth: cfg.Limits.MaxDepth, Render: string(cfg.Render.Mode), NetworkPolicy: string(cfg.Network),
 		Notes: notes, Next: "poll crawl_status with this crawl_id until state is complete"}
-	return fit(&out, s.opts.MaxResponseBytes, func() bool { return cutLongestOf(&out.Target) })
+	return fit(&out, s.opts.MaxResponseBytes, func(size int) bool { return cutLongestOf(&out.Target) })
 }
 
 // limit applies an agent's requested cap: 0 means the operator's limit,
@@ -361,10 +361,13 @@ func (s *Server) crawlStatus(ctx context.Context, in crawlStatusIn) ([]byte, err
 		out.Next = "read results with get_findings, query and get_page, or write files with export_report"
 	case !st.State.Terminal():
 		out.Next = "still working: call crawl_status again in a few seconds; partial results can already be read"
+	case st.ReadOnly:
+		out.Next = "opened read-only: this server did not start this crawl, and another process may still be writing it; " +
+			"its results so far can be read with get_findings, query and get_page"
 	default:
 		out.Next = "not running; its results so far can be read with get_findings, query and get_page"
 	}
-	return fit(&out, s.opts.MaxResponseBytes, func() bool { return cutLongestOf(&out.StartURL, &out.StartURLError, &out.Error) })
+	return fit(&out, s.opts.MaxResponseBytes, func(size int) bool { return cutLongestOf(&out.StartURL, &out.StartURLError, &out.Error) })
 }
 
 // capOf is the URL cap of a crawl this server started (0 otherwise).
@@ -419,11 +422,11 @@ func (s *Server) listCrawls(ctx context.Context, offset, lim int) ([]byte, error
 	if out.HasMore {
 		out.NextOffset = offset + len(out.Crawls)
 	}
-	return fit(&out, s.opts.MaxResponseBytes, func() bool {
+	return fit(&out, s.opts.MaxResponseBytes, func(size int) bool {
 		if len(out.Crawls) <= 1 {
 			return false
 		}
-		out.Crawls = out.Crawls[:len(out.Crawls)-1]
+		out.Crawls = out.Crawls[:keep(len(out.Crawls), size, s.opts.MaxResponseBytes)]
 		out.HasMore, out.Truncated, out.NextOffset = true, true, offset+len(out.Crawls)
 		return true
 	})

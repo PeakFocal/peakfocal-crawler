@@ -22,7 +22,7 @@ import (
 var nameRE = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._-]{0,159}$`)
 
 func checkName(kind, name string) error {
-	if !nameRE.MatchString(name) || strings.Contains(name, "..") || strings.HasSuffix(name, ".") || reservedName(name) {
+	if !nameRE.MatchString(name) || strings.Contains(name, "..") {
 		shown, _ := cutString(name, 80)
 		return fmt.Errorf("%w: %s %q must be a plain name of letters, digits, dot, dash and underscore, at most %d characters (no path)",
 			service.ErrInvalid, kind, shown, maxNameLen)
@@ -31,7 +31,8 @@ func checkName(kind, name string) error {
 }
 
 // reservedName reports a name Windows reserves for devices (CON, NUL.csv,
-// COM1 ...), which cannot be a file there.
+// COM1 ...), which cannot be a file there. It applies to export names
+// only: a crawl of con.example.com must stay readable.
 func reservedName(name string) bool {
 	base, _, _ := strings.Cut(strings.ToUpper(name), ".")
 	switch base {
@@ -83,7 +84,7 @@ func (s *Server) open(ctx context.Context, id string) (service.CrawlID, error) {
 	if err := checkName("crawl_id", id); err != nil {
 		return "", err
 	}
-	if _, err := s.svc.Status(ctx, cid); err == nil {
+	if _, err := s.svc.Status(ctx, cid); err == nil && !s.isMigrating(cid) {
 		return cid, nil
 	}
 	s.openMu.Lock()
@@ -97,19 +98,41 @@ func (s *Server) open(ctx context.Context, id string) (service.CrawlID, error) {
 	}
 	_, err = s.svc.Open(ctx, p, service.OpenReadOnly)
 	if errors.Is(err, service.ErrNeedsUpgrade) {
-		// A file made by an older build is migrated by one read-write
-		// open (which fails cleanly if another process is writing it),
-		// then read like any other, so no write lock is kept.
-		if _, err = s.svc.Open(ctx, p, service.OpenReadWrite); err == nil {
-			if err = s.svc.Close(ctx, cid); err == nil {
-				_, err = s.svc.Open(ctx, p, service.OpenReadOnly)
-			}
-		}
+		err = s.migrate(ctx, cid, p)
 	}
 	if err != nil {
 		return "", fmt.Errorf("open crawl %q: %w", id, err)
 	}
 	return cid, nil
+}
+
+func (s *Server) isMigrating(id service.CrawlID) bool {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.migrating[id]
+}
+
+// migrate opens a file made by an older build read-write once, which
+// applies the migrations (and fails cleanly if another process is
+// writing it), then reopens it read-only so no write lock is kept. Other
+// calls wait for it on openMu. The caller holds openMu.
+func (s *Server) migrate(ctx context.Context, id service.CrawlID, path string) error {
+	s.mu.Lock()
+	s.migrating[id] = true
+	s.mu.Unlock()
+	defer func() {
+		s.mu.Lock()
+		delete(s.migrating, id)
+		s.mu.Unlock()
+	}()
+	if _, err := s.svc.Open(ctx, path, service.OpenReadWrite); err != nil {
+		return err
+	}
+	if err := s.svc.Close(ctx, id); err != nil {
+		return fmt.Errorf("the file was migrated but could not be closed and stays open read-write: %w", err)
+	}
+	_, err := s.svc.Open(ctx, path, service.OpenReadOnly)
+	return err
 }
 
 // exportPath returns where an export named name goes: a plain name in
@@ -118,6 +141,10 @@ func (s *Server) open(ctx context.Context, id string) (service.CrawlID, error) {
 func (s *Server) exportPath(name string) (string, error) {
 	if err := checkName("file_name", name); err != nil {
 		return "", err
+	}
+	if strings.HasSuffix(name, ".") || reservedName(name) {
+		return "", fmt.Errorf("%w: file_name %q is a name Windows reserves or cannot keep (CON, NUL, COM1, a trailing dot); choose another",
+			service.ErrInvalid, name)
 	}
 	lower := strings.ToLower(name)
 	for _, suffix := range []string{brand.FileExt, brand.FileExt + "-wal", brand.FileExt + "-shm", ".lock"} {

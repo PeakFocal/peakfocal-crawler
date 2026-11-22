@@ -95,7 +95,10 @@ type Server struct {
 	mu sync.Mutex
 	// started lists the crawls this server started, with their URL caps.
 	started map[service.CrawlID]int
-	once    sync.Once
+	// migrating holds the crawls open read-write for a schema migration,
+	// which other calls must not use until they are reopened read-only.
+	migrating map[service.CrawlID]bool
+	once      sync.Once
 }
 
 // New returns a server over svc, which should use config.MCPDefaults with
@@ -141,18 +144,18 @@ func New(svc service.Service, opts Options) (*Server, error) {
 	if err != nil {
 		return nil, fmt.Errorf("mcp: export directory: %w", err)
 	}
-	if exportDir == dataDir {
-		return nil, errors.New("mcp: the export directory must not be the data directory, so an export can never replace a crawl file")
+	if inside(exportDir, dataDir) {
+		return nil, errors.New("mcp: the export directory must not be or contain the data directory, so an export can never replace crawl files")
 	}
 	ctx, cancel := context.WithCancel(context.Background())
 	s := &Server{svc: svc, opts: opts, dataDir: dataDir, exportDir: exportDir, log: opts.Logger, ctx: ctx, cancel: cancel,
-		started: map[service.CrawlID]int{}}
+		started: map[service.CrawlID]int{}, migrating: map[service.CrawlID]bool{}}
 	s.srv = sdk.NewServer(&sdk.Implementation{
 		Name:       brand.Binary,
 		Title:      brand.ProductName,
 		Version:    opts.Version,
 		WebsiteURL: "https://" + brand.Domain,
-	}, &sdk.ServerOptions{Instructions: instructions(), Logger: opts.Logger, Capabilities: &sdk.ServerCapabilities{}})
+	}, &sdk.ServerOptions{Instructions: instructions(), Capabilities: &sdk.ServerCapabilities{}})
 	if err := s.addTools(); err != nil {
 		cancel()
 		return nil, err
@@ -257,7 +260,8 @@ func instructions() string {
 func (s *Server) capErrors(next sdk.MethodHandler) sdk.MethodHandler {
 	return func(ctx context.Context, method string, req sdk.Request) (sdk.Result, error) {
 		res, err := next(ctx, method, req)
-		if r, ok := res.(*sdk.CallToolResult); ok && r.IsError {
+		// The SDK can hand back a typed nil result with a protocol error.
+		if r, ok := res.(*sdk.CallToolResult); ok && r != nil && r.IsError {
 			for _, c := range r.Content {
 				if tc, ok := c.(*sdk.TextContent); ok {
 					tc.Text, _ = cutString(tc.Text, max(s.opts.MaxResponseBytes-64, 256))

@@ -33,9 +33,10 @@ func encode(v any) ([]byte, error) {
 	return bytes.TrimRight(b.Bytes(), "\n"), nil
 }
 
-// fit encodes v; while the JSON is longer than limit it calls shrink,
-// which drops or shortens something in v and reports whether it could.
-func fit(v any, limit int, shrink func() bool) ([]byte, error) {
+// fit encodes v; while the JSON is longer than limit it calls shrink with
+// the encoded size, which drops or shortens something in v and reports
+// whether it could.
+func fit(v any, limit int, shrink func(size int) bool) ([]byte, error) {
 	for {
 		b, err := encode(v)
 		if err != nil {
@@ -44,10 +45,18 @@ func fit(v any, limit int, shrink func() bool) ([]byte, error) {
 		if len(b) <= limit {
 			return b, nil
 		}
-		if shrink == nil || !shrink() {
+		if shrink == nil || !shrink(len(b)) {
 			return nil, fmt.Errorf("%w (%d bytes, cap %d): ask for less, for example fewer fields or a smaller limit: %w", errTooLarge, len(b), limit, service.ErrInvalid)
 		}
 	}
+}
+
+// keep is how many of n items to keep when their answer is size bytes and
+// may be limit: proportionally fewer (at least one fewer, at least one),
+// so a big window is cut in a few steps rather than one item at a time.
+func keep(n, size, limit int) int {
+	k := n * limit / max(size, 1)
+	return max(min(k, n-1), 1)
 }
 
 // cutString shortens s to at most n bytes on a UTF-8 boundary and marks

@@ -202,7 +202,7 @@ func (s *Server) query(ctx context.Context, in queryIn) ([]byte, error) {
 		}
 		out := describeOut{View: in.View, Fields: fields, Operators: query.Ops(),
 			Note: "time fields are Unix milliseconds; bool fields take true or false; contains, not_contains and prefix apply to strings"}
-		return fit(&out, s.opts.MaxResponseBytes, func() bool {
+		return fit(&out, s.opts.MaxResponseBytes, func(size int) bool {
 			// Under a small cap the field descriptions go first.
 			for i := range out.Fields {
 				if out.Fields[i].Doc != "" {
@@ -242,9 +242,9 @@ func (s *Server) query(ctx context.Context, in queryIn) ([]byte, error) {
 	if out.HasMore {
 		out.NextOffset = res.Offset + len(res.Rows)
 	}
-	return fit(&out, s.opts.MaxResponseBytes, func() bool {
+	return fit(&out, s.opts.MaxResponseBytes, func(size int) bool {
 		if len(out.Rows) > 1 {
-			out.Rows = out.Rows[:len(out.Rows)-1]
+			out.Rows = out.Rows[:keep(len(out.Rows), size, s.opts.MaxResponseBytes)]
 			out.HasMore, out.Truncated, out.NextOffset = true, true, out.Offset+len(out.Rows)
 			return true
 		}
@@ -332,10 +332,10 @@ func (s *Server) aiAccess(ctx context.Context, id service.CrawlID, in queryIn) (
 	if out.HasMore {
 		out.NextOffset = offset + len(out.Items)
 	}
-	return fit(&out, s.opts.MaxResponseBytes, func() bool {
+	return fit(&out, s.opts.MaxResponseBytes, func(size int) bool {
 		switch {
 		case len(out.Items) > 1:
-			out.Items = out.Items[:len(out.Items)-1]
+			out.Items = out.Items[:keep(len(out.Items), size, s.opts.MaxResponseBytes)]
 			out.HasMore, out.Truncated, out.NextOffset = true, true, offset+len(out.Items)
 		case out.Summary != nil && len(out.Summary.LLMsTxt) > 0:
 			out.Summary.LLMsTxt, out.Truncated = nil, true
@@ -417,7 +417,7 @@ func (s *Server) getPage(ctx context.Context, in pageIn) ([]byte, error) {
 		if out.HasMore {
 			out.NextOffset = w.Offset + len(w.Items)
 		}
-		return fit(&out, budget, func() bool {
+		return fit(&out, budget, func(size int) bool {
 			if len(out.Links) == 1 {
 				l := &out.Links[0]
 				out.Truncated = true
@@ -426,7 +426,7 @@ func (s *Server) getPage(ctx context.Context, in pageIn) ([]byte, error) {
 			if len(out.Links) == 0 {
 				return false
 			}
-			out.Links = out.Links[:len(out.Links)-1]
+			out.Links = out.Links[:keep(len(out.Links), size, budget)]
 			out.HasMore, out.Truncated, out.NextOffset = true, true, out.Offset+len(out.Links)
 			return true
 		})
@@ -453,7 +453,7 @@ func (s *Server) getPage(ctx context.Context, in pageIn) ([]byte, error) {
 		}
 		if len(out.Diff) > 0 {
 			// Diff details (links added and removed) are the only large part.
-			return fit(&out, budget, func() bool {
+			return fit(&out, budget, func(size int) bool {
 				for i := range out.Diff {
 					if len(out.Diff[i].Detail) > minCell {
 						out.Diff[i].Detail, _ = cutString(out.Diff[i].Detail, len(out.Diff[i].Detail)/2)
@@ -550,9 +550,9 @@ func (s *Server) getFindings(ctx context.Context, in findingsIn) ([]byte, error)
 		if out.HasMore {
 			out.NextOffset = w.Offset + len(w.Items)
 		}
-		return fit(&out, s.opts.MaxResponseBytes, func() bool {
+		return fit(&out, s.opts.MaxResponseBytes, func(size int) bool {
 			if len(out.URLs) > 1 {
-				out.URLs = out.URLs[:len(out.URLs)-1]
+				out.URLs = out.URLs[:keep(len(out.URLs), size, s.opts.MaxResponseBytes)]
 				out.HasMore, out.Truncated, out.NextOffset = true, true, out.Offset+len(out.URLs)
 				return true
 			}
@@ -599,9 +599,9 @@ func (s *Server) getFindings(ctx context.Context, in findingsIn) ([]byte, error)
 	if out.HasMore {
 		out.NextOffset = w.Offset + len(w.Items)
 	}
-	return fit(&out, s.opts.MaxResponseBytes, func() bool {
+	return fit(&out, s.opts.MaxResponseBytes, func(size int) bool {
 		if len(out.Findings) > 1 {
-			out.Findings = out.Findings[:len(out.Findings)-1]
+			out.Findings = out.Findings[:keep(len(out.Findings), size, s.opts.MaxResponseBytes)]
 			out.HasMore, out.Truncated, out.NextOffset = true, true, out.Offset+len(out.Findings)
 			return true
 		}

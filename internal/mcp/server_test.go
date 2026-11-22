@@ -5,6 +5,7 @@ package mcp
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"os"
 	"path/filepath"
 	"slices"
@@ -488,10 +489,15 @@ func TestReadsCLICrawls(t *testing.T) {
 	c.Limits.MaxDepth = 1
 	id, err := cli.Start(t.Context(), service.StartRequest{Config: c, Path: filepath.Join(dir, "from-cli"+brand.FileExt)})
 	require.NoError(t, err)
+
+	h := newHarness(t, config.PolicyStrict, Options{DataDir: dir})
+	// While the other process still has the file open read-write (and
+	// may still be crawling), the server reads it read-only.
+	live := h.ok(t, "query", map[string]any{"crawl_id": "from-cli", "view": "urls", "limit": 1, "fields": []string{"url"}})
+	assert.NotNil(t, live["rows"])
 	require.NoError(t, cli.Wait(t.Context(), id))
 	require.NoError(t, cli.Close(t.Context(), id))
 
-	h := newHarness(t, config.PolicyStrict, Options{DataDir: dir})
 	var wg sync.WaitGroup
 	for range 8 {
 		wg.Add(1)
@@ -587,6 +593,25 @@ func TestReviewFixes(t *testing.T) {
 		assert.NotContains(t, errText, "invalid request: invalid request")
 	})
 
+	t.Run("an unknown tool is a protocol error and the server keeps running", func(t *testing.T) {
+		_, err := h.cs.CallTool(t.Context(), &sdk.CallToolParams{Name: "delete_site"})
+		require.Error(t, err)
+		h.ok(t, "crawl_status", nil)
+	})
+
+	t.Run("crawl IDs that look like Windows device names stay readable", func(t *testing.T) {
+		local := service.New(service.Options{DataDir: h.srv.DataDir(), ProfileDir: t.TempDir()})
+		c := config.Default()
+		c.StartURL = site.URL + "/gen/1"
+		c.Limits.MaxDepth = 0
+		id, err := local.Start(t.Context(), service.StartRequest{Config: c, Path: filepath.Join(h.srv.DataDir(), "con.example.com-1"+brand.FileExt)})
+		require.NoError(t, err)
+		require.NoError(t, local.Wait(t.Context(), id))
+		require.NoError(t, local.Close(t.Context(), id))
+		h.ok(t, "query", map[string]any{"crawl_id": "con.example.com-1", "view": "urls"})
+		assert.Contains(t, mustJSON(t, h.ok(t, "crawl_status", nil)["crawls"]), "con.example.com-1")
+	})
+
 	t.Run("describe fits the smallest cap", func(t *testing.T) {
 		list := h.ok(t, "crawl_status", nil)
 		id := jStr(jObj(jArr(list["crawls"])[0])["crawl_id"])
@@ -595,6 +620,51 @@ func TestReviewFixes(t *testing.T) {
 			assert.NotEmpty(t, d["fields"])
 		}
 	})
+}
+
+// upgradeSvc makes the first read-only open report a file from an older
+// build, as the store does before a migration.
+type upgradeSvc struct {
+	*service.Local
+	mu    sync.Mutex
+	modes []service.OpenMode
+}
+
+func (u *upgradeSvc) Open(ctx context.Context, path string, mode service.OpenMode) (service.CrawlID, error) {
+	u.mu.Lock()
+	first := len(u.modes) == 0
+	u.modes = append(u.modes, mode)
+	u.mu.Unlock()
+	if first && mode == service.OpenReadOnly {
+		return "", fmt.Errorf("open %s: %w", path, service.ErrNeedsUpgrade)
+	}
+	return u.Local.Open(ctx, path, mode)
+}
+
+// TestOpenMigratesOlderFiles: a file that needs a migration is opened
+// read-write once and then read read-only, so no write lock is kept.
+func TestOpenMigratesOlderFiles(t *testing.T) {
+	site := fixture(t)
+	dir := t.TempDir()
+	local := service.New(service.Options{DataDir: dir, ProfileDir: t.TempDir()})
+	c := config.Default()
+	c.StartURL = site.URL + "/about"
+	c.Limits.MaxDepth = 0
+	id, err := local.Start(t.Context(), service.StartRequest{Config: c, Path: filepath.Join(dir, "old"+brand.FileExt)})
+	require.NoError(t, err)
+	require.NoError(t, local.Wait(t.Context(), id))
+	require.NoError(t, local.Close(t.Context(), id))
+
+	svc := &upgradeSvc{Local: local}
+	srv, err := New(svc, Options{DataDir: dir})
+	require.NoError(t, err)
+	t.Cleanup(func() { _ = srv.Shutdown(context.Background()) })
+	cid, err := srv.open(t.Context(), "old")
+	require.NoError(t, err)
+	assert.Equal(t, []service.OpenMode{service.OpenReadOnly, service.OpenReadWrite, service.OpenReadOnly}, svc.modes)
+	st, err := svc.Status(t.Context(), cid)
+	require.NoError(t, err)
+	assert.True(t, st.ReadOnly, "the migrated file is kept open read-only")
 }
 
 func TestNewValidatesOptions(t *testing.T) {
@@ -608,6 +678,8 @@ func TestNewValidatesOptions(t *testing.T) {
 	same := t.TempDir()
 	_, err = New(svc, Options{DataDir: same, ExportDir: same})
 	require.Error(t, err, "exports must not land among crawl files")
+	_, err = New(svc, Options{DataDir: filepath.Join(same, "crawls"), ExportDir: same})
+	require.Error(t, err, "a corpus export must not be able to replace the data directory")
 	s, err := New(svc, Options{DataDir: t.TempDir(), ExportDir: t.TempDir()})
 	require.NoError(t, err)
 	assert.DirExists(t, s.ExportDir())

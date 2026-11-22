@@ -5,6 +5,7 @@
 package main
 
 import (
+	"os"
 	"testing"
 	"time"
 
@@ -47,4 +48,22 @@ func TestMCPRenderedRepresentations(t *testing.T) {
 	require.NotEmpty(t, processesWith(t, tmp), "the browser is running before the client leaves")
 	c.close(t)
 	waitGone(t, tmp, 5*time.Second)
+
+	// An interrupt (Ctrl-C) with stdin still open shuts the server down
+	// too: the browser closes and the process exits.
+	tmp2 := t.TempDir()
+	c2 := startMCP(t, bin, []string{"TMPDIR=" + tmp2}, "--data-dir", t.TempDir(), "--network-policy", "local")
+	c2.ok(t, "crawl_start", map[string]any{"url": site.URL + "/gen/0", "include": []string{"/gen/"}, "render": "all"})
+	deadline = time.Now().Add(30 * time.Second)
+	for len(processesWith(t, tmp2)) == 0 && time.Now().Before(deadline) {
+		time.Sleep(100 * time.Millisecond)
+	}
+	require.NotEmpty(t, processesWith(t, tmp2))
+	require.NoError(t, c2.cmd.Process.Signal(os.Interrupt))
+	waitGone(t, tmp2, 10*time.Second)
+	deadline = time.Now().Add(10 * time.Second)
+	for len(processesWith(t, bin+" mcp")) > 0 && time.Now().Before(deadline) {
+		time.Sleep(100 * time.Millisecond)
+	}
+	assert.Empty(t, processesWith(t, bin+" mcp"), "the server exits after an interrupt")
 }
