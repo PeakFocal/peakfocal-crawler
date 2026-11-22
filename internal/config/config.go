@@ -282,6 +282,11 @@ func MCPDefaults() CrawlConfig {
 	c.Limits.MaxURLs = 500
 	c.Limits.MaxDepth = 10
 	c.Network = PolicyStrict
+	// An agent inspects pages through get_page, whose raw and rendered
+	// representations need the documents; crawls are bounded, so the
+	// extra storage is too.
+	c.Store.RawHTML = true
+	c.Store.RenderedHTML = true
 	return c
 }
 

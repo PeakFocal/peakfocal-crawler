@@ -43,6 +43,12 @@ func TestDefaultsMatchHandoff(t *testing.T) {
 	require.Equal(t, PolicyStrict, m.Network)
 	require.Positive(t, m.Limits.MaxURLs)
 	require.Positive(t, m.Limits.MaxDepth)
+	require.True(t, m.Store.RawHTML, "get_page raw needs the document")
+	require.False(t, Default().Store.RawHTML, "the CLI keeps raw HTML only when asked")
+
+	d, err := DefaultDataDir()
+	require.NoError(t, err)
+	require.Equal(t, "crawls", filepath.Base(d))
 }
 
 func TestValidateModes(t *testing.T) {

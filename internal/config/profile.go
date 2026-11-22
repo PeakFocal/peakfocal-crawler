@@ -119,6 +119,16 @@ func DefaultProfileDir() (string, error) {
 	return filepath.Join(d, brand.Binary, "profiles"), nil
 }
 
+// DefaultDataDir is where the MCP server keeps crawl files unless the
+// operator names another directory: <user config dir>/<binary>/crawls.
+func DefaultDataDir() (string, error) {
+	d, err := os.UserConfigDir()
+	if err != nil {
+		return "", fmt.Errorf("data directory: %w", err)
+	}
+	return filepath.Join(d, brand.Binary, "crawls"), nil
+}
+
 // Profiles is a directory of named profiles.
 type Profiles struct {
 	Dir string
