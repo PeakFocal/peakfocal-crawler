@@ -180,6 +180,32 @@ func targetOf(c config.CrawlConfig) string {
 	return c.StartURL
 }
 
+// checkTargets refuses, before a crawl file is created, an explicit target
+// the network policy would refuse anyway: under strict, an address literal
+// in a blocked range or a reserved name such as localhost. A host name
+// that resolves to a blocked address is refused when the fetcher dials it
+// (the policy pins the checked address), and the URL's error says so.
+func (l *Local) checkTargets(cfg config.CrawlConfig) error {
+	if cfg.Network != config.PolicyStrict {
+		return nil
+	}
+	p := netpolicy.New(cfg.Network, l.opts.Net)
+	targets := append([]string{cfg.StartURL, cfg.SitemapURL}, cfg.URLs...)
+	for _, t := range targets {
+		if t == "" {
+			continue
+		}
+		u, err := url.Parse(t)
+		if err != nil {
+			return fmt.Errorf("%w: target %q: %w", ErrInvalid, t, err)
+		}
+		if err := p.CheckURL(u); err != nil {
+			return fmt.Errorf("%w: target %s refused by the %s network policy: %w", ErrInvalid, u.Redacted(), cfg.Network, err)
+		}
+	}
+	return nil
+}
+
 // Start implements Lifecycle.
 func (l *Local) Start(ctx context.Context, req StartRequest) (CrawlID, error) {
 	cfg := req.Config
@@ -187,6 +213,9 @@ func (l *Local) Start(ctx context.Context, req StartRequest) (CrawlID, error) {
 		return "", fmt.Errorf("%w: %w", ErrInvalid, err)
 	}
 	if err := validateRules(cfg.Rules); err != nil {
+		return "", err
+	}
+	if err := l.checkTargets(cfg); err != nil {
 		return "", err
 	}
 	path := req.Path
