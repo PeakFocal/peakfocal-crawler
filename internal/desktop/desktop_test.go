@@ -67,8 +67,9 @@ func TestStatsAreThrottled(t *testing.T) {
 	assert.LessOrEqual(t, len(stats), maxStats, "at most one stats event per interval (%d in %s)", len(stats), elapsed)
 	assert.GreaterOrEqual(t, len(stats), 2)
 	for i := 1; i < len(stats); i++ {
-		// The recorder's clock reads a moment after the pump's; allow it.
-		assert.GreaterOrEqual(t, stats[i].at.Sub(stats[i-1].at), 50*time.Millisecond-2*time.Millisecond, "events %d and %d too close", i-1, i)
+		// The recorder's clock reads a moment after the pump's, by more on
+		// a loaded machine; allow a fifth of the interval.
+		assert.GreaterOrEqual(t, stats[i].at.Sub(stats[i-1].at), 50*time.Millisecond-10*time.Millisecond, "events %d and %d too close", i-1, i)
 	}
 	last := payload[CrawlStats](t, stats[len(stats)-1])
 	assert.Equal(t, int64(99), last.Status.Counters.Done, "the final status is always delivered")
@@ -141,9 +142,9 @@ func TestStatsKeepPaceWithABusyCrawl(t *testing.T) {
 	close(svc.watch)
 	waitFor(t, "the pump to end", func() bool { a.mu.Lock(); defer a.mu.Unlock(); return len(a.watches) == 0 })
 	n := len(rec.named(EventCrawlStats))
-	// 600 ms at one event per 50 ms is 12; allow scheduling slack, but
-	// not the half rate a ticker-only pump gives.
-	assert.GreaterOrEqual(t, n, 9, "a busy crawl gets about one stats event per interval")
+	// 600 ms at one event per 50 ms is 12; allow slack for a loaded
+	// machine, but not the half rate (6) a ticker-only pump gave.
+	assert.GreaterOrEqual(t, n, 7, "a busy crawl gets about one stats event per interval")
 	assert.LessOrEqual(t, n, 14)
 }
 

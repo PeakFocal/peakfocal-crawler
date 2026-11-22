@@ -35,7 +35,7 @@ lint:
 	$(LINT) run ./...
 
 fmt:
-	gofmt -l -w $(git ls-files '*.go')
+	gofmt -l -w $$(git ls-files -co --exclude-standard '*.go')
 
 vet:
 	CGO_ENABLED=0 $(GO) vet ./...

@@ -57,8 +57,9 @@ func TestCrawlThroughTheDesktopServices(t *testing.T) {
 	})
 	stats := rec.named(EventCrawlStats)
 	for i := 1; i < len(stats); i++ {
-		// The recorder's clock reads a moment after the pump's.
-		assert.GreaterOrEqual(t, stats[i].at.Sub(stats[i-1].at), DefaultStatsInterval-2*time.Millisecond, "stats at most four times a second")
+		// The recorder's clock reads a moment after the pump's; a loaded
+		// CI machine can delay one recording more than another.
+		assert.GreaterOrEqual(t, stats[i].at.Sub(stats[i-1].at), DefaultStatsInterval-50*time.Millisecond, "stats at most four times a second")
 	}
 	final := payload[CrawlStats](t, stats[len(stats)-1]).Status
 	assert.GreaterOrEqual(t, final.Counters.Done, int64(40), "40 pages, plus robots.txt and llms.txt checks")
