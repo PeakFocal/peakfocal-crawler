@@ -433,6 +433,20 @@ func (a *AnalysisAPI) Overview(ctx context.Context, id service.CrawlID) (service
 	return o, nil
 }
 
+// FixPrompt is a prompt for a coding assistant, to paste together with the
+// exported crawl report. It names the issues the Overview lists first.
+func (a *AnalysisAPI) FixPrompt(ctx context.Context, id service.CrawlID) (string, error) {
+	o, err := a.app.svc.Overview(ctx, id)
+	if err != nil {
+		return "", fmt.Errorf("fix prompt: %w", err)
+	}
+	st, err := a.app.svc.Status(ctx, id)
+	if err != nil {
+		return "", fmt.Errorf("fix prompt: %w", err)
+	}
+	return service.FixPrompt(st, o), nil
+}
+
 // Report builds the report into a temporary folder and returns both
 // documents. includeAssessments adds the stored inferred assessments
 // (it never calls a provider).

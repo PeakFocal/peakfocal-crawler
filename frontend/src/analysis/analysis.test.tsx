@@ -467,6 +467,16 @@ describe("overview", () => {
     expect(api.callsOf("startExport")[1]?.args[0]).toMatchObject({ format: "report_markdown" });
   });
 
+  it("copies a prompt for a coding assistant, built by Go, and says what to do with it", async () => {
+    const api = new FakeApi();
+    const { app } = await mount(api, <OverviewScreen />);
+    fireEvent.click(screen.getByRole("button", { name: /Copy AI prompt/ }));
+    await tick();
+    expect(api.callsOf("fixPrompt")).toHaveLength(1);
+    expect(api.callsOf("copyText")[0]?.args[0]).toBe("PROMPT FOR THE ASSISTANT");
+    expect(app.getState().notice?.text).toContain("attach the exported report");
+  });
+
   it("holds the score back and disables the export while the crawl is still running", async () => {
     const api = new FakeApi();
     const { app } = await mount(api, <OverviewScreen />);

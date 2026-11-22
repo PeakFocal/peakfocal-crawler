@@ -17,6 +17,7 @@ The first release. The date is set when the `v0.1.0` tag is pushed. Its scope an
 - Findings: a catalogue of deterministic rules, each linked to published documentation, with configurable thresholds; generated rule documentation (docs/RULES.md).
 - The AI Readiness Audit: a 0 to 100 score from deterministic findings in four categories (rubric approved by the owner), checks that could not run reported as not assessed, and a Markdown and self-contained HTML report.
 - The crawl overview: the desktop app opens a crawl on an Overview (score, pages crawled, broken URLs, indexable share, the issues to fix first, site health, score by category, click depth), and the same overview opens the exported Markdown and HTML report ("Crawl report", eight sections).
+- Copy AI prompt: a button on the Overview and Report screens copies a prompt to paste into Claude Code or ChatGPT together with the exported report, so the assistant can work through the findings.
 - Optional inferred assessments (off by default, bring your own Anthropic API key), stored apart from findings and never part of the score.
 - **Proposed** features, pending the owner's approval: Markdown output from `findings`, the findings-only `diff` of two crawl files, and URLs grouped by path pattern.
 - CLI (`sitewise`): `crawl`, `resume`, `query`, `export` (CSV, XLSX, NDJSON, Markdown corpus), `findings`, `browser`, `mcp`, `report`, `assess`, `diff` and `version`; `--json` output and exit codes 0 to 3.

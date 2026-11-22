@@ -13,6 +13,7 @@ import { Pending, useLoad } from "../components/load";
 import { Button, cx } from "../components/ui";
 import { count, elapsed, megabytes, when } from "../lib/format";
 import { useApi, useApp, useGrid } from "../store/context";
+import { CopyPromptButton } from "./CopyPromptButton";
 import { asSeverity, Heading, ScreenHeader, SeverityLabel } from "./common";
 import { CategoryRow } from "./ReportScreen";
 import { useReportExport } from "./useReportExport";
@@ -105,6 +106,7 @@ function Header({ crawl, working, o }: { crawl: Status; working: boolean; o: Ove
       >
         <FileDown className="size-4" aria-hidden /> Export Markdown
       </Button>
+      <CopyPromptButton />
       <Button variant="ghost" onClick={() => open("report")}>
         Preview
       </Button>

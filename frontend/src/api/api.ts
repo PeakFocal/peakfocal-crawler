@@ -108,6 +108,8 @@ export interface Api {
   report(id: CrawlID, includeAssessments: boolean): Promise<ReportPreview>;
   /** The summary a crawl opens on: the same figures as the report's first section. */
   overview(id: CrawlID): Promise<Overview>;
+  /** A prompt for a coding assistant to paste together with the exported report. */
+  fixPrompt(id: CrawlID): Promise<string>;
   assessmentStatus(id: CrawlID): Promise<AssessmentStatus>;
   structure(id: CrawlID, prefix: string, offset: number, limit: number): Promise<Window<FolderNode>>;
   depths(id: CrawlID): Promise<DepthCount[]>;

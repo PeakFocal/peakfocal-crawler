@@ -446,6 +446,11 @@ export class FakeApi implements Api {
     this.rec("structure", id, prefix, offset, limit);
     return win(this.folders[prefix] ?? [], offset, limit);
   }
+  fixPromptText = "PROMPT FOR THE ASSISTANT";
+  async fixPrompt(id: string) {
+    this.rec("fixPrompt", id);
+    return this.fixPromptText;
+  }
   async overview(id: string) {
     this.rec("overview", id);
     return this.overviewData;
@@ -547,7 +552,9 @@ export class FakeApi implements Api {
     this.rec("pickDirectory", title);
     return this.dirPath;
   }
-  async copyText() {}
+  async copyText(text: string) {
+    this.rec("copyText", text);
+  }
   onStats(f: Listener<CrawlStats>) {
     this.listeners.stats.add(f);
     return () => this.listeners.stats.delete(f);

@@ -15,6 +15,13 @@ import (
 // desktop's Overview screen and the first section of the report read it.
 type Overview = report.Overview
 
+// FixPrompt is a prompt for a coding assistant (Claude Code, ChatGPT or
+// similar) to paste together with the exported crawl report. It is pure: the
+// same crawl gives the same text.
+func FixPrompt(st Status, o Overview) string {
+	return report.FixPrompt(report.PromptInput{Site: st.StartURL, CrawledAt: o.EndedAt, Overview: o})
+}
+
 // Overview implements Reports: the summary of a crawl, from the crawl file
 // alone. It works while the crawl runs; the figures are those stored so far.
 func (l *Local) Overview(ctx context.Context, id CrawlID) (Overview, error) {

@@ -14,6 +14,7 @@ import { Button, Checkbox, Code, cx } from "../components/ui";
 import { brand } from "../generated/brand";
 import { count } from "../lib/format";
 import { useApi, useApp } from "../store/context";
+import { CopyPromptButton } from "./CopyPromptButton";
 import { Chip, Heading, ScreenHeader } from "./common";
 import { useReportExport } from "./useReportExport";
 
@@ -74,6 +75,7 @@ export function ReportScreen() {
         <Button onClick={() => exportAs(ExportFormat.ExportReportMarkdown, ".md")}>
           <FileDown className="size-4" aria-hidden /> Export Markdown
         </Button>
+        <CopyPromptButton />
       </ScreenHeader>
       <div className="flex min-h-0 flex-1">
         <aside className="w-[320px] shrink-0 overflow-y-auto border-r border-border bg-surface p-5">

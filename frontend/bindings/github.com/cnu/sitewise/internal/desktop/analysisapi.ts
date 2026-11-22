@@ -115,6 +115,14 @@ export function Findings(id: service$0.CrawlID, severity: string, offset: number
 }
 
 /**
+ * FixPrompt is a prompt for a coding assistant, to paste together with the
+ * exported crawl report. It names the issues the Overview lists first.
+ */
+export function FixPrompt(id: service$0.CrawlID): $CancellablePromise<string> {
+    return $Call.ByID(3860059072, id);
+}
+
+/**
  * Overview is the summary a crawl opens on: the same figures as the first
  * section of the report, so the screen and the exported file agree.
  */
