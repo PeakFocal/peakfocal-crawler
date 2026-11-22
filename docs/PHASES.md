@@ -200,3 +200,39 @@ Verification run on the development machine (Linux x86_64, go1.27.3, golangci-li
 | MCP tools and MCP integration tests | Part 2 | Not in this part. |
 
 Gaps and follow-ups: G12; an `agent` query view over the new tables for MCP `query`; storing the AI user-agent list used in the crawl file so re-runs elsewhere match; header-versus-robots.txt usage-preference comparison; the MCP server must not accept `agents_file` from a client.
+
+## Phase 3b: MCP server, part 2 of 2 (22 Nov 2026)
+
+Verification run on the development machine (Linux x86_64, go1.27.3, golangci-lint 2.15.0, Chromium 155 at /usr/bin/chromium), on the final code: `gofmt -l .` empty; `go vet ./...` and `go vet -tags chrome ./...` clean, also with `GOOS=windows` and `GOOS=darwin`; `golangci-lint run ./...` 0 issues; `CGO_ENABLED=0 go test ./...` all 23 packages with tests pass; the `chrome`-tagged MCP test of `cmd/sitewise` passes with Chromium (`SITEWISE_BROWSER=/usr/bin/chromium`); `go test -race` clean for mcp, service, query, store and (with `-short`) cmd/sitewise; `cmd/sitewise` cross-builds with `CGO_ENABLED=0` for windows/amd64, windows/arm64, darwin/amd64, darwin/arm64 and linux/arm64. A checker review was run before closing; its findings were fixed with tests or logged (decisions log, Phase 3b).
+
+| Item | Result | Evidence |
+| --- | --- | --- |
+| Six tools on the official SDK over stdio, started by `sitewise mcp` | Pass | `mcp.TestSixTools` (exactly the six names, descriptions written for agents, object schemas refusing unknown properties, no policy, path, proxy, header or agents-file argument); `cmd/sitewise.TestMCPOverStdio` lists six tools from the real binary through `sdk.CommandTransport`. |
+| JSON schema per tool | Pass | Inferred from typed input structs with enums and bounds; unknown arguments refused by the SDK (`mcp.TestPathsStayInside`: `network_policy`, `agents_file`, `path`). |
+| Pagination | Pass | `query` offset and limit with `next_offset`; `get_page` content by byte offset (`service.TestPageOffsetAndFindingsMarkdown`, `mcp.TestAgentWorkflow`: raw HTML in 1 KB pieces joins into the whole document) and links by offset, limit and direction; `get_findings` and finding URLs; the crawl listing. |
+| Response caps | Pass | `mcp.TestResponseCap` (cap 4 KiB: every tool's answer at most the cap, `truncated`, `has_more`, `next_offset`, the next window continues); `mcp.TestReviewFixes` (200 KB arguments give errors under the cap; `describe` fits the smallest cap). |
+| `crawl_start`: explicit target, ID at once, async, default limits | Pass | `mcp.TestCrawlStartArguments` (missing or non-HTTP target refused; 0 gives the default; above the ceiling lowered with a note; fetched pages within `max_urls`; unique IDs in the same second; running cap), `mcp.TestReviewFixes` (long hosts give valid IDs; the cap holds under six concurrent calls). |
+| Crawl ID = file base name in the operator's data directory; CLI crawls readable | Pass | `cmd/sitewise.TestMCPOverStdio` (the ID names the file), `mcp.TestReadsCLICrawls` (a file written by another service, read by eight concurrent first calls, read-only, `stop` refused). |
+| Network policy is operator configuration, strict by default | Pass | `mcp.TestStrictPolicy` (loopback fixture, `localhost`, metadata address and a private list URL refused; no file created), `cmd/sitewise.TestMCPStrictByDefault` (real binary without `--network-policy`), `service.TestStrictRefusesTargets`; the fixture is crawled via 127.0.0.1 only with `--network-policy local`. |
+| No path outside the data or export directory | Pass | `mcp.TestPathsStayInside` (traversal, absolute, separators, hidden names, symbolic links to crawl files and export targets, directories; nothing written outside), `mcp.TestReviewFixes` (crawl-file-like and Windows device names), `TestNewValidatesOptions` (export directory equal to the data directory refused). |
+| No shell, no code, nothing written to the audited site | Pass (by construction) | No tool runs a process or evaluates input; crawls use the engine's GET and HEAD requests only. |
+| Clean tool errors, never panics | Pass | Every negative case above asserts `isError` with no protocol error; handler panics are recovered into tool errors; error texts are cut to the cap. |
+| Crawl and export as cancellable jobs; status shows state, counts, progress | Pass | `mcp.TestStopAndShutdown` (`action: stop` ends a crawl early); exports run under the call's context and the server's; `crawl_status` returns state, counters, progress, start URL status and error. |
+| Concurrency-safe | Pass | `go test -race ./internal/mcp` with concurrent first opens and concurrent `crawl_start` calls. |
+| Clean shutdown on stdin close, no Chromium left | Pass on Linux | `mcp.TestStopAndShutdown` (every crawl closed, the interrupted one resumable), `cmd/sitewise.TestMCPOverStdio` (exit 0 when stdin closes), `cmd/sitewise.TestMCPRenderedRepresentations` (chrome tag: a rendering crawl running when the client leaves; no browser process remains). |
+| `query` views including the AI-access views | Pass | New store views `agent` and `llms_links` (`service.TestAgentViews`), MCP view `ai_access`; `mcp.TestAgentWorkflow` queries every view. |
+| `export_report` formats; report format reserved | Pass | csv, ndjson, xlsx, markdown_corpus, page_records_ndjson, findings_markdown in `mcp.TestAgentWorkflow` and `TestMCPOverStdio`; `report_markdown` and `report_html` are named in `service.ExportFormat` for Phase 4 and refused until then. |
+| `sitewise mcp` flags and docs with a client configuration | Pass | `--data-dir`, `--export-dir`, `--network-policy`, `--max-response-bytes`, `--max-urls`, `--max-depth`, `--max-running`, `--log-level` and environment variables (`cmd/sitewise.TestMCPUsageErrors`, `TestMCPStrictByDefault`); `docs/MCP.md` with Claude Code `.mcp.json` and Claude Desktop examples. |
+| G12 crawl as an AI bot (P1) | Not built | Logged (decisions log, Phase 3b). |
+
+Gaps and follow-ups: no output schemas (answers are one JSON text block, by design); TOML configuration of the server; pause and resume over MCP (stop only); the MCP clients themselves (Claude Desktop, Claude Code) were not run here; macOS and Windows runs.
+
+## Phase 3 exit checklist (whole phase, 3a and 3b)
+
+| Exit criterion (ROADMAP Phase 3) | Result | Evidence |
+| --- | --- | --- |
+| G1 to G11 (G12 is P1) | Pass; G12 not built | Phase 3a table. |
+| E3 Markdown corpus | Pass | Phase 3a table; also exported over MCP. |
+| AI user-agent list as an editable data file, verified with source URL and checked date per entry | Pass | Phase 3a table. |
+| MCP tools with JSON schemas, pagination, response caps, async `crawl_start`, operator-set network policy | Pass | Phase 3b table. |
+| An external agent using only MCP can start a crawl of the fixture site, inspect a page in every representation, get findings and export results; MCP integration tests pass | Pass on Linux | `cmd/sitewise.TestMCPOverStdio` (real binary over stdio: start, poll, every representation, findings, views, five export formats), `cmd/sitewise.TestMCPRenderedRepresentations` (rendered, diff and accessibility tree with content from a real browser), `mcp.TestAgentWorkflow` (in-memory transport, every representation, view and export format). |
