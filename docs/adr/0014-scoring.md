@@ -13,3 +13,5 @@ Avoids fake precision
 ## Consequences
 
 Do not reopen without a concrete blocker. Phase 0 may add consequences and links to code as the decision is applied.
+
+Applied in Phases 4a and 4b: `internal/score` counts deterministic findings only; inferred findings are stored with kind `inferred`, kept out of listings and `--fail-on` unless asked for, and `service.TestAssessEndToEnd` shows storing them leaves the score unchanged.
