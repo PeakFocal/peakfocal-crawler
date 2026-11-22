@@ -93,6 +93,8 @@ func Routes() []Route {
 		r("markdown negotiation", "/markdown/no-vary", ok), r("markdown negotiation", "/markdown/mismatch", ok),
 		r("markdown negotiation", "/markdown/html-only", ok),
 		r("llms.txt", "/llms.txt", ok), r("llms.txt", "/llms-full.txt", ok),
+		r("usage preferences", "/ai/content-usage", ok), r("usage preferences", "/ai/content-usage-invalid", ok),
+		r("accessibility", "/a11y/controls", ok),
 		r("JSON-LD", "/structured/article", ok), r("JSON-LD", "/structured/product", ok), r("JSON-LD", "/structured/graph", ok),
 		r("JSON-LD", "/structured/invalid-json", ok), r("JSON-LD", "/structured/microdata", ok), r("JSON-LD", "/structured/rdfa", ok),
 		r("JSON-LD", "/structured/none", ok),
@@ -113,7 +115,8 @@ func Cases() []string {
 		"sitemap", "hreflang", "duplicates", "malformed HTML", "non-UTF-8", "oversized", "slow",
 		"429 Retry-After", "client-side JavaScript", "changed after rendering", "markdown negotiation",
 		"llms.txt", "JSON-LD", "images", "external links",
-		// Not named in section 14, but needed by the on-page rules.
-		"on-page",
+		// Not named in section 14, but needed by the on-page rules and
+		// the agent-view checks (Phase 3).
+		"on-page", "usage preferences", "accessibility",
 	}
 }

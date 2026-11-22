@@ -318,7 +318,7 @@ func acceptsMarkdown(r *http.Request) bool {
 func (h *handler) markdown(w http.ResponseWriter, r *http.Request) {
 	path := r.URL.Path
 	vary := path != "/markdown/no-vary"
-	md := markdownTwin
+	md := markdownTwin()
 	if path == "/markdown/mismatch" {
 		md = "# Markdown negotiation\n\nOnly a fragment of the HTML content.\n"
 	}
@@ -331,7 +331,7 @@ func (h *handler) markdown(w http.ResponseWriter, r *http.Request) {
 		if path == "/markdown/negotiated" {
 			head = `<link rel="alternate" type="text/markdown" href="/markdown/negotiated.md">`
 		}
-		body := "<h1>Markdown negotiation</h1>\n<p>This page is also served as Markdown.</p>\n<h2>Details</h2>\n<p>The HTML version and this Markdown version carry the same main content.</p>\n"
+		body := markdownHTMLBody()
 		res = htmlResp(doc{title: "Markdown negotiation", desc: "Serves Markdown for Accept: text/markdown.", head: head, body: body}.render())
 		res.body = h.expand(res.body)
 	}

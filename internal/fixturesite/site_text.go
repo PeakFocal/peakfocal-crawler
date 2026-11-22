@@ -62,6 +62,9 @@ const homeBody = `<h1>Acme Widgets</h1>
 <li><a href="/markdown/no-vary">Markdown without Vary</a></li>
 <li><a href="/markdown/mismatch">Markdown mismatch</a></li>
 <li><a href="/markdown/html-only">HTML only</a></li>
+<li><a href="/ai/content-usage">Usage preference header</a></li>
+<li><a href="/ai/content-usage-invalid">Unrecognised usage preferences</a></li>
+<li><a href="/a11y/controls">Controls without names</a></li>
 <li><a href="/structured/article">Structured data: article</a></li>
 <li><a href="/structured/product">Structured data: product</a></li>
 <li><a href="/structured/graph">Structured data: graph</a></li>
@@ -149,6 +152,9 @@ Disallow: /
 User-agent: ClaudeBot
 Disallow: /blog/
 Allow: /
+
+User-agent: Claude-SearchBot
+Disallow: /
 
 User-agent: PerplexityBot
 User-agent: CCBot

@@ -272,8 +272,16 @@ func staticPages() map[string]resp {
 <a href="/contact"><img src="/static/img/logo.png"></a>` + para(160, 120)}.render())
 
 	// ---- Markdown and llms.txt (static parts) ----------------------
-	add("/markdown/negotiated.md", resp{status: http.StatusOK, ctype: "text/markdown; charset=utf-8", body: []byte(markdownTwin)})
+	add("/markdown/negotiated.md", resp{status: http.StatusOK, ctype: "text/markdown; charset=utf-8", body: []byte(markdownTwin())})
 	page("/markdown/html-only", doc{title: "HTML only", desc: "Ignores Accept: text/markdown.", body: "<h1>HTML only</h1>\n" + para(171, 150)}.render())
+	// ---- Agent view: usage-preference headers and accessibility ------
+	add("/ai/content-usage", withHeader(htmlResp(doc{title: "Usage preference header", desc: "Sends a valid Content-Usage header.",
+		body: "<h1>Usage preference header</h1>\n" + para(173, 150)}.render()), "Content-Usage", "train-ai=n, search=y"))
+	add("/ai/content-usage-invalid", withHeader(htmlResp(doc{title: "Unrecognised usage preferences",
+		desc: "Sends Content-Usage and Content-Signal values that are not recognised.",
+		body: "<h1>Unrecognised usage preferences</h1>\n" + para(174, 150)}.render()),
+		"Content-Usage", "train-ai=maybe", "Content-Signal", "ai-train=perhaps"))
+	page("/a11y/controls", doc{title: "Controls without names", desc: "Controls an agent cannot identify.", body: a11yBody + para(175, 120)}.render())
 	add("/llms.txt", resp{status: http.StatusOK, ctype: "text/plain; charset=utf-8", body: []byte(llmsTxt)})
 	add("/llms-full.txt", resp{status: http.StatusOK, ctype: "text/plain; charset=utf-8", body: []byte("# Acme Widgets\n\n> Full text of the fixture documentation.\n\n" + prose(172, 120) + "\n")})
 
@@ -351,13 +359,53 @@ const appJS = `(function () {
 })();
 `
 
-const markdownTwin = `# Markdown negotiation
+// markdownSections is the main content of the Markdown negotiation pages,
+// shared by their HTML and Markdown versions so both carry the same
+// content (the parity check compares them).
+func markdownSections() [][2]string {
+	return [][2]string{
+		{"", "This page is also served as Markdown. " + prose(180, 60)},
+		{"Details", "The HTML version and this Markdown version carry the same main content. " + prose(181, 60)},
+		{"Usage", prose(182, 60)},
+	}
+}
 
-This page is also served as Markdown.
+// markdownTwin is the Markdown version of the negotiation pages.
+func markdownTwin() string {
+	var b strings.Builder
+	b.WriteString("# Markdown negotiation\n")
+	for _, s := range markdownSections() {
+		if s[0] != "" {
+			b.WriteString("\n## " + s[0] + "\n")
+		}
+		b.WriteString("\n" + s[1] + "\n")
+	}
+	return b.String()
+}
 
-## Details
+// markdownHTMLBody is the HTML version of the same content.
+func markdownHTMLBody() string {
+	var b strings.Builder
+	b.WriteString("<h1>Markdown negotiation</h1>\n")
+	for _, s := range markdownSections() {
+		if s[0] != "" {
+			b.WriteString("<h2>" + s[0] + "</h2>\n")
+		}
+		b.WriteString("<p>" + s[1] + "</p>\n")
+	}
+	return b.String()
+}
 
-The HTML version and this Markdown version carry the same main content.
+// a11yBody has a button and a field with no accessible name and a click
+// handler on a non-interactive element, beside correctly named ones.
+const a11yBody = `<h1>Controls without names</h1>
+<form action="/search">
+<button type="button"></button>
+<input type="text" name="q">
+<label>Email <input type="email" name="email"></label>
+<button type="submit">Search</button>
+</form>
+<div class="card" onclick="this.classList.toggle('open')">Open the card</div>
 `
 
 const llmsTxt = `# Acme Widgets
