@@ -78,7 +78,7 @@ func stored(ctx context.Context, st *store.Store, row store.FindingRow) (StoredF
 	if err != nil {
 		return StoredFinding{}, err
 	}
-	return StoredFinding{FindingID: row.ID, Finding: f}, nil
+	return StoredFinding{FindingID: row.ID, Title: deref(row.Title), Finding: f}, nil
 }
 
 // Findings implements FindingQueries: most severe first, then by rule id.

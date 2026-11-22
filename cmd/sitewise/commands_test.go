@@ -25,7 +25,8 @@ func TestCrawlQueryExport(t *testing.T) {
 	file := filepath.Join(dir, "site.sitewise")
 	code, out, errOut := runCLI(t, "crawl", site.URL+"/", "-o", file, "--max-depth", "2", "--max-response-bytes", "300000",
 		"--max-backoff", "100ms", "--json", "--fail-on", "warning", "--header", "X-Test: 1", "--user-agent", "googlebot-smartphone")
-	require.Equal(t, exitOK, code, errOut)
+	require.Equal(t, exitFindings, code, "the fixture has warnings and errors, so --fail-on warning exits 3: %s", errOut)
+	assert.Contains(t, errOut, "findings at or above the --fail-on severity")
 	var st service.Status
 	require.NoError(t, json.Unmarshal([]byte(out), &st), "stdout holds only the JSON status: %q", out)
 	assert.Equal(t, service.StateComplete, st.State)

@@ -47,6 +47,8 @@ type (
 // plus the numeric id that FindingQueries.Finding and FindingURLs take.
 type StoredFinding struct {
 	FindingID int64 `json:"finding_id"`
+	// Title is the rule's title.
+	Title string `json:"title,omitempty"`
 	Finding
 }
 
