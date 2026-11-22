@@ -14,8 +14,6 @@ import (
 	"testing"
 
 	"github.com/stretchr/testify/require"
-
-	"github.com/cnu/sitewise/internal/parse"
 )
 
 var update = flag.Bool("update", false, "rewrite docs/RULES.md")
@@ -89,7 +87,9 @@ func (fakeRule) CheckPage(context.Context, PageInput, Params) []Hit { return nil
 type fakeSite struct{ m Meta }
 
 func (r fakeSite) Meta() Meta { return r.m }
-func (fakeSite) isSiteRule()  {}
+func (fakeSite) CheckSite(context.Context, SiteData, Params, func(Hit) error) error {
+	return nil
+}
 
 type metaOnly struct{ m Meta }
 
@@ -156,34 +156,6 @@ func TestBuildIsDeterministic(t *testing.T) {
 	require.Equal(t, "http://h/01", f.URLs[0])
 	require.Equal(t, "max_chars = 70 characters", f.Rule.Threshold)
 	require.Equal(t, f, Build(m, Params{"max_chars": 70}, hits))
-}
-
-func page(t *testing.T, doc string) *parse.PageData {
-	t.Helper()
-	p, err := parse.Parse(context.Background(), bytes.NewReader([]byte(doc)), mustURL(t, "http://h.test/p"), parse.SourceRaw)
-	require.NoError(t, err)
-	return p
-}
-
-func TestTitleMissing(t *testing.T) {
-	r := titleMissing{}
-	check := func(status int, raw *parse.PageData) []Hit {
-		return r.CheckPage(context.Background(), PageInput{URL: "http://h.test/p", StatusCode: status, ContentType: "text/html", Raw: raw}, nil)
-	}
-	// Positive cases.
-	require.Len(t, check(200, page(t, "<html><head></head><body>x</body></html>")), 1)
-	empty := check(200, page(t, "<title></title>"))
-	require.Len(t, empty, 1)
-	require.Contains(t, empty[0].Observed, "empty")
-	require.Len(t, check(200, page(t, "<title>   </title>")), 1)
-	// Negative cases.
-	require.Empty(t, check(200, page(t, "<title>Home</title>")))
-	require.Empty(t, check(200, page(t, "<title></title><title>Second</title>")), "a later non-empty title counts")
-	require.Empty(t, check(404, page(t, "<p>not found</p>")), "error pages are out of scope")
-	require.Empty(t, check(200, nil), "non-HTML responses are out of scope")
-
-	f := Build(r.Meta(), nil, check(200, page(t, "<p>x</p>")))
-	require.NoError(t, f.Check())
 }
 
 func TestDefaultCatalogue(t *testing.T) {

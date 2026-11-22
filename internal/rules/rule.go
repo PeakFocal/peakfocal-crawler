@@ -12,7 +12,7 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/cnu/sitewise/internal/parse"
+	"github.com/cnu/sitewise/internal/store"
 )
 
 // Scope says what a rule looks at.
@@ -51,26 +51,42 @@ type Meta struct {
 // Params holds the threshold values in force for one rule.
 type Params map[string]float64
 
-// PageInput is what a page rule sees: the response and both parses.
+// PageInput is what a page rule sees: one URL's stored outcome. Inline,
+// it is the Result the crawl is about to write; on a re-run it is rebuilt
+// from the crawl file (store.EachStoredPage), so both runs read exactly
+// what the file keeps.
 type PageInput struct {
-	URL         string
-	StatusCode  int
-	ContentType string
-	// Raw is the parse of the raw HTML; nil for non-HTML responses.
-	Raw *parse.PageData
-	// Rendered is the parse of the rendered DOM; nil when rendering is
-	// off or failed.
-	Rendered *parse.PageData
+	URL           string
+	Internal      bool
+	DiscoveredVia string
+	R             *store.Result
 }
 
-// IsHTML reports whether the response was an HTML document with a 2xx
-// status, the precondition of most on-page rules.
+// IsPage reports whether the URL is an internal page (not an external
+// link check or an image file check).
+func (in PageInput) IsPage() bool {
+	return in.R != nil && in.Internal && in.DiscoveredVia != "image"
+}
+
+// Status returns the HTTP status, 0 when there was no response.
+func (in PageInput) Status() int {
+	if in.R == nil || in.R.StatusCode == nil {
+		return 0
+	}
+	return *in.R.StatusCode
+}
+
+// IsHTML reports whether the URL is an internal page fetched as an HTML
+// document with a 2xx status, the precondition of most on-page rules.
 func (in PageInput) IsHTML() bool {
-	return in.Raw != nil && in.StatusCode >= 200 && in.StatusCode < 300
+	s := in.Status()
+	return in.IsPage() && in.R.State == store.StateDone && in.R.Raw != nil && s >= 200 && s < 300
 }
 
-// Hit is one rule match on one URL.
+// Hit is one rule match on one URL. Site rules set URLID; the runner
+// sets it for page rules.
 type Hit struct {
+	URLID    int64
 	URL      string
 	Observed string
 	Evidence []Evidence
@@ -87,13 +103,31 @@ type PageRule interface {
 	CheckPage(ctx context.Context, in PageInput, p Params) []Hit
 }
 
-// SiteRule checks the whole crawl in the analysis pass. Phase 2 defines
-// the read-only data source it receives; it is declared here so the
-// catalogue can hold both kinds.
+// SiteRule checks the whole crawl in the analysis pass, after the
+// analysis steps it reads (chains, duplicates, orphans, hreflang return
+// links). It streams the crawl through data and emits each hit; emit
+// returns an error only when the store fails.
 type SiteRule interface {
 	Rule
-	isSiteRule()
+	CheckSite(ctx context.Context, data SiteData, p Params, emit func(Hit) error) error
 }
+
+// SiteData is the read-only view of a crawl the site rules use;
+// *store.Store implements it.
+type SiteData interface {
+	EachLinkToError(ctx context.Context, fn func(store.LinkToError) error) error
+	EachChain(ctx context.Context, kind string, fn func(store.ChainFact) error) error
+	EachRedirect(ctx context.Context, fn func(store.RedirectFact) error) error
+	EachCanonicalEdge(ctx context.Context, fn func(store.CanonicalEdge) error) error
+	EachDuplicateMember(ctx context.Context, kind string, fn func(store.DuplicateMember) error) error
+	EachHreflang(ctx context.Context, fn func(store.HreflangFact) error) error
+	EachPage(ctx context.Context, fn func(store.PageFact) error) error
+	EachSitemapPage(ctx context.Context, fn func(store.PageFact) error) error
+	SitemapURLCount(ctx context.Context) (int64, error)
+	EachCheckedImage(ctx context.Context, fn func(store.ImageFact) error) error
+}
+
+var _ SiteData = (*store.Store)(nil)
 
 // Catalogue is the validated set of rules.
 type Catalogue struct {
@@ -241,8 +275,10 @@ func thresholdText(m Meta, p Params) string {
 // catalogue, grouped by category.
 func (c *Catalogue) WriteMarkdown(w io.Writer) error {
 	var b strings.Builder
-	b.WriteString("# Rules\n\nGenerated from internal/rules/catalogue.go by `go test ./internal/rules -run TestRulesDoc -update`. Do not edit by hand.\n\n")
-	b.WriteString("Every rule links to the documentation or standard it is based on. Thresholds are configurable defaults, not facts.\n")
+	b.WriteString("# Rules\n\nGenerated from internal/rules/catalogue.go by `go generate ./internal/rules` (or `make rules-doc`). Do not edit by hand.\n\n")
+	fmt.Fprintf(&b, "%d rules. Every rule links to the documentation or standard it is based on; every link returned HTTP 200 when checked on %s. ", len(c.rules), RationaleCheckedOn)
+	b.WriteString("Thresholds are configurable defaults, not facts: override them with `rules.thresholds` (\"RULE_ID.threshold_name\" = value) in a profile, and turn rules off with `rules.disabled`. ")
+	b.WriteString("Page rules run as each result is written; site rules run in the analysis pass. No rule claims that a robots.txt setting guarantees inclusion, exclusion, training behaviour or AI citation.\n")
 	for _, cat := range Categories() {
 		var in []Meta
 		for _, r := range c.rules {
