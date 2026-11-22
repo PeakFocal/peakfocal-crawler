@@ -1,0 +1,40 @@
+# The desktop app
+
+The desktop app runs the same engine as the CLI and reads and writes the same crawl files and profiles. Everything stays on your computer.
+
+## Start screen
+
+Type a website and press **Start crawl** to crawl it with the active profile's settings, or **Configure** to open the New crawl screen first. Recent crawls are listed below; **Open crawl file** opens any `.sitewise` file, including ones the CLI wrote. Double-clicking a crawl file in your file manager opens it too.
+
+## New crawl
+
+Every crawl setting is here: mode (spider, list, sitemap), scope, limits, include and exclude patterns, speed, robots.txt handling, user agent, rendering, what to store, the network policy, basic auth, a proxy and custom headers. Save the settings as a named profile and pick it later; profiles are shared with the CLI ([configuration](configuration.md)). Passwords, proxy credentials and secret-looking headers are held in memory for this session only and are never saved; a reopened crawl asks for them again (the key button in the top bar) before **Resume**.
+
+New crawl files go to `~/Documents/Sitewise` (or your home folder when there is no Documents folder).
+
+## Workspace
+
+While a crawl runs, the status bar shows its progress and the top bar has **Pause**, **Resume** and **Stop**. The left panel lists views of the crawl with their counts; the grid shows the selected view, holding only the rows on screen, so it stays fast on very large crawls (sorting, filtering and paging happen in the engine). Selecting a row opens the URL inspector.
+
+The analysis screens:
+
+| Screen | Shortcut | What it shows |
+| --- | --- | --- |
+| All URLs | Ctrl+1 (Cmd+1 on macOS) | Every URL with its status, indexability and fields |
+| Issues | Ctrl+2 | Findings by severity with what was found, why it matters, how to fix and check it, the rule's documentation, examples and the URLs (export them as CSV) |
+| Raw vs rendered | Ctrl+3 | For the selected URL: each field before and after JavaScript, both documents side by side as text, render timing, console errors, failed and blocked requests, the screenshot and the accessibility tree |
+| Agent view | Ctrl+4 | For the selected URL: what an AI agent gets without JavaScript, token estimates, Markdown negotiation, usage-preference headers and the extracted Markdown |
+| AI access audit | Ctrl+5 | Which AI user agents robots.txt allows by purpose, usage preferences, the llms.txt check and a draft llms.txt |
+| Report | Ctrl+6 | The AI Readiness score and report, shown in a sandboxed frame; export Markdown and HTML |
+| Site structure | Ctrl+7 | Internal URLs by folder and a depth histogram |
+| Duplicates | Ctrl+8 | Groups of exact duplicate titles, descriptions, H1s and content, and of near-duplicate content |
+
+Other shortcuts: Ctrl+N new crawl, Ctrl+O open, Ctrl+E export, Ctrl+W close the crawl, Ctrl+, settings, Ctrl+Q quit. Help, Keyboard shortcuts lists them; Help, About shows the version and the licence.
+
+Crawled content is always shown as text: the app never runs a crawled page's scripts or loads anything from the web into its own window.
+
+## Settings and the update check
+
+Settings has one switch: **Check for a newer version when the app starts**. It is on by default. A release build asks GitHub's releases API (`api.github.com`) once at start for the latest published release of the project's repository and, when a newer version exists, shows its number and release page as text; it downloads and installs nothing. GitHub sees your IP address and the app's version. Turn the switch off and the app contacts nothing. Builds that do not set a release address (for example a local build) never check, and the dialog says so. The CLI never checks for updates.
+
+App settings (recent crawls, the active profile, the update switch) are in `<user config folder>/sitewise/desktop.json`, for example `~/.config/sitewise/desktop.json` on Linux.
