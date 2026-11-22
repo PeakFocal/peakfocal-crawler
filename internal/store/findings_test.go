@@ -149,6 +149,42 @@ func TestSiteFindingsAndRefresh(t *testing.T) {
 	require.Error(t, w.Exec(ctx, RefreshFindings{Specs: []FindingSpec{{RuleID: "X"}}}), "specs are validated")
 }
 
+// TestInlineChangeDropsStaleSample: after a refresh, an inline write that
+// changes a finding's URLs empties its stored sample, so readers do not
+// show URLs it no longer names.
+func TestInlineChangeDropsStaleSample(t *testing.T) {
+	s, w, _ := newStore(t)
+	ctx := context.Background()
+	ids := seedURLs(t, s, w, "http://h/a", "http://h/b")
+	pf := func(hits ...FindingHit) *PageFindings {
+		p := &PageFindings{Rules: []string{"NOINDEX"}}
+		if len(hits) > 0 {
+			p.Hits = []RuleHits{{Spec: spec("NOINDEX", "notice"), Hits: hits}}
+		}
+		return p
+	}
+	require.NoError(t, w.Exec(ctx, Result{URLID: ids[0], State: StateDone, Findings: pf(hit(ids[0], "a"))}))
+	require.NoError(t, w.Exec(ctx, RefreshFindings{}))
+	rows, _, err := s.Findings(ctx, FindingQuery{Limit: 1})
+	require.NoError(t, err)
+	assert.NotEqual(t, "[]", rows[0].Evidence)
+	require.NoError(t, w.Exec(ctx, Result{URLID: ids[1], State: StateDone, Findings: pf(hit(ids[1], "b"))}))
+	f, err := s.FindingByID(ctx, rows[0].ID)
+	require.NoError(t, err)
+	assert.Equal(t, "[]", f.Evidence, "an added URL empties the sample")
+	require.NoError(t, w.Exec(ctx, RefreshFindings{}))
+	require.NoError(t, w.Exec(ctx, Result{URLID: ids[0], State: StateDone, Findings: pf()}))
+	f, err = s.FindingByID(ctx, rows[0].ID)
+	require.NoError(t, err)
+	assert.Equal(t, "[]", f.Evidence, "a removed URL empties the sample")
+	assert.Equal(t, "b", f.Observed)
+
+	// A finding emptied by a re-run in progress is not found by id.
+	require.NoError(t, w.Exec(ctx, ClearFindings{All: true}))
+	_, err = s.FindingByID(ctx, rows[0].ID)
+	require.ErrorIs(t, err, ErrNotFound)
+}
+
 func TestClearThenRefreshDeletesEmptyFindings(t *testing.T) {
 	s, w, _ := newStore(t)
 	ctx := context.Background()

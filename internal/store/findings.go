@@ -179,7 +179,7 @@ func clearURLFindings(ctx context.Context, tx *sql.Tx, urlID int64, rules []stri
 		if _, err := tx.ExecContext(ctx, "DELETE FROM finding_urls WHERE finding_id = ? AND url_id = ?", id, urlID); err != nil {
 			return fmt.Errorf("clear finding %d of url %d: %w", id, urlID, err)
 		}
-		if _, err := tx.ExecContext(ctx, "UPDATE findings SET url_count = url_count - 1 WHERE id = ?", id); err != nil {
+		if _, err := tx.ExecContext(ctx, "UPDATE findings SET url_count = url_count - 1, evidence = '[]' WHERE id = ?", id); err != nil {
 			return fmt.Errorf("clear finding %d of url %d: %w", id, urlID, err)
 		}
 		if err := fixFinding(ctx, tx, id); err != nil {
@@ -254,7 +254,9 @@ func addHits(ctx context.Context, tx *sql.Tx, s FindingSpec, hits []FindingHit) 
 	}
 	// One statement updates the count and the wording; SQLite evaluates
 	// the right-hand sides with the old values.
-	if _, err := tx.ExecContext(ctx, "UPDATE findings SET url_count = url_count + ?, observed = "+observedSQL("url_count + ?")+" WHERE id = ?",
+	// The stored evidence sample no longer matches the URLs; it is empty
+	// until the next refresh, and readers take the first URLs instead.
+	if _, err := tx.ExecContext(ctx, "UPDATE findings SET url_count = url_count + ?, evidence = '[]', observed = "+observedSQL("url_count + ?")+" WHERE id = ?",
 		added, added, added, id); err != nil {
 		return fmt.Errorf("finding %s: count: %w", s.RuleID, err)
 	}
@@ -435,9 +437,10 @@ func (s *Store) Findings(ctx context.Context, q FindingQuery) ([]FindingRow, int
 	return out, total, nil
 }
 
-// FindingByID returns one finding, or ErrNotFound.
+// FindingByID returns one finding, or ErrNotFound (also for a finding
+// emptied by a re-run in progress).
 func (s *Store) FindingByID(ctx context.Context, id int64) (FindingRow, error) {
-	f, err := scanFinding(s.rdb.QueryRowContext(ctx, "SELECT "+findingColumns+" FROM findings f WHERE f.id = ?", id))
+	f, err := scanFinding(s.rdb.QueryRowContext(ctx, "SELECT "+findingColumns+" FROM findings f WHERE f.id = ? AND f.url_count > 0", id))
 	if errors.Is(err, sql.ErrNoRows) {
 		return FindingRow{}, fmt.Errorf("finding %d: %w", id, ErrNotFound)
 	}
