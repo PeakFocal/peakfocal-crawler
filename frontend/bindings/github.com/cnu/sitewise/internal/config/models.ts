@@ -44,6 +44,9 @@ export interface Analysis {
  * profile can prompt for the password, the password never is.
  */
 export interface BasicAuth {
+    /**
+     * Username is saved; the password is asked for and kept in memory.
+     */
     "username"?: string;
 }
 
@@ -51,20 +54,86 @@ export interface BasicAuth {
  * CrawlConfig is every setting of one crawl.
  */
 export interface CrawlConfig {
+    /**
+     * Mode is where URLs come from: follow links from start_url, crawl the
+     * urls list, or crawl the URLs of sitemap_url.
+     */
     "mode": Mode;
+
+    /**
+     * StartURL is where a spider crawl starts.
+     */
     "start_url"?: string;
+
+    /**
+     * URLs is the list a list-mode crawl fetches.
+     */
     "urls"?: string[] | null;
+
+    /**
+     * SitemapURL is the XML sitemap or sitemap index a sitemap-mode crawl
+     * reads.
+     */
     "sitemap_url"?: string;
+
+    /**
+     * Scope bounds which discovered URLs are crawled: the registrable
+     * domain and its subdomains, the start host only, or the start URL's
+     * folder and below.
+     */
     "scope": Scope;
+
+    /**
+     * Limits bound the crawl.
+     */
     "limits": Limits;
+
+    /**
+     * Filters narrow which in-scope URLs are crawled.
+     */
     "filters": Filters;
+
+    /**
+     * Speed controls politeness.
+     */
     "speed": Speed;
+
+    /**
+     * Robots says how robots.txt is applied: respect it, or ignore it and
+     * record that in the crawl file and the report.
+     */
     "robots": RobotsMode;
+
+    /**
+     * Request shapes outgoing requests.
+     */
     "request": Request;
+
+    /**
+     * Network is the network policy: local allows private and loopback
+     * addresses, strict refuses them for every request, redirect and
+     * renderer subrequest.
+     */
     "network_policy": NetworkPolicy;
+
+    /**
+     * Render configures JavaScript rendering.
+     */
     "render": Render;
+
+    /**
+     * Store chooses what the crawl file keeps besides parsed fields.
+     */
     "store": StoreOptions;
+
+    /**
+     * Rules overrides rule thresholds and disables rules.
+     */
     "rules": RulesConfig;
+
+    /**
+     * Agent configures the agent-native checks that cost extra requests.
+     */
     "agent": Agent;
 
     /**
@@ -125,8 +194,21 @@ export interface Limits {
      * MaxDepth caps clicks from the start URL; 0 means no cap.
      */
     "max_depth": number;
+
+    /**
+     * MaxResponseBytes caps the bytes read of one response body; a larger
+     * response is recorded as too large.
+     */
     "max_response_bytes": number;
+
+    /**
+     * RequestTimeout is the time limit of one request.
+     */
     "request_timeout": Duration;
+
+    /**
+     * MaxRedirects caps the hops followed from one URL.
+     */
     "max_redirects": number;
 }
 
@@ -177,9 +259,26 @@ export enum NetworkPolicy {
  * Render configures JavaScript rendering.
  */
 export interface Render {
+    /**
+     * Mode renders no pages, every page, or only pages that look built by
+     * script.
+     */
     "mode": RenderMode;
+
+    /**
+     * Tabs is the number of pages rendered at once in one browser.
+     */
     "tabs": number;
+
+    /**
+     * Viewport is mobile (412 by 732) or desktop (1366 by 768).
+     */
     "viewport": Viewport;
+
+    /**
+     * BrowserPath is a Chrome, Chromium or Edge binary to use instead of
+     * discovery.
+     */
     "browser_path"?: string;
 
     /**
@@ -189,11 +288,18 @@ export interface Render {
 
     /**
      * IdleWait is how long the network must stay quiet (at most two
-     * requests in flight) after load; WaitCap caps waiting after load;
-     * Timeout is the hard limit per page.
+     * requests in flight) after load.
      */
     "idle_wait": Duration;
+
+    /**
+     * WaitCap caps waiting for the network to go quiet after load.
+     */
     "wait_cap": Duration;
+
+    /**
+     * Timeout is the hard time limit of rendering one page.
+     */
     "timeout": Duration;
 
     /**
@@ -227,14 +333,33 @@ export interface Request {
      * UserAgent is a preset name ("default") or "custom".
      */
     "user_agent": string;
+
+    /**
+     * CustomUserAgent is the user agent string when user_agent is
+     * "custom".
+     */
     "custom_user_agent"?: string;
+
+    /**
+     * Headers are sent with every request. A header whose name mentions
+     * auth, token, key, secret, password, session, cookie, credential or
+     * signature is never saved.
+     */
     "headers"?: { [_ in string]?: string } | null;
+
+    /**
+     * Cookies keeps cookies the site sets for the rest of the crawl.
+     */
     "cookies": boolean;
+
+    /**
+     * BasicAuth is HTTP basic authentication.
+     */
     "basic_auth": BasicAuth;
 
     /**
-     * Proxy is an http, https or socks5 URL without credentials; put
-     * credentials in ProxyUsername and ProxyPassword.
+     * Proxy is an http, https or socks5 URL without credentials; the
+     * proxy user name and password are given per session, never saved.
      */
     "proxy"?: string;
 }
@@ -260,7 +385,15 @@ export enum RobotsMode {
  * disables rules by id.
  */
 export interface RulesConfig {
+    /**
+     * Thresholds maps "RULE_ID.threshold" to a value (docs/RULES.md lists
+     * each rule's thresholds and defaults).
+     */
     "thresholds"?: { [_ in string]?: number } | null;
+
+    /**
+     * Disabled lists rule ids that do not run.
+     */
     "disabled"?: string[] | null;
 }
 
@@ -295,7 +428,14 @@ export enum Scope {
  * Speed controls politeness.
  */
 export interface Speed {
+    /**
+     * Workers is the number of parallel requests in total.
+     */
     "workers": number;
+
+    /**
+     * PerHost caps parallel requests to one host.
+     */
     "per_host": number;
 
     /**
@@ -307,6 +447,10 @@ export interface Speed {
      * MaxRetries bounds retries after 429 and 503 (Retry-After honoured).
      */
     "max_retries": number;
+
+    /**
+     * MaxBackoff caps the wait before a retry.
+     */
     "max_backoff": Duration;
 }
 
@@ -314,8 +458,19 @@ export interface Speed {
  * StoreOptions chooses what the crawl file keeps besides parsed fields.
  */
 export interface StoreOptions {
+    /**
+     * RawHTML keeps each page's HTML as fetched (compressed).
+     */
     "raw_html": boolean;
+
+    /**
+     * RenderedHTML keeps each rendered page's DOM (compressed).
+     */
     "rendered_html": boolean;
+
+    /**
+     * Markdown keeps each page's main-content Markdown.
+     */
     "markdown": boolean;
 }
 
