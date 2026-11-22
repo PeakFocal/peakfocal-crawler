@@ -12,5 +12,5 @@
 // they adapt App to the Wails event bus and lifecycle. Everything else
 // builds and is tested with CGO_ENABLED=0 against a fake service.
 //
-//go:generate go run ./brandgen ../../frontend/src/generated/brand.ts
+//go:generate go run ./brandgen ../../frontend/src/generated/brand.ts ../../LICENSE ../../frontend/src/generated/licence.ts
 package desktop

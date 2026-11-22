@@ -556,6 +556,12 @@ func TestBrandModuleIsCurrent(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, BrandTS(), string(b), "run go generate ./internal/desktop")
 	assert.Contains(t, BrandTS(), "name: \""+brand.Name+"\"")
+	lic, err := os.ReadFile(filepath.Join("..", "..", "LICENSE"))
+	require.NoError(t, err)
+	b, err = os.ReadFile(filepath.Join("..", "..", "frontend", "src", "generated", "licence.ts"))
+	require.NoError(t, err)
+	assert.Equal(t, LicenceTS(string(lic)), string(b), "run go generate ./internal/desktop")
+	assert.Contains(t, string(lic), "Apache License")
 }
 
 func TestDataDir(t *testing.T) {
