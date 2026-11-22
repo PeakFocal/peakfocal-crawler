@@ -18,6 +18,7 @@ func migrations() []migration {
 		{version: 2, name: "rendering and analysis", sql: schemaV2},
 		{version: 3, name: "findings", sql: schemaV3},
 		{version: 4, name: "agent-native checks", sql: schemaV4},
+		{version: 5, name: "mixed content", sql: schemaV5},
 	}
 }
 
@@ -575,4 +576,15 @@ CREATE TABLE llms_links (
 );
 CREATE INDEX llms_links_llms ON llms_links(llms_id, ordinal);
 CREATE INDEX llms_links_hash ON llms_links(url_hash);
+`
+
+// schemaV5 (Phase 4) keeps, for each raw page fetched over https, the
+// subresources it loads over plain http (a JSON array of objects with
+// url, element and blockable, at most MaxInsecureSubresources), so the
+// mixed-content rule reads the same facts inline and on a re-run. The
+// column is "[]" for an https page with none and NULL for http pages and
+// for pages stored before this schema, which the report counts as not
+// assessed.
+const schemaV5 = `
+ALTER TABLE page_fields ADD COLUMN insecure_subresources TEXT;
 `

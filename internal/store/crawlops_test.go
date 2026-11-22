@@ -106,7 +106,8 @@ func TestResultWritesPageAndIsIdempotent(t *testing.T) {
 		URLID: 1, State: StateDone, Attempts: 1, StatusCode: p(200), ContentType: p("text/html"), FinalURL: p("http://h/"),
 		Indexable: p(true), RobotsAllowed: p(true),
 		Raw: &PageFieldsRow{Source: SourceRaw, Title: p("Home"), TitleLength: p(4), TitleCount: 1, H1: p("Welcome"), H1Count: 1,
-			Canonical: p("http://h/"), WordCount: p(42), ContentHash: p("abc"), Lang: p("en")},
+			Canonical: p("http://h/"), WordCount: p(42), ContentHash: p("abc"), Lang: p("en"),
+			InsecureSubresources: p(`[{"url":"http://c/a.js","element":"script","blockable":true}]`)},
 		Headings: []HeadingRow{{Source: SourceRaw, Level: 1, Ordinal: 0, Text: "Welcome"}, {Source: SourceRaw, Level: 2, Ordinal: 1, Text: "More"}},
 		Links: []LinkInput{
 			{LinkRow: LinkRow{TargetURL: "http://h/a", Source: SourceRaw, Element: "a", Anchor: p("A"), IsInternal: true, Ordinal: 0}, TargetHash: p(int64(2))},
@@ -129,6 +130,8 @@ func TestResultWritesPageAndIsIdempotent(t *testing.T) {
 	f, err := s.PageFieldsOf(ctx, 1, SourceRaw)
 	require.NoError(t, err)
 	assert.Equal(t, 42, *f.WordCount)
+	require.NotNil(t, f.InsecureSubresources, "schema 5 column round-trips")
+	assert.Contains(t, *f.InsecureSubresources, "http://c/a.js")
 	_, err = s.PageFieldsOf(ctx, 1, SourceRendered)
 	assert.ErrorIs(t, err, ErrNotFound)
 	hs, err := s.HeadingsOf(ctx, 1, SourceRaw)

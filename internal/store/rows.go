@@ -122,7 +122,15 @@ type PageFieldsRow struct {
 	// links first, then HTTP Link headers, normalised (schema 3). NULL in
 	// files written before schema 3.
 	Canonicals *string
+	// InsecureSubresources is a JSON array of the http subresources of a
+	// raw page fetched over https (schema 5): objects with url, element
+	// and blockable. "[]" when there are none; NULL for http pages and
+	// files written before schema 5.
+	InsecureSubresources *string
 }
+
+// MaxInsecureSubresources caps PageFieldsRow.InsecureSubresources.
+const MaxInsecureSubresources = 50
 
 // HeadingRow is one heading.
 type HeadingRow struct {

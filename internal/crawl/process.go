@@ -331,6 +331,9 @@ func (e *Engine) fields(src store.Source, p *parse.PageData, resp *fetch.Respons
 	}
 	f.MetaRobots = strPtr(strings.Join(metas, " | "))
 	f.XRobotsTag = strPtr(strings.Join(p.XRobotsTags, " | "))
+	if src == store.SourceRaw {
+		f.InsecureSubresources = insecureSubresources(p)
+	}
 	f.Lang = strPtr(p.Lang)
 	f.Charset = strPtr(resp.Charset)
 	f.WordCount = ptr(p.WordCount)
@@ -607,4 +610,35 @@ func (e *Engine) fetchRobotsOnce(ctx context.Context, robotsURL string) (int, []
 		return http.StatusNotFound, nil, nil
 	}
 	return resp.StatusCode, resp.Body, nil
+}
+
+// insecureSubresource is one element of page_fields.insecure_subresources.
+type insecureSubresource struct {
+	URL       string `json:"url"`
+	Element   string `json:"element"`
+	Blockable bool   `json:"blockable"`
+}
+
+// insecureSubresources lists the subresources an https document loads
+// over plain http (mixed content), as stored JSON; "[]" when there are
+// none and nil for a document that is not https, where mixed content
+// does not apply.
+func insecureSubresources(p *parse.PageData) *string {
+	if !strings.HasPrefix(strings.ToLower(p.URL), "https://") {
+		return nil
+	}
+	// Blockable content first, so the cap never hides it behind images.
+	out := []insecureSubresource{}
+	for _, blockable := range []bool{true, false} {
+		for _, s := range p.Subresources {
+			if len(out) == store.MaxInsecureSubresources {
+				break
+			}
+			if s.Blockable == blockable && strings.HasPrefix(strings.ToLower(s.URL), "http://") {
+				out = append(out, insecureSubresource{URL: s.URL, Element: s.Element, Blockable: s.Blockable})
+			}
+		}
+	}
+	b, _ := json.Marshal(out) // plain strings and booleans always marshal
+	return ptr(string(b))
 }

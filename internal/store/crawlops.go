@@ -565,12 +565,13 @@ func insertPageFields(ctx context.Context, tx *sql.Tx, urlID int64, f *PageField
 	_, err := tx.ExecContext(ctx, `INSERT INTO page_fields(url_id, source, title, title_length, title_count,
 		meta_description, description_length, description_count, h1, h1_count, h2_count, canonical, canonical_header,
 		canonical_count, meta_robots, x_robots_tag, noindex, nofollow, lang, charset, word_count, content_hash,
-		rel_next, rel_prev, meta_refresh, internal_links, external_links, image_count, structured_blocks, simhash, canonicals)
-		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+		rel_next, rel_prev, meta_refresh, internal_links, external_links, image_count, structured_blocks, simhash, canonicals,
+		insecure_subresources)
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
 		urlID, string(f.Source), f.Title, f.TitleLength, f.TitleCount, f.MetaDescription, f.DescriptionLength, f.DescriptionCount,
 		f.H1, f.H1Count, f.H2Count, f.Canonical, f.CanonicalHeader, f.CanonicalCount, f.MetaRobots, f.XRobotsTag,
 		b2i(f.Noindex), b2i(f.Nofollow), f.Lang, f.Charset, f.WordCount, f.ContentHash, f.RelNext, f.RelPrev, f.MetaRefresh,
-		f.InternalLinks, f.ExternalLinks, f.ImageCount, f.StructuredBlocks, f.SimHash, f.Canonicals)
+		f.InternalLinks, f.ExternalLinks, f.ImageCount, f.StructuredBlocks, f.SimHash, f.Canonicals, f.InsecureSubresources)
 	if err != nil {
 		return fmt.Errorf("insert page fields of %d: %w", urlID, err)
 	}
