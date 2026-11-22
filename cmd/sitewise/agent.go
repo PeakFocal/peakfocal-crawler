@@ -135,6 +135,9 @@ func printAIAccess(out io.Writer, file string, rep service.AIAccessReport) error
 				for _, p := range s.Problems {
 					w.printf("      not recognised: %s\n", p)
 				}
+				if len(s.Ignored) > 0 {
+					w.printf("      ignored (not in the vocabulary): %s\n", strings.Join(s.Ignored, ", "))
+				}
 			}
 		}
 		if len(o.Conflicts) > 0 {
@@ -175,6 +178,9 @@ func printAIAccess(out io.Writer, file string, rep service.AIAccessReport) error
 				w.printf("  %s: %s: %s\n", h.URL, s.Vocabulary, oneLine(s.Raw))
 				for _, p := range s.Problems {
 					w.printf("    not recognised: %s\n", p)
+				}
+				if len(s.Ignored) > 0 {
+					w.printf("    ignored (not in the vocabulary): %s\n", strings.Join(s.Ignored, ", "))
 				}
 			}
 		}

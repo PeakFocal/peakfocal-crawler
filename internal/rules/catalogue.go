@@ -132,7 +132,7 @@ func Default() (*Catalogue, error) {
 	return NewCatalogue(catalogue()...)
 }
 
-// catalogue declares every rule. Phase 2 shipped 43; Phase 3 adds 14 AI
+// catalogue declares every rule. Phase 2 shipped 43; Phase 3 adds 15 AI
 // access rules and Phase 4 brings the total to about 60.
 func catalogue() []Rule {
 	return []Rule{
@@ -425,6 +425,12 @@ func catalogue() []Rule {
 			Why:       "Vendors document separate user agents for model training and for AI search, and say each robots.txt setting is independent. This robots.txt disallows a vendor's AI search crawler at the site root (/) while allowing the same vendor's training crawler there; that combination is easy to produce by mixing up the tokens, so it may be unintended. Whether a crawler honours robots.txt is up to its operator.",
 			Fix:       "Decide per purpose which crawlers may fetch the site, then give each user agent the group you intend (for example allow the AI search crawler and disallow the training crawler).",
 			Validate:  "Re-crawl: the AI access matrix shows each vendor's crawlers with the access you intended."}, checkAIFlag(aiaccess.FlagSearchBlockedTrainingAllowed)),
+		site(Meta{ID: "AI_SEARCH_BLOCKED_SEARCH_ALLOWED", Title: "robots.txt allows a vendor's search crawler but blocks its AI search crawler",
+			Category: CategoryAIAccess, Severity: SeverityWarning,
+			Rationale: links(linkRFC9309, linkOpenAIBots, linkGoogleCrawlers),
+			Why:       "Vendors document separate user agents for their search engine and for AI search, each controlled by its own robots.txt group. This robots.txt allows a vendor's search crawler at the site root (/) but disallows the same vendor's AI search crawler there; that is easy to do by accident when only the familiar token is allowed, so it may be unintended. Whether a crawler honours robots.txt is up to its operator.",
+			Fix:       "Decide whether the AI search crawler should fetch the site, and give its user agent the group you intend.",
+			Validate:  "Re-crawl: the AI access matrix shows each vendor's crawlers with the access you intended."}, checkAIFlag(aiaccess.FlagAISearchBlockedSearchAllowed)),
 		site(Meta{ID: "AI_BOT_BLOCKED_BY_WILDCARD", Title: "AI search or user-triggered agents fall under a \"*\" group that blocks the site root",
 			Category: CategoryAIAccess, Severity: SeverityNotice,
 			Rationale: links(linkRFC9309, linkOpenAIBots, linkGoogleCrawlers),
@@ -470,7 +476,7 @@ func catalogue() []Rule {
 		page(Meta{ID: "MARKDOWN_NO_VARY", Title: "Markdown served by content negotiation without Vary: Accept",
 			Category: CategoryAIAccess, Severity: SeverityWarning,
 			Rationale: links(linkRFC9110Vary, linkRFC9111Vary),
-			Why:       "The URL returns Markdown for Accept: text/markdown and HTML otherwise, but the response does not list Accept in Vary. Caches use Vary to tell the two apart (RFC 9111 section 4.1); without it a shared cache can serve the Markdown to browsers or the HTML to agents.",
+			Why:       "The URL returns Markdown for Accept: text/markdown and HTML otherwise, but the response does not list Accept in Vary. RFC 9110 asks origin servers to send Vary on cacheable responses chosen by request headers, and caches use it to tell the representations apart (RFC 9111 section 4.1); without it a shared cache can serve the Markdown to browsers or the HTML to agents. The check does not judge whether the response is cacheable; a response marked no-store needs no Vary.",
 			Fix:       "Send Vary: Accept on every response of the URL, HTML and Markdown alike.",
 			Validate:  "Re-crawl: the Markdown response of the page lists Accept in Vary."}, checkMarkdownNoVary),
 		page(Meta{ID: "MARKDOWN_ALTERNATE_BROKEN", Title: "Declared Markdown version does not answer with Markdown",

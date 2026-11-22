@@ -2,7 +2,7 @@
 
 Generated from internal/rules/catalogue.go by `go generate ./internal/rules` (or `make rules-doc`). Do not edit by hand.
 
-57 rules. Every rule links to the documentation or standard it is based on; every link returned HTTP 200 when checked on 2026-11-22. Thresholds are configurable defaults, not facts: override them with `rules.thresholds` ("RULE_ID.threshold_name" = value) in a profile, and turn rules off with `rules.disabled`. Page rules run as each result is written; site rules run in the analysis pass. No rule claims that a robots.txt setting guarantees inclusion, exclusion, training behaviour or AI citation.
+58 rules. Every rule links to the documentation or standard it is based on; every link returned HTTP 200 when checked on 2026-11-22. Thresholds are configurable defaults, not facts: override them with `rules.thresholds` ("RULE_ID.threshold_name" = value) in a profile, and turn rules off with `rules.disabled`. Page rules run as each result is written; site rules run in the analysis pass. No rule claims that a robots.txt setting guarantees inclusion, exclusion, training behaviour or AI citation.
 
 ## response_links
 
@@ -556,6 +556,18 @@ AI search or user-triggered agents fall under a "*" group that blocks the site r
 - Validate: Re-crawl: the AI access matrix shows the intended access for each AI search and user-triggered agent.
 - Rationale: [RFC 9309 Robots Exclusion Protocol](https://www.rfc-editor.org/rfc/rfc9309.html) [OpenAI: Overview of OpenAI crawlers](https://developers.openai.com/api/docs/bots) [Google Crawling Infrastructure: Google's common crawlers](https://developers.google.com/crawling/docs/crawlers-fetchers/google-common-crawlers)
 
+### AI_SEARCH_BLOCKED_SEARCH_ALLOWED
+
+robots.txt allows a vendor's search crawler but blocks its AI search crawler.
+
+- Severity: warning
+- Kind: deterministic
+- Scope: site
+- Why: Vendors document separate user agents for their search engine and for AI search, each controlled by its own robots.txt group. This robots.txt allows a vendor's search crawler at the site root (/) but disallows the same vendor's AI search crawler there; that is easy to do by accident when only the familiar token is allowed, so it may be unintended. Whether a crawler honours robots.txt is up to its operator.
+- Fix: Decide whether the AI search crawler should fetch the site, and give its user agent the group you intend.
+- Validate: Re-crawl: the AI access matrix shows each vendor's crawlers with the access you intended.
+- Rationale: [RFC 9309 Robots Exclusion Protocol](https://www.rfc-editor.org/rfc/rfc9309.html) [OpenAI: Overview of OpenAI crawlers](https://developers.openai.com/api/docs/bots) [Google Crawling Infrastructure: Google's common crawlers](https://developers.google.com/crawling/docs/crawlers-fetchers/google-common-crawlers)
+
 ### AI_SEARCH_BLOCKED_TRAINING_ALLOWED
 
 robots.txt blocks a vendor's AI search crawler but allows its training crawler.
@@ -659,7 +671,7 @@ Markdown served by content negotiation without Vary: Accept.
 - Severity: warning
 - Kind: deterministic
 - Scope: page
-- Why: The URL returns Markdown for Accept: text/markdown and HTML otherwise, but the response does not list Accept in Vary. Caches use Vary to tell the two apart (RFC 9111 section 4.1); without it a shared cache can serve the Markdown to browsers or the HTML to agents.
+- Why: The URL returns Markdown for Accept: text/markdown and HTML otherwise, but the response does not list Accept in Vary. RFC 9110 asks origin servers to send Vary on cacheable responses chosen by request headers, and caches use it to tell the representations apart (RFC 9111 section 4.1); without it a shared cache can serve the Markdown to browsers or the HTML to agents. The check does not judge whether the response is cacheable; a response marked no-store needs no Vary.
 - Fix: Send Vary: Accept on every response of the URL, HTML and Markdown alike.
 - Validate: Re-crawl: the Markdown response of the page lists Accept in Vary.
 - Rationale: [RFC 9110 HTTP Semantics, section 12.5.5 Vary](https://www.rfc-editor.org/rfc/rfc9110.html#section-12.5.5) [RFC 9111 HTTP Caching, section 4.1 Calculating Cache Keys with the Vary Header Field](https://www.rfc-editor.org/rfc/rfc9111.html#section-4.1)

@@ -296,8 +296,9 @@ func checkMarkdownAlternate(in PageInput, _ Params) []Hit {
 	}
 	s := *p.AlternateStatus
 	ct := deref(p.AlternateType)
-	ok := s >= 200 && s < 300 && servedAsMarkdown(ct)
-	if ok {
+	// A redirect the probe could not follow (another host, a second hop,
+	// robots.txt) is not judged: its target is unknown.
+	if s >= 300 && s < 400 || s >= 200 && s < 300 && servedAsMarkdown(ct) {
 		return nil
 	}
 	obs := fmt.Sprintf("The declared Markdown version %s answered %d.", *p.AlternateURL, s)

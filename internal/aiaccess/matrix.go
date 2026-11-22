@@ -38,6 +38,10 @@ const (
 	// disallowed from the root while the same vendor's training crawler
 	// is allowed, the reverse of the usual intent.
 	FlagSearchBlockedTrainingAllowed = "ai_search_blocked_training_allowed"
+	// FlagAISearchBlockedSearchAllowed: a vendor's search engine crawler
+	// is allowed at the root while the same vendor's AI search crawler is
+	// disallowed there (the handoff's example of an accidental block).
+	FlagAISearchBlockedSearchAllowed = "ai_search_blocked_search_allowed"
 	// FlagBlockedByWildcard: an AI search or user-triggered agent has no
 	// group of its own and the "*" group disallows the root, while the
 	// file gives other named crawlers groups that allow it.
@@ -112,14 +116,26 @@ func flags(f *robots.File, agents []AgentAccess) []Flag {
 		byVendor[a.Vendor] = append(byVendor[a.Vendor], a)
 	}
 	for _, v := range vendors {
-		var blockedSearch, allowedTraining []AgentAccess
+		var blockedSearch, allowedTraining, allowedEngine []AgentAccess
 		for _, a := range byVendor[v] {
 			switch {
 			case a.Purpose == PurposeAISearch && !a.RootAllowed:
 				blockedSearch = append(blockedSearch, a)
 			case a.Purpose == PurposeTraining && a.RootAllowed:
 				allowedTraining = append(allowedTraining, a)
+			case a.Purpose == PurposeSearch && a.RootAllowed:
+				allowedEngine = append(allowedEngine, a)
 			}
+		}
+		if len(blockedSearch) > 0 && len(allowedEngine) > 0 {
+			fl := Flag{Kind: FlagAISearchBlockedSearchAllowed}
+			for _, a := range append(slices.Clone(blockedSearch), allowedEngine...) {
+				fl.Tokens = append(fl.Tokens, a.Token)
+				fl.Lines = append(fl.Lines, a.Token+": "+a.RootRule)
+			}
+			fl.Message = fmt.Sprintf("robots.txt allows %s's search crawler %s at the site root (/) but disallows its AI search "+
+				"crawler %s there; this may be unintended, so check that it is what you want", v, tokens(allowedEngine), tokens(blockedSearch))
+			out = append(out, fl)
 		}
 		if len(blockedSearch) == 0 || len(allowedTraining) == 0 {
 			continue

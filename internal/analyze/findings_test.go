@@ -144,7 +144,7 @@ func TestFixtureFindings(t *testing.T) {
 	// The fixture's llms.txt is well formed, its Markdown alternate works,
 	// no allow-list robots.txt blocks AI agents through "*", and with
 	// rendering off no accessibility check runs.
-	for _, id := range []string{"LLMS_TXT_MALFORMED", "MARKDOWN_ALTERNATE_BROKEN", "AI_BOT_BLOCKED_BY_WILDCARD",
+	for _, id := range []string{"LLMS_TXT_MALFORMED", "MARKDOWN_ALTERNATE_BROKEN", "AI_BOT_BLOCKED_BY_WILDCARD", "AI_SEARCH_BLOCKED_SEARCH_ALLOWED",
 		"AX_UNNAMED_CONTROL", "AX_UNLABELLED_FIELD", "AX_CLICK_NON_INTERACTIVE"} {
 		assert.Empty(t, got[id], id)
 	}

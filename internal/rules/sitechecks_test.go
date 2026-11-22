@@ -12,6 +12,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
+	"github.com/cnu/sitewise/internal/aiaccess"
 	"github.com/cnu/sitewise/internal/config"
 	"github.com/cnu/sitewise/internal/store"
 )
@@ -32,6 +33,7 @@ type fakeData struct {
 	robots    []store.RobotsFileRow
 	llms      []store.LLMsTxtRow
 	llmsLinks []store.LLMsLinkFact
+	agents    *aiaccess.List
 }
 
 func each[T any](list []T, fn func(T) error) error {
@@ -382,7 +384,7 @@ func TestEveryRuleHasCases(t *testing.T) {
 func TestCatalogueSize(t *testing.T) {
 	c, err := Default()
 	require.NoError(t, err)
-	assert.GreaterOrEqual(t, len(c.Rules()), 57, "Phase 2 shipped 43 rules (PRD F2); Phase 3 adds the AI access rules")
+	assert.GreaterOrEqual(t, len(c.Rules()), 58, "Phase 2 shipped 43 rules (PRD F2); Phase 3 adds the AI access rules")
 	ai := 0
 	for _, r := range c.Rules() {
 		m := r.Meta()
@@ -391,7 +393,7 @@ func TestCatalogueSize(t *testing.T) {
 			ai++
 		}
 	}
-	assert.Equal(t, 14, ai, "AI access rules (Phase 3)")
+	assert.Equal(t, 15, ai, "AI access rules (Phase 3)")
 }
 
 // TestRationaleLinksVerified: every rationale link is one of the links

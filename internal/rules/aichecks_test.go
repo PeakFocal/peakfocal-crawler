@@ -28,6 +28,14 @@ func allSiteCases() map[string][]siteCase {
 	return out
 }
 
+// AIAgents gives the AI checks a hand-made list when a case sets one.
+func (d fakeData) AIAgents() aiaccess.List {
+	if d.agents != nil {
+		return *d.agents
+	}
+	return aiaccess.DefaultList()
+}
+
 func (d fakeData) RobotsFiles(context.Context) ([]store.RobotsFileRow, error) { return d.robots, nil }
 func (d fakeData) LLMsTxtFiles(context.Context) ([]store.LLMsTxtRow, error)   { return d.llms, nil }
 func (d fakeData) EachLLMsLink(_ context.Context, fn func(store.LLMsLinkFact) error) error {
@@ -62,6 +70,14 @@ func llmsLink(i int, state store.URLState, status int, indexable bool, reason st
 	return f
 }
 
+// searchPair is a vendor with a search engine crawler and an AI search
+// crawler; the embedded list has none (Googlebot and Applebot vendors
+// document no AI search crawler).
+var searchPair = aiaccess.List{Source: "test", Checked: "2026-11-22", Agents: []aiaccess.Agent{
+	{Token: "ExampleBot", Vendor: "Example", Purpose: aiaccess.PurposeSearch},
+	{Token: "Example-AI", Vendor: "Example", Purpose: aiaccess.PurposeAISearch},
+}}
+
 func aiSiteCases() map[string][]siteCase {
 	done := store.StateDone
 	inverted := "User-agent: ClaudeBot\nAllow: /\n\nUser-agent: Claude-SearchBot\nDisallow: /\n"
@@ -78,6 +94,13 @@ func aiSiteCases() map[string][]siteCase {
 			}()}}},
 			{name: "no robots.txt", data: fakeData{robots: []store.RobotsFileRow{{Origin: "http://h.test", URL: "http://h.test/robots.txt",
 				StatusCode: p(404), Availability: "unavailable"}}}},
+		},
+		"AI_SEARCH_BLOCKED_SEARCH_ALLOWED": {
+			{name: "search allowed, AI search blocked", data: fakeData{agents: &searchPair, robots: []store.RobotsFileRow{robotsRow(
+				"User-agent: ExampleBot\nAllow: /\n\nUser-agent: Example-AI\nDisallow: /\n")}}, want: []string{u(0)}},
+			{name: "both allowed", data: fakeData{agents: &searchPair, robots: []store.RobotsFileRow{robotsRow("User-agent: *\nAllow: /\n")}}},
+			{name: "embedded list: no vendor has both", data: fakeData{robots: []store.RobotsFileRow{robotsRow(
+				"User-agent: Googlebot\nAllow: /\n\nUser-agent: *\nDisallow: /\n")}}},
 		},
 		"AI_BOT_BLOCKED_BY_WILDCARD": {
 			{name: "allow-list robots.txt", data: fakeData{robots: []store.RobotsFileRow{robotsRow(allowList)}}, want: []string{u(0)}},
@@ -166,6 +189,9 @@ func aiPageCases() map[string][]pageCase {
 				pr.AlternateURL, pr.AlternateStatus, pr.AlternateType = p("http://h.test/p.md"), p(200), p("text/markdown")
 			})),
 			neg("not fetched (another host)", withProbe(func(pr *store.MarkdownProbeRow) { pr.AlternateURL = p("http://x.test/p.md") })),
+			neg("redirect not followed", withProbe(func(pr *store.MarkdownProbeRow) {
+				pr.AlternateURL, pr.AlternateStatus, pr.AlternateType = p("http://h.test/p.md"), p(301), p("text/html")
+			})),
 		},
 		"MARKDOWN_PARITY_GAP": {
 			pos("low coverage and a missing section", withProbe(func(pr *store.MarkdownProbeRow) {

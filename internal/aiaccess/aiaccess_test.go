@@ -147,6 +147,19 @@ Disallow: /
 	assert.Contains(t, fl.Message, "may be unintended")
 }
 
+func TestSearchAllowedAISearchBlockedFlag(t *testing.T) {
+	list := List{Agents: []Agent{agent("ExampleBot", "Example", PurposeSearch), agent("Example-AI", "Example", PurposeAISearch),
+		agent("OtherBot", "Other", PurposeSearch), agent("Other-AI", "Other", PurposeAISearch)}}
+	f := robots.Parse([]byte("User-agent: ExampleBot\nAllow: /\n\nUser-agent: Example-AI\nDisallow: /\n\n" +
+		"User-agent: OtherBot\nUser-agent: Other-AI\nDisallow: /\n"))
+	m := Evaluate(f, "https://example.com", list, nil)
+	require.Len(t, m.Flags, 1, "Other blocks both crawlers alike")
+	assert.Equal(t, FlagAISearchBlockedSearchAllowed, m.Flags[0].Kind)
+	assert.Equal(t, []string{"Example-AI", "ExampleBot"}, m.Flags[0].Tokens)
+	assert.Contains(t, m.Flags[0].Message, "may be unintended")
+	assert.Empty(t, Evaluate(robots.Parse([]byte("User-agent: *\nAllow: /\n")), "https://example.com", list, nil).Flags)
+}
+
 func TestWildcardFlag(t *testing.T) {
 	allowList := robots.Parse([]byte("User-agent: Googlebot\nAllow: /\n\nUser-agent: *\nDisallow: /\n"))
 	m := Evaluate(allowList, "https://example.com", testList, nil)

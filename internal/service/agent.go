@@ -131,10 +131,10 @@ func (l *Local) enrichRecord(ctx context.Context, h *handle, row store.URLRow, r
 			}
 			if d.Field == store.DiffLinks && d.Detail != nil {
 				var det struct {
-					Added []string `json:"added"`
+					AddedCount int `json:"added_count"`
 				}
 				if json.Unmarshal([]byte(*d.Detail), &det) == nil {
-					nr.LinksOnlyAfterJS = len(det.Added)
+					nr.LinksOnlyAfterJS = det.AddedCount
 				}
 			}
 		}
@@ -279,7 +279,7 @@ trim:
 		}
 		trimmed = true
 	}
-	if trimmed {
+	if trimmed || size() > maxBytes {
 		rec.Truncated = true
 		rec.Warnings = append(rec.Warnings, fmt.Sprintf("lists were cut to keep the record under %d bytes; the views and the links representation have everything", maxBytes))
 	}
