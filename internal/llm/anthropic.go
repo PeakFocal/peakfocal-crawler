@@ -192,7 +192,9 @@ func (a *Anthropic) Complete(ctx context.Context, req Request) (Response, error)
 			return resp, nil
 		}
 		if attempt >= a.retry.MaxRetries || !retryable(ctx, err) {
-			return Response{}, err
+			// A refused or cut-off answer still reports its usage and
+			// model, so the caller can account for the spend.
+			return resp, err
 		}
 		if serr := a.retry.Sleep(ctx, a.retry.wait(attempt, hint)); serr != nil {
 			return Response{}, fmt.Errorf("%s: %w (after: %w)", AnthropicName, serr, err)
@@ -200,11 +202,15 @@ func (a *Anthropic) Complete(ctx context.Context, req Request) (Response, error)
 	}
 }
 
-// netError marks a transport failure, which is worth retrying.
-type netError struct{ err error }
+// netError marks a transport failure, which is worth retrying. Its text
+// is redacted; Unwrap keeps the cause for errors.Is (context errors).
+type netError struct {
+	msg   string
+	cause error
+}
 
-func (e netError) Error() string { return e.err.Error() }
-func (e netError) Unwrap() error { return e.err }
+func (e netError) Error() string { return e.msg }
+func (e netError) Unwrap() error { return e.cause }
 
 func retryable(ctx context.Context, err error) bool {
 	if ctx.Err() != nil {
@@ -234,12 +240,12 @@ func (a *Anthropic) once(ctx context.Context, data []byte) (Response, time.Durat
 	res, err := a.client.Do(hr)
 	if err != nil {
 		// url.Error names the endpoint, never the header; redact anyway.
-		return Response{}, 0, netError{fmt.Errorf("%s: %s", AnthropicName, a.key.Redact(err.Error()))}
+		return Response{}, 0, netError{msg: AnthropicName + ": " + a.key.Redact(err.Error()), cause: err}
 	}
 	defer res.Body.Close()
 	raw, err := io.ReadAll(io.LimitReader(res.Body, a.limits.MaxResponseBytes+1))
 	if err != nil {
-		return Response{}, 0, netError{fmt.Errorf("%s: read response: %s", AnthropicName, a.key.Redact(err.Error()))}
+		return Response{}, 0, netError{msg: AnthropicName + ": read response: " + a.key.Redact(err.Error()), cause: err}
 	}
 	if int64(len(raw)) > a.limits.MaxResponseBytes {
 		return Response{}, 0, fmt.Errorf("%s: response over the %d-byte cap: %w", AnthropicName, a.limits.MaxResponseBytes, ErrTooLarge)

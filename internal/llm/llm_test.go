@@ -120,9 +120,11 @@ func TestStopReasons(t *testing.T) {
 			srv := llmtest.New(t, func(int, llmtest.Captured) (int, http.Header, string) {
 				return 200, nil, llmtest.Message("m", "{", tc.stop)
 			})
-			_, err := newAdapter(t, srv.URL, &waits{}, nil).Complete(t.Context(), llm.Request{User: "x"})
+			res, err := newAdapter(t, srv.URL, &waits{}, nil).Complete(t.Context(), llm.Request{User: "x"})
 			require.ErrorIs(t, err, tc.want)
 			assert.Len(t, srv.Requests(), 1, "a stop reason is not retried")
+			assert.EqualValues(t, 1200, res.InputTokens, "the spend of a failed answer is reported")
+			assert.Equal(t, "m", res.Model)
 		})
 	}
 }
