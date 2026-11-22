@@ -363,6 +363,8 @@ export const shortcuts: [string, string][] = [
   ["Ctrl+4", "Agent view"],
   ["Ctrl+5", "AI access audit"],
   ["Ctrl+6", "Report"],
+  ["Ctrl+7", "Site structure"],
+  ["Ctrl+8", "Duplicates"],
   ["Ctrl+Q", "Quit"],
   ["↑ ↓ Page Up Page Down Home End", "Move in the grid"],
 ];

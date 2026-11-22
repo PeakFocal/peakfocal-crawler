@@ -27,6 +27,15 @@ export function StructureScreen() {
         <Heading>HTML pages by click depth</Heading>
         <Pending d={depths}>{(d) => <DepthChart d={d} />}</Pending>
         <Heading>Folders</Heading>
+        <div className="grid grid-cols-[minmax(0,1fr)_160px_70px_70px_70px_70px_auto] gap-3 border-b border-border pb-1.5 text-xs text-muted">
+          <span>Origin or folder</span>
+          <span>Share of the level</span>
+          <span className="text-right">URLs</span>
+          <span className="text-right">HTML</span>
+          <span className="text-right">Errors</span>
+          <span className="text-right">Depth</span>
+          <span className="w-9" />
+        </div>
         {crawlId ? <Level crawlId={crawlId} prefix="" version={version} depth={0} /> : null}
       </div>
     </div>

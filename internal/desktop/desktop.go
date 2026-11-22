@@ -48,26 +48,28 @@ type OpenFile struct {
 
 // Menu actions (MenuAction.Action).
 const (
-	MenuNewCrawl     = "new_crawl"
-	MenuOpen         = "open"
-	MenuExport       = "export"
-	MenuClose        = "close"
-	MenuProfiles     = "profiles"
-	MenuSettings     = "settings"
-	MenuViewURLs     = "view_urls"
-	MenuViewIssues   = "view_issues"
-	MenuViewCompare  = "view_compare"
-	MenuViewAgent    = "view_agent"
-	MenuViewAIAccess = "view_ai_access"
-	MenuViewReport   = "view_report"
-	MenuShortcuts    = "shortcuts"
-	MenuAbout        = "about"
+	MenuNewCrawl       = "new_crawl"
+	MenuOpen           = "open"
+	MenuExport         = "export"
+	MenuClose          = "close"
+	MenuProfiles       = "profiles"
+	MenuSettings       = "settings"
+	MenuViewURLs       = "view_urls"
+	MenuViewIssues     = "view_issues"
+	MenuViewCompare    = "view_compare"
+	MenuViewAgent      = "view_agent"
+	MenuViewAIAccess   = "view_ai_access"
+	MenuViewReport     = "view_report"
+	MenuViewStructure  = "view_structure"
+	MenuViewDuplicates = "view_duplicates"
+	MenuShortcuts      = "shortcuts"
+	MenuAbout          = "about"
 )
 
 // MenuActions lists every menu action, for the interface's handler.
 func MenuActions() []string {
 	return []string{MenuNewCrawl, MenuOpen, MenuExport, MenuClose, MenuProfiles, MenuSettings, MenuViewURLs, MenuViewIssues,
-		MenuViewCompare, MenuViewAgent, MenuViewAIAccess, MenuViewReport, MenuShortcuts, MenuAbout}
+		MenuViewCompare, MenuViewAgent, MenuViewAIAccess, MenuViewReport, MenuViewStructure, MenuViewDuplicates, MenuShortcuts, MenuAbout}
 }
 
 // MenuAction names a menu command the interface carries out.

@@ -171,8 +171,8 @@ export function AccessSection({ draft, set }: { draft: Cfg; set: (f: (c: Cfg) =>
       <p className="mt-3 flex items-start gap-2 rounded-md border border-border bg-bg px-3 py-2 text-xs text-muted">
         <KeyRound className="mt-0.5 size-4 shrink-0 text-accent" aria-hidden />
         Passwords, the proxy user and headers whose names look secret (auth, token, key, cookie, session…) stay in
-        memory for this session only. They are never saved in the crawl file or a profile; to resume this crawl after
-        reopening it, enter them again here before Resume.
+        memory for this session only. They are never saved in the crawl file or a profile; to resume a reopened crawl,
+        enter them again with the key button in the top bar before resuming.
       </p>
     </>
   );

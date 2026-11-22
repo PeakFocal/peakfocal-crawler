@@ -96,6 +96,8 @@ func Menu(app *application.App, em Emitter) *application.Menu {
 	view.Add("Agent view").SetAccelerator("CmdOrCtrl+4").OnClick(act(MenuViewAgent))
 	view.Add("AI access audit").SetAccelerator("CmdOrCtrl+5").OnClick(act(MenuViewAIAccess))
 	view.Add("Report").SetAccelerator("CmdOrCtrl+6").OnClick(act(MenuViewReport))
+	view.Add("Site structure").SetAccelerator("CmdOrCtrl+7").OnClick(act(MenuViewStructure))
+	view.Add("Duplicates").SetAccelerator("CmdOrCtrl+8").OnClick(act(MenuViewDuplicates))
 	help := m.AddSubmenu("Help")
 	help.Add("Keyboard shortcuts").OnClick(act(MenuShortcuts))
 	help.Add("About").OnClick(act(MenuAbout))

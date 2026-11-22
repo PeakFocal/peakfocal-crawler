@@ -81,13 +81,16 @@ export function FindingsScreen() {
                   <Empty>No findings {severity ? `of this severity` : ""} in this crawl.</Empty>
                 </div>
               ) : (
-                <table className="w-full text-sm">
+                <table className="w-full table-fixed text-sm">
                   <thead className="sticky top-0 bg-bg text-left text-xs tracking-wider text-muted uppercase">
                     <tr className="border-b border-border">
-                      <th className="px-5 py-2 font-semibold">Severity</th>
+                      <th className="w-32 px-5 py-2 font-semibold">Severity</th>
                       <th className="px-3 py-2 font-semibold">Issue</th>
-                      <th className="px-3 py-2 text-right font-semibold">URLs</th>
-                      <th className="px-5 py-2 text-right font-semibold" title="Share of the crawled internal URLs">
+                      <th className="w-20 px-3 py-2 text-right font-semibold">URLs</th>
+                      <th
+                        className="w-24 px-5 py-2 text-right font-semibold"
+                        title="Share of the crawled internal URLs"
+                      >
                         Share
                       </th>
                     </tr>
@@ -145,7 +148,7 @@ function IssueRow({ f, active, onSelect }: { f: FindingRow; active: boolean; onS
       <td className="px-5 py-2.5">
         <SeverityLabel severity={f.severity} />
       </td>
-      <td className="max-w-0 truncate px-3 py-2.5" title={f.title || f.rule_id}>
+      <td className="truncate px-3 py-2.5" title={f.title || f.rule_id}>
         {f.title || f.rule_id}
       </td>
       <td className="px-3 py-2.5 text-right font-mono text-xs">{count(f.url_count)}</td>

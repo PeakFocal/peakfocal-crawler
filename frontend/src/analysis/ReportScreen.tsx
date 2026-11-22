@@ -156,6 +156,9 @@ function ScoreSummary({ r }: { r: ReportPreview }) {
       </ul>
       <Heading>Findings</Heading>
       <dl className="grid grid-cols-2 gap-y-1 text-sm">
+        <dt className="text-muted">All findings</dt>
+        <dd className="text-right font-mono text-xs">{count(r.findings)}</dd>
+        <dt className="col-span-2 pt-1 text-xs text-muted">Technical findings outside the score:</dt>
         <dt className="text-muted">Errors</dt>
         <dd className="text-right font-mono text-xs">{count(s.technical.errors)}</dd>
         <dt className="text-muted">Warnings</dt>

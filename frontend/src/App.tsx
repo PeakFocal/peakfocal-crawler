@@ -15,6 +15,8 @@ export const menuSections: Record<string, string> = {
   view_agent: "agent_view",
   view_ai_access: "ai_access",
   view_report: "report",
+  view_structure: "structure",
+  view_duplicates: "duplicates",
 };
 
 const busyStates = ["running", "pausing", "analysing"];

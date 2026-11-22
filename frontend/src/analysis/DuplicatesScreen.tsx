@@ -72,12 +72,12 @@ export function DuplicatesScreen() {
                   <Empty>No duplicate groups{kind ? " of this kind" : ""}.</Empty>
                 </div>
               ) : (
-                <table className="w-full text-sm">
+                <table className="w-full table-fixed text-sm">
                   <thead className="sticky top-0 bg-bg text-left text-xs tracking-wider text-muted uppercase">
                     <tr className="border-b border-border">
-                      <th className="px-5 py-2 font-semibold">Kind</th>
+                      <th className="w-40 px-5 py-2 font-semibold">Kind</th>
                       <th className="px-3 py-2 font-semibold">Shared value</th>
-                      <th className="px-5 py-2 text-right font-semibold">URLs</th>
+                      <th className="w-24 px-5 py-2 text-right font-semibold">URLs</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -99,7 +99,7 @@ export function DuplicatesScreen() {
                         }}
                       >
                         <td className="px-5 py-2 text-muted">{kindLabel[g.kind] ?? g.kind}</td>
-                        <td data-selectable className="max-w-0 truncate px-3 py-2" title={g.value}>
+                        <td data-selectable className="truncate px-3 py-2" title={g.value}>
                           {g.value || <span className="text-muted">(page content)</span>}
                         </td>
                         <td className="px-5 py-2 text-right font-mono text-xs">{count(g.size)}</td>
