@@ -135,9 +135,6 @@ func newFindingsCmd(opts *globalOptions) *cobra.Command {
 			if err != nil {
 				return err
 			}
-			if f.failOn != "" && st.FindingsIncomplete {
-				return fmt.Errorf("cannot check --fail-on: the findings are incomplete")
-			}
 			return failOnFindings(ctx, svc, id, f.failOn)
 		},
 	}

@@ -338,6 +338,11 @@ func failOnFindings(ctx context.Context, svc service.Service, id service.CrawlID
 	if sev == "" {
 		return nil
 	}
+	if st, err := svc.Status(ctx, id); err != nil {
+		return fmt.Errorf("check findings: %w", err)
+	} else if st.FindingsIncomplete {
+		return errors.New("cannot check --fail-on: an earlier re-run of the rules did not finish, so the findings are incomplete")
+	}
 	var in []any
 	for _, v := range severityOrder {
 		in = append(in, v)
