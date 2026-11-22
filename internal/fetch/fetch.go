@@ -20,6 +20,8 @@ import (
 	"compress/gzip"
 	"compress/zlib"
 	"context"
+	"crypto/tls"
+	"crypto/x509"
 	"errors"
 	"fmt"
 	"io"
@@ -84,6 +86,10 @@ type Options struct {
 	MaxConnsPerHost int
 	// StripParams is passed to URL normalisation of Location headers.
 	StripParams []string
+	// RootCAs replaces the system certificate pool. It exists for tests
+	// that serve the fixture site over https with a self-signed
+	// certificate; no configuration file, flag or tool argument sets it.
+	RootCAs *x509.CertPool
 }
 
 // Client fetches URLs. It is safe for concurrent use.
@@ -120,6 +126,9 @@ func New(opts Options) (*Client, error) {
 		TLSHandshakeTimeout:   10 * time.Second,
 		ResponseHeaderTimeout: opts.Timeout,
 		ExpectContinueTimeout: time.Second,
+	}
+	if opts.RootCAs != nil {
+		tr.TLSClientConfig = &tls.Config{RootCAs: opts.RootCAs, MinVersion: tls.VersionTLS12}
 	}
 	if opts.Proxy != "" {
 		pu, err := url.Parse(opts.Proxy)

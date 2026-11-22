@@ -4,6 +4,7 @@ package service
 
 import (
 	"context"
+	"crypto/x509"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -57,6 +58,10 @@ type Options struct {
 	BrowserClient   *http.Client
 	// NewRenderer replaces the browser for crawls (tests).
 	NewRenderer crawl.NewRendererFunc
+	// TLSRootCAs replaces the system certificate pool of the fetcher
+	// (tests that crawl the https fixture host). Go option only: never
+	// set from a profile, flag or tool argument, never stored.
+	TLSRootCAs *x509.CertPool
 }
 
 // Secrets are the settings never stored in a crawl file or profile. A
@@ -331,7 +336,7 @@ func (l *Local) engineFor(h *handle) (*crawl.Engine, error) {
 		cfg.Request.Headers = hdr
 	}
 	eng, err := crawl.New(crawl.Options{Store: h.st, Writer: h.w, Config: cfg, Logger: l.opts.Logger, Net: l.opts.Net,
-		BrowserCacheDir: l.opts.BrowserCacheDir, NewRenderer: l.opts.NewRenderer})
+		BrowserCacheDir: l.opts.BrowserCacheDir, NewRenderer: l.opts.NewRenderer, TLSRootCAs: l.opts.TLSRootCAs})
 	if err != nil {
 		return nil, fmt.Errorf("%w: %w", ErrInvalid, err)
 	}

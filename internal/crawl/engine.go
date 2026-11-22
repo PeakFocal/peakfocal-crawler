@@ -11,6 +11,7 @@ package crawl
 
 import (
 	"context"
+	"crypto/x509"
 	"errors"
 	"fmt"
 	"log/slog"
@@ -81,6 +82,11 @@ type Options struct {
 	// where the managed browser lives (default render.DefaultCacheDir).
 	BrowserPath     string
 	BrowserCacheDir string
+	// TLSRootCAs replaces the system certificate pool of the fetcher
+	// (tests that crawl the https fixture host with its self-signed
+	// certificate). It is a Go option only: no configuration file, flag
+	// or tool argument sets it, and it is never stored.
+	TLSRootCAs *x509.CertPool
 }
 
 // Stats is a snapshot of the engine's counters.
@@ -227,6 +233,7 @@ func New(opts Options) (*Engine, error) {
 		BasicAuthUser: cfg.Request.BasicAuth.Username, BasicAuthPassword: cfg.Request.BasicAuth.Password,
 		Proxy: cfg.Request.Proxy, ProxyUser: cfg.Request.ProxyUsername, ProxyPassword: cfg.Request.ProxyPassword,
 		Cookies: cfg.Request.Cookies, Private: e.private, MaxConnsPerHost: cfg.Speed.PerHost, StripParams: cfg.Filters.StripParams,
+		RootCAs: opts.TLSRootCAs,
 	})
 	if err != nil {
 		return nil, fmt.Errorf("crawl: %w", err)
