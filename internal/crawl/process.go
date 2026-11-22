@@ -194,13 +194,18 @@ func (e *Engine) process(ctx context.Context, cl store.Claimed) (store.Op, store
 		disc.add(resp.Hops[0].To, ViaRedirect)
 	}
 	page := &parse.PageData{Source: parse.SourceRaw, URL: cl.URL}
+	// endTurn gives back the large-document turn taken for parsing; the
+	// extraction in agentFacts keeps it and gives it back before the
+	// probe's requests.
+	endTurn := func() {}
 	if resp.IsHTML() && resp.Body != nil {
-		release, err := e.largeTurn(ctx, len(resp.Body))
+		r, err := e.largeTurn(ctx, len(resp.Body))
 		if err != nil {
 			return nil, "", nil
 		}
+		endTurn = r
+		defer endTurn()
 		p, err := parse.Parse(ctx, bytes.NewReader(resp.Body), u, parse.SourceRaw)
-		release()
 		if err != nil {
 			if ctx.Err() != nil {
 				return nil, "", nil
@@ -234,7 +239,7 @@ func (e *Engine) process(ctx context.Context, cl store.Claimed) (store.Op, store
 		ok2xx := resp.StatusCode >= 200 && resp.StatusCode < 300
 		e.children(res, store.SourceRaw, page, disc, ok2xx)
 		if ok2xx {
-			e.agentFacts(ctx, res, cl, u, resp, page)
+			e.agentFacts(ctx, res, cl, u, resp, page, endTurn)
 			if ctx.Err() != nil {
 				return nil, "", nil
 			}

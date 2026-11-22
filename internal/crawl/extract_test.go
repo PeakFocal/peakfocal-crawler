@@ -80,18 +80,19 @@ func TestLargeDocumentsTakeTurns(t *testing.T) {
 	cancel()
 	_, err = e.largeTurn(cctx, markdown.LargeDocBytes+1)
 	require.ErrorIs(t, err, context.Canceled)
-	// Extraction of a large document takes its turn too, and gives the
-	// slot back.
-	u, _ := url.Parse("https://site.test/big")
-	_, err = e.extract(cctx, bigPage(markdown.LargeDocBytes+1), u, &parse.PageData{})
-	require.ErrorIs(t, err, context.Canceled, "the slot is still taken")
 	<-e.bigDoc
-	_, err = e.extract(ctx, bigPage(markdown.LargeDocBytes+1), u, &parse.PageData{})
+
+	// Giving the turn back twice frees it once.
+	r1, err := e.largeTurn(ctx, markdown.LargeDocBytes+1)
 	require.NoError(t, err)
+	r1()
+	r1()
+	r2, err := e.largeTurn(ctx, markdown.LargeDocBytes+1)
+	require.NoError(t, err, "the turn is free")
 	select {
 	case e.bigDoc <- struct{}{}:
-		<-e.bigDoc
+		t.Fatal("a second release freed another holder's turn")
 	default:
-		t.Fatal("extraction kept the slot")
 	}
+	r2()
 }

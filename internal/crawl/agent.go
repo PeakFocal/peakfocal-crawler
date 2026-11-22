@@ -99,7 +99,10 @@ func headingsBelowH1(p *parse.PageData) int {
 // answered 2xx: token estimates, the usage-preference and Vary headers,
 // the Markdown extraction and, when on, the Markdown probe.
 func (e *Engine) agentFacts(ctx context.Context, res *store.Result, cl store.Claimed, u *url.URL, resp *fetch.Response,
-	page *parse.PageData) {
+	page *parse.PageData, release func()) {
+	// The large-document turn taken for parsing covers the extraction and
+	// ends before the probe's requests.
+	defer release()
 	a := &store.AgentPageRow{TokensRawHTML: i64(markdown.EstimateTokensBytes(resp.Body)),
 		TokensRawText: i64(markdown.EstimateTokens(markdown.VisibleText(resp.Body))),
 		ContentUsage:  strPtr(strings.Join(resp.Header.Values("Content-Usage"), ", ")),
@@ -141,6 +144,7 @@ func (e *Engine) agentFacts(ctx context.Context, res *store.Result, cl store.Cla
 			}
 		}
 	}
+	release()
 	if e.cfg.Agent.MarkdownProbe {
 		e.probeMarkdown(ctx, res, cl, u, page, a, main)
 	}
@@ -148,18 +152,13 @@ func (e *Engine) agentFacts(ctx context.Context, res *store.Result, cl store.Cla
 
 // extract extracts the main content of a document as Markdown. A
 // document over markdown.MaxExtractBytes is not extracted: a low
-// confidence result says why. A large document waits for its turn
-// (largeTurn) for the extraction only.
+// confidence result says why. The caller holds the large-document turn
+// (largeTurn) for a large document.
 func (e *Engine) extract(ctx context.Context, body []byte, u *url.URL, page *parse.PageData) (markdown.Result, error) {
 	if w := markdown.TooLarge(len(body)); w != "" {
 		return markdown.Result{Method: markdown.MethodReadability, Version: markdown.ExtractorVersion, LowConfidence: true,
 			Warnings: []string{w}}, nil
 	}
-	release, err := e.largeTurn(ctx, len(body))
-	if err != nil {
-		return markdown.Result{}, fmt.Errorf("extract: %w", err)
-	}
-	defer release()
 	m, err := markdown.ExtractWith(ctx, bytes.NewReader(body), u,
 		markdown.Hints{PageWords: page.WordCount, PageHeadings: headingsBelowH1(page)})
 	if err != nil {
@@ -170,18 +169,20 @@ func (e *Engine) extract(ctx context.Context, body []byte, u *url.URL, page *par
 
 // largeTurn waits for the turn of a document over
 // markdown.LargeDocBytes: parsing one and extracting its Markdown builds
-// trees several times its size, so large documents are parsed and
-// extracted one at a time (the slot is held for those steps only, never
-// across network requests) and a crawl's memory does not grow with the
-// number of workers that meet large pages at once. Smaller documents
-// never wait. Call the returned function when done.
+// trees several times its size, so a large document is parsed and
+// extracted while no other is (the turn is given back before any network
+// request, such as the Markdown probe) and a crawl's memory does not grow
+// with the number of workers that meet large pages at once. Smaller
+// documents never wait. The returned function gives the turn back; it
+// may be called more than once.
 func (e *Engine) largeTurn(ctx context.Context, n int) (func(), error) {
 	if n <= markdown.LargeDocBytes || e.bigDoc == nil {
 		return func() {}, nil
 	}
 	select {
 	case e.bigDoc <- struct{}{}:
-		return func() { <-e.bigDoc }, nil
+		var once sync.Once
+		return func() { once.Do(func() { <-e.bigDoc }) }, nil
 	case <-ctx.Done():
 		return nil, fmt.Errorf("large document: %w", ctx.Err())
 	}
