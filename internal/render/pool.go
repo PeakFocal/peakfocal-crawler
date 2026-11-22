@@ -123,6 +123,9 @@ func (p *Pool) execOptions(profile string) []chromedp.ExecAllocatorOption {
 		chromedp.Flag("hide-scrollbars", true),
 		chromedp.Flag("disable-gpu", true),
 	)
+	if o.insecureTLS {
+		opts = append(opts, chromedp.Flag("ignore-certificate-errors", true))
+	}
 	if p.proxy != nil {
 		opts = append(opts,
 			chromedp.Flag("proxy-server", p.proxy.URL()),
@@ -507,6 +510,12 @@ func (p *Pool) decide(ctx context.Context, typ network.ResourceType, u *url.URL,
 	}
 	if u.Scheme != "http" && u.Scheme != "https" {
 		return "", ""
+	}
+	if typ == network.ResourceTypeOther && strings.HasSuffix(u.Path, "/favicon.ico") {
+		// The browser asks for a favicon in every fresh context; it is
+		// not part of the page and would cost the site a request per
+		// page.
+		return OutcomeSkipped, ReasonResourceType
 	}
 	if p.opts.BlockMedia {
 		switch typ {

@@ -47,6 +47,10 @@ type policyProxy struct {
 	// unapprovedHosts holds hosts refused for want of approval.
 	unapprovedHosts sync.Map
 	wg              sync.WaitGroup
+
+	connMu sync.Mutex
+	conns  map[net.Conn]struct{} // open tunnel ends, closed by Close
+	closed bool
 }
 
 func startProxy(policy *netpolicy.Policy, log *slog.Logger) (*policyProxy, error) {
@@ -55,7 +59,7 @@ func startProxy(policy *netpolicy.Policy, log *slog.Logger) (*policyProxy, error
 	if err != nil {
 		return nil, fmt.Errorf("render proxy: %w", err)
 	}
-	p := &policyProxy{ln: ln, policy: policy, log: log}
+	p := &policyProxy{ln: ln, policy: policy, log: log, conns: map[net.Conn]struct{}{}}
 	p.tr = &http.Transport{
 		DialContext:           policy.DialContext,
 		Proxy:                 nil,
@@ -73,8 +77,36 @@ func startProxy(policy *netpolicy.Policy, log *slog.Logger) (*policyProxy, error
 // URL is the proxy address for --proxy-server.
 func (p *policyProxy) URL() string { return "http://" + p.ln.Addr().String() }
 
-// Close stops the proxy and its connections.
+// track registers open tunnel ends; it refuses them once the proxy is
+// closing.
+func (p *policyProxy) track(cs ...net.Conn) bool {
+	p.connMu.Lock()
+	defer p.connMu.Unlock()
+	if p.closed {
+		return false
+	}
+	for _, c := range cs {
+		p.conns[c] = struct{}{}
+	}
+	return true
+}
+
+func (p *policyProxy) untrack(cs ...net.Conn) {
+	p.connMu.Lock()
+	defer p.connMu.Unlock()
+	for _, c := range cs {
+		delete(p.conns, c)
+	}
+}
+
+// Close stops the proxy and its connections, tunnels included.
 func (p *policyProxy) Close() error {
+	p.connMu.Lock()
+	p.closed = true
+	for c := range p.conns {
+		_ = c.Close()
+	}
+	p.connMu.Unlock()
 	err := p.srv.Close()
 	p.tr.CloseIdleConnections()
 	p.wg.Wait()
@@ -205,6 +237,11 @@ func (p *policyProxy) connect(w http.ResponseWriter, r *http.Request) {
 		_ = upstream.Close()
 		return
 	}
+	if !p.track(client, upstream) {
+		_ = client.Close()
+		_ = upstream.Close()
+		return
+	}
 	if _, err := client.Write([]byte("HTTP/1.1 200 Connection Established\r\n\r\n")); err != nil {
 		_ = client.Close()
 		_ = upstream.Close()
@@ -226,6 +263,7 @@ func (p *policyProxy) connect(w http.ResponseWriter, r *http.Request) {
 		_ = client.Close()
 		_ = upstream.Close()
 		<-done
+		p.untrack(client, upstream)
 	})
 }
 

@@ -6,6 +6,7 @@ import (
 	"log/slog"
 	"net"
 	"net/http"
+	"net/http/httptest"
 	"net/url"
 	"strings"
 	"testing"
@@ -76,6 +77,30 @@ func TestPolicyProxy(t *testing.T) {
 	f, err := httpGet(t, nil, px.URL()+"/relative")
 	require.NoError(t, err)
 	assert.Equal(t, http.StatusBadRequest, f.status)
+}
+
+// TestProxyTunnelsHTTPS checks a CONNECT tunnel end to end: an approved
+// https host answers through the proxy.
+func TestProxyTunnelsHTTPS(t *testing.T) {
+	srv := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { _, _ = w.Write([]byte("secret page")) }))
+	t.Cleanup(srv.Close)
+	px, err := startProxy(netpolicy.New(config.PolicyLocal, netpolicy.Options{}), slog.New(slog.DiscardHandler))
+	require.NoError(t, err)
+	t.Cleanup(func() { _ = px.Close() })
+	pu, err := url.Parse(px.URL())
+	require.NoError(t, err)
+	tr, ok := srv.Client().Transport.(*http.Transport)
+	require.True(t, ok)
+	tr = tr.Clone()
+	tr.Proxy = http.ProxyURL(pu)
+	client := &http.Client{Transport: tr}
+	_, err = httpGet(t, client, srv.URL+"/")
+	require.Error(t, err, "not approved yet")
+	px.approve(strings.TrimPrefix(srv.URL, "https://"))
+	f, err := httpGet(t, client, srv.URL+"/")
+	require.NoError(t, err)
+	assert.Equal(t, http.StatusOK, f.status)
+	assert.Equal(t, "secret page", string(f.body))
 }
 
 func TestWithPort(t *testing.T) {

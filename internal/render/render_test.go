@@ -146,6 +146,7 @@ func TestDecide(t *testing.T) {
 		{network.ResourceTypeScript, "http://localhost:8080/x.js", OutcomeBlocked, ReasonNetworkPolicy},
 		{network.ResourceTypeScript, "https://example.com/private/x.js", OutcomeBlocked, ReasonRobots},
 		{network.ResourceTypeOther, "data:text/plain,hi", "", ""},
+		{network.ResourceTypeOther, "https://example.com/favicon.ico", OutcomeSkipped, ReasonResourceType},
 	}
 	for _, c := range cases {
 		outcome, reason := p.decide(ctx, c.typ, u(c.url), nil)

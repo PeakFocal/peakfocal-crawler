@@ -93,6 +93,10 @@ type Options struct {
 	// TempDir holds the throwaway profile; empty means os.TempDir().
 	TempDir string
 	Logger  *slog.Logger
+
+	// insecureTLS makes the browser accept any certificate; tests only
+	// (their TLS servers use self-signed certificates).
+	insecureTLS bool
 }
 
 // MaxIdleRequests is the in-flight request count that still counts as an
