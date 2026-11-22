@@ -42,6 +42,17 @@ func isInterface(dir string) bool {
 	return dir == "." || under(dir, "cmd/sitewise") || under(dir, "internal/mcp") || under(dir, "internal/desktop")
 }
 
+// interfaceRoot returns the interface package that dir belongs to, or ""
+// for the root main package and non-interface directories.
+func interfaceRoot(dir string) string {
+	for _, r := range []string{"cmd/sitewise", "internal/mcp", "internal/desktop"} {
+		if under(dir, r) {
+			return r
+		}
+	}
+	return ""
+}
+
 // interfaceAllowed lists the module packages an interface may import.
 func interfaceAllowed(rel string) bool {
 	switch rel {
@@ -81,7 +92,9 @@ func Check(f File) []string {
 		rel := strings.TrimPrefix(strings.TrimPrefix(imp, Module), "/")
 		switch {
 		case isInterface(f.Dir):
-			own := f.Dir != "." && under(rel, f.Dir)
+			// A package may import its own interface's packages (the
+			// desktop's brand generator imports internal/desktop).
+			own := f.Dir != "." && (under(rel, f.Dir) || under(rel, interfaceRoot(f.Dir)))
 			fixture := f.isTest() && (under(rel, "internal/fixturesite") || under(rel, "internal/llm/llmtest"))
 			// The CLI starts the MCP server ("sitewise mcp"), and the
 			// desktop main starts the Wails services.
