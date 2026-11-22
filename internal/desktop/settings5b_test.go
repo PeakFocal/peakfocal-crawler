@@ -108,7 +108,9 @@ func TestOpenRequests(t *testing.T) {
 	other := filepath.Join(dir, "notes.txt")
 	require.NoError(t, os.WriteFile(other, []byte("x"), 0o600))
 
-	assert.Equal(t, []string{crawl}, CrawlFilesIn([]string{"--flag", other, crawl, filepath.Join(dir, "missing"+brand.FileExt)}))
+	assert.Equal(t, []string{crawl}, CrawlFilesIn("", []string{"--flag", other, crawl, filepath.Join(dir, "missing"+brand.FileExt)}))
+	assert.Equal(t, []string{crawl}, CrawlFilesIn(dir, []string{"site" + brand.FileExt}), "relative to the launch's working folder")
+	assert.Empty(t, CrawlFilesIn(t.TempDir(), []string{"site" + brand.FileExt}))
 	a.RequestOpen(other)
 	a.RequestOpen(crawl)
 	a.RequestOpen(filepath.Join(dir, "missing"+brand.FileExt))
@@ -118,8 +120,21 @@ func TestOpenRequests(t *testing.T) {
 	ev := rec.named(EventOpenFile)
 	require.Len(t, ev, 1)
 	assert.Equal(t, crawl, payload[OpenFile](t, ev[0]).Path)
-	for range MaxPendingOpens + 3 {
-		a.RequestOpen(crawl)
+	// The same file reported twice by one launch (argument and open
+	// event) is queued once.
+	a.RequestOpen(crawl)
+	assert.Empty(t, c.PendingOpens())
+	second := filepath.Join(dir, "other"+brand.FileExt)
+	require.NoError(t, os.WriteFile(second, []byte("x"), 0o600))
+	for i := range MaxPendingOpens + 3 {
+		a.mu.Lock()
+		a.lastOpen = ""
+		a.mu.Unlock()
+		if i%2 == 0 {
+			a.RequestOpen(crawl)
+		} else {
+			a.RequestOpen(second)
+		}
 	}
 	assert.Len(t, c.PendingOpens(), MaxPendingOpens)
 }

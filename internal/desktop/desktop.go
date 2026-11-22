@@ -183,8 +183,11 @@ type App struct {
 	stopping map[service.CrawlID]bool
 	wg       sync.WaitGroup
 	// opens holds crawl files the operating system asked to open before
-	// the interface was ready to take them (PendingOpens).
-	opens []string
+	// the interface was ready to take them (PendingOpens); lastOpen and
+	// lastOpenAt drop the same request arriving twice.
+	opens      []string
+	lastOpen   string
+	lastOpenAt time.Time
 }
 
 // New returns an App. Call Startup before use and Shutdown at exit; the

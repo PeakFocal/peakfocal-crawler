@@ -6,6 +6,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"time"
 
 	"github.com/cnu/sitewise/internal/brand"
 )
@@ -28,29 +29,48 @@ func IsCrawlFile(path string) bool {
 }
 
 // CrawlFilesIn returns the crawl files among command-line arguments (the
-// desktop file and the installers pass the file to open as an argument).
-func CrawlFilesIn(args []string) []string {
+// desktop file and the installers pass the file to open as an argument),
+// as absolute paths. Relative arguments are resolved in wd, the working
+// folder of the process that received them (empty: this process's).
+func CrawlFilesIn(wd string, args []string) []string {
 	var out []string
 	for _, a := range args {
 		if strings.HasPrefix(a, "-") {
 			continue
 		}
-		if p, err := filepath.Abs(a); err == nil && IsCrawlFile(p) {
+		p := a
+		if !filepath.IsAbs(p) && wd != "" {
+			p = filepath.Join(wd, p)
+		}
+		if p, err := filepath.Abs(p); err == nil && IsCrawlFile(p) {
 			out = append(out, p)
 		}
 	}
 	return out
 }
 
+// sameOpenWindow is how long a second request for the file just requested
+// counts as the same request: on Linux and Windows Wails reports the
+// command-line file as an open event as well.
+const sameOpenWindow = 5 * time.Second
+
 // RequestOpen asks the interface to open a crawl file: it is queued for
 // PendingOpens and announced with EventOpenFile. Anything that is not an
 // existing crawl file is ignored.
 func (a *App) RequestOpen(path string) {
+	if abs, err := filepath.Abs(path); err == nil {
+		path = abs
+	}
 	if !IsCrawlFile(path) {
 		a.log.Warn("ignored a request to open a file that is not a crawl file", "path", path)
 		return
 	}
 	a.mu.Lock()
+	if path == a.lastOpen && time.Since(a.lastOpenAt) < sameOpenWindow {
+		a.mu.Unlock()
+		return
+	}
+	a.lastOpen, a.lastOpenAt = path, time.Now()
 	if len(a.opens) < MaxPendingOpens {
 		a.opens = append(a.opens, path)
 	}

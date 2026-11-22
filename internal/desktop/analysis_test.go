@@ -102,14 +102,20 @@ func TestAnalysisScreensOnTheFixtureSite(t *testing.T) {
 	_, err = an.Compare(t.Context(), id, site.URL+"/never-crawled")
 	assert.ErrorIs(t, err, service.ErrNotFound)
 
-	// Save both fails without a rendered DOM; the raw file is written.
+	// Save both writes nothing without a rendered DOM.
 	dir := t.TempDir()
 	saved, err := an.SaveSources(t.Context(), id, site.URL+"/", dir)
-	require.Error(t, err)
-	require.Len(t, saved, 1)
-	b, err := os.ReadFile(saved[0])
+	require.ErrorIs(t, err, service.ErrNotFound)
+	assert.Empty(t, saved)
+	entries, err := os.ReadDir(dir)
 	require.NoError(t, err)
-	assert.Contains(t, string(b), "<html")
+	assert.Empty(t, entries)
+	p1, err := writeNew(dir, "site.test-a", ".raw.html", []byte("one"))
+	require.NoError(t, err)
+	p2, err := writeNew(dir, "site.test-a", ".raw.html", []byte("two"))
+	require.NoError(t, err)
+	assert.Equal(t, filepath.Join(dir, "site.test-a.raw.html"), p1)
+	assert.Equal(t, filepath.Join(dir, "site.test-a-1.raw.html"), p2, "the number goes before the suffix")
 
 	// The agent record.
 	r, err := an.AgentRecord(t.Context(), id, site.URL+"/")
@@ -129,7 +135,7 @@ func TestAnalysisScreensOnTheFixtureSite(t *testing.T) {
 	out := filepath.Join(t.TempDir(), "llms.txt")
 	p, err := an.SaveLLMsTxt(t.Context(), id, 10, out)
 	require.NoError(t, err)
-	b, err = os.ReadFile(p)
+	b, err := os.ReadFile(p)
 	require.NoError(t, err)
 	assert.Equal(t, draft.Text, string(b))
 	_, err = an.SaveLLMsTxt(t.Context(), id, 10, " ")

@@ -263,6 +263,16 @@ func (a *AnalysisAPI) SaveSources(ctx context.Context, id service.CrawlID, pageU
 		return nil, fmt.Errorf("save sources: no folder chosen: %w", service.ErrInvalid)
 	}
 	base := fileStem(pageURL)
+	// Both documents must exist before anything is written.
+	for _, rep := range []service.Representation{service.RepRaw, service.RepRendered} {
+		pv, err := a.app.svc.Page(ctx, id, service.PageRequest{URL: pageURL, Representation: rep, MaxBytes: 1})
+		if err != nil {
+			return nil, fmt.Errorf("save sources: %w", err)
+		}
+		if pv.Unavailable != "" {
+			return nil, fmt.Errorf("save sources: %s: %w", pv.Unavailable, service.ErrNotFound)
+		}
+	}
 	var out []string
 	for _, rep := range []service.Representation{service.RepRaw, service.RepRendered} {
 		var b strings.Builder
@@ -281,7 +291,7 @@ func (a *AnalysisAPI) SaveSources(ctx context.Context, id service.CrawlID, pageU
 			}
 			offset = pv.Offset + len(pv.Content)
 		}
-		p, err := writeNew(filepath.Join(dir, base+"."+string(rep)+".html"), []byte(b.String()))
+		p, err := writeNew(dir, base, "."+string(rep)+".html", []byte(b.String()))
 		if err != nil {
 			return out, fmt.Errorf("save sources: %w", err)
 		}
@@ -319,15 +329,14 @@ func fileStem(raw string) string {
 	return out
 }
 
-// writeNew writes data to path, or to path with a number added before
-// the extensions when path exists, and returns the path written.
-func writeNew(path string, data []byte) (string, error) {
-	dir, name := filepath.Split(path)
-	stem, ext, _ := strings.Cut(name, ".")
+// writeNew writes data to dir/stem+suffix, or with a number added
+// before the suffix when that file exists, and returns the path written.
+func writeNew(dir, stem, suffix string, data []byte) (string, error) {
+	path := filepath.Join(dir, stem+suffix)
 	for i := 0; i < 1000; i++ {
 		p := path
 		if i > 0 {
-			p = filepath.Join(dir, stem+"-"+strconv.Itoa(i)+"."+ext)
+			p = filepath.Join(dir, stem+"-"+strconv.Itoa(i)+suffix)
 		}
 		f, err := os.OpenFile(p, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o644)
 		if errors.Is(err, os.ErrExist) {

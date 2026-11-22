@@ -53,7 +53,7 @@ func run() error {
 	}
 	// A crawl file passed on the command line (the file association's
 	// launch) is opened once the interface asks for pending opens.
-	for _, p := range desktop.CrawlFilesIn(os.Args[1:]) {
+	for _, p := range desktop.CrawlFilesIn("", os.Args[1:]) {
 		core.RequestOpen(p)
 	}
 	var window *application.WebviewWindow
@@ -75,7 +75,7 @@ func run() error {
 		SingleInstance: &application.SingleInstanceOptions{
 			UniqueID: desktop.AppID,
 			OnSecondInstanceLaunch: func(d application.SecondInstanceData) {
-				for _, p := range desktop.CrawlFilesIn(d.Args) {
+				for _, p := range desktop.CrawlFilesIn(d.WorkingDir, d.Args) {
 					core.RequestOpen(p)
 				}
 				if window != nil {
