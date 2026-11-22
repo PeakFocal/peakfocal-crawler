@@ -374,12 +374,12 @@ type FindingQuery struct {
 }
 
 const findingColumns = `f.id, f.rule_id, f.category, f.severity, f.kind, f.observed, f.evidence, f.rule_threshold, f.rationale,
-	f.why, f.fix, f.validate, f.confidence, f.url_count, f.created_at, f.title`
+	f.why, f.fix, f.validate, f.confidence, f.url_count, f.created_at, f.title, f.provenance`
 
 func scanFinding(sc interface{ Scan(...any) error }) (FindingRow, error) {
 	var f FindingRow
 	err := sc.Scan(&f.ID, &f.RuleID, &f.Category, &f.Severity, &f.Kind, &f.Observed, &f.Evidence, &f.RuleThreshold, &f.Rationale,
-		&f.Why, &f.Fix, &f.Validate, &f.Confidence, &f.URLCount, &f.CreatedAt, &f.Title)
+		&f.Why, &f.Fix, &f.Validate, &f.Confidence, &f.URLCount, &f.CreatedAt, &f.Title, &f.Provenance)
 	return f, err
 }
 

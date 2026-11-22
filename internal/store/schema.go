@@ -19,6 +19,7 @@ func migrations() []migration {
 		{version: 3, name: "findings", sql: schemaV3},
 		{version: 4, name: "agent-native checks", sql: schemaV4},
 		{version: 5, name: "mixed content", sql: schemaV5},
+		{version: 6, name: "inferred assessments", sql: schemaV6},
 	}
 }
 
@@ -587,4 +588,43 @@ CREATE INDEX llms_links_hash ON llms_links(url_hash);
 // assessed.
 const schemaV5 = `
 ALTER TABLE page_fields ADD COLUMN insecure_subresources TEXT;
+`
+
+// schemaV6 (Phase 4b) stores the optional inferred assessments (handoff
+// section 10, PRD F8): one row per run in llm_runs (provider, model,
+// prompt version, times, limits, token use), one row per page sent in
+// llm_inputs (what was sent, how many characters, whether it was cut,
+// the SHA-256 of the exact request, when, and the outcome), and the
+// provenance of each inferred finding (a JSON object naming the run,
+// provider, model, prompt version, input hash and time). The report
+// states from these rows which page content went to which provider.
+// Inferred findings live in findings with kind 'inferred' and a
+// confidence, beside and never mixed with the deterministic ones.
+const schemaV6 = `
+CREATE TABLE llm_runs (
+	id             INTEGER PRIMARY KEY,
+	provider       TEXT    NOT NULL,
+	model          TEXT    NOT NULL,
+	prompt_version TEXT    NOT NULL,
+	started_at     INTEGER NOT NULL,
+	ended_at       INTEGER NOT NULL,
+	settings       TEXT    NOT NULL DEFAULT '{}',
+	input_tokens   INTEGER NOT NULL DEFAULT 0,
+	output_tokens  INTEGER NOT NULL DEFAULT 0
+);
+
+CREATE TABLE llm_inputs (
+	run_id     INTEGER NOT NULL REFERENCES llm_runs(id) ON DELETE CASCADE,
+	url_id     INTEGER NOT NULL REFERENCES urls(id) ON DELETE CASCADE,
+	what       TEXT    NOT NULL,
+	chars      INTEGER NOT NULL,
+	truncated  INTEGER NOT NULL,
+	input_hash TEXT    NOT NULL,
+	sent_at    INTEGER NOT NULL,
+	model      TEXT,
+	outcome    TEXT    NOT NULL,
+	PRIMARY KEY (run_id, url_id)
+);
+
+ALTER TABLE findings ADD COLUMN provenance TEXT;
 `

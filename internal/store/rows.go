@@ -369,6 +369,9 @@ type FindingRow struct {
 	CreatedAt     int64
 	// Title is the rule's title (schema 3).
 	Title *string
+	// Provenance is the JSON provenance of an inferred finding (schema
+	// 6); nil for deterministic findings.
+	Provenance *string
 }
 
 // FindingURLRow links a finding to one affected URL.
