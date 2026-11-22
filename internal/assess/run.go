@@ -10,6 +10,7 @@ import (
 	"io"
 	"log/slog"
 	"math"
+	"slices"
 	"strings"
 	"time"
 	"unicode/utf8"
@@ -67,6 +68,7 @@ type Rejection struct {
 // Size limits on an answer's fields.
 const (
 	MaxQuoteChars      = 300
+	MinQuoteChars      = 12
 	maxSummaryChars    = 1000
 	maxCommentChars    = 500
 	maxSuggestionChars = 1000
@@ -165,7 +167,8 @@ func Validate(text, content string) ([]Assessment, []Rejection, error) {
 				return nil, nil, malformed("%s: comment longer than %d characters", k, maxCommentChars)
 			}
 			q := strings.TrimSpace(*p.Quote)
-			if q == "" || utf8.RuneCountInString(q) > MaxQuoteChars || !strings.Contains(content, q) {
+			n := utf8.RuneCountInString(q)
+			if n < MinQuoteChars || n > MaxQuoteChars || !strings.Contains(content, q) || slices.ContainsFunc(as.Passages, func(x Passage) bool { return x.Quote == q }) {
 				as.Dropped++
 				continue
 			}
@@ -258,8 +261,9 @@ func fatal(err error) bool {
 }
 
 // Run sends the planned pages one at a time. It stops at the first error
-// that would fail every page (returned as the error, with nothing to
-// store) and when ctx ends; other failures are recorded per page.
+// that would fail every page (returned as the error with a nil result:
+// nothing to store) and when ctx ends (returned with the pages answered
+// so far); other failures are recorded per page.
 func Run(ctx context.Context, p llm.Provider, plan *Plan, o RunOptions) (*Result, error) {
 	now := o.Now
 	if now == nil {
@@ -293,7 +297,10 @@ func Run(ctx context.Context, p llm.Provider, plan *Plan, o RunOptions) (*Result
 			}
 			if err != nil {
 				if ctx.Err() != nil {
-					return nil, fmt.Errorf("assessments interrupted: %w", ctx.Err())
+					// The pages already answered are paid for: return them
+					// with the error so the caller can keep them.
+					res.EndedAt = now().UTC()
+					return res, fmt.Errorf("assessments interrupted: %w", ctx.Err())
 				}
 				if fatal(err) {
 					return nil, err

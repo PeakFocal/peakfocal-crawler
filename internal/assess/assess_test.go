@@ -322,12 +322,21 @@ func TestRun(t *testing.T) {
 		})
 	}
 	t.Run("cancelled", func(t *testing.T) {
-		plan, err := NewPlan(p, []Page{page(0, pageText)}, Limits{})
-		require.NoError(t, err)
 		ctx, cancel := context.WithCancel(t.Context())
-		f := &fake{fn: func(int, llm.Request) (llm.Response, error) { cancel(); return llm.Response{}, context.Canceled }}
-		_, err = Run(ctx, f, plan, RunOptions{})
+		f := &fake{fn: func(n int, _ llm.Request) (llm.Response, error) {
+			if n == 0 {
+				return ok, nil
+			}
+			cancel()
+			return llm.Response{}, context.Canceled
+		}}
+		plan, err := NewPlan(p, []Page{page(0, pageText), page(1, pageText)}, Limits{})
+		require.NoError(t, err)
+		res, err := Run(ctx, f, plan, RunOptions{})
 		require.ErrorIs(t, err, context.Canceled)
+		require.NotNil(t, res, "the pages answered before the interruption are returned")
+		require.Len(t, res.Pages, 1)
+		assert.Equal(t, 3, res.Assessed())
 	})
 }
 
@@ -362,4 +371,52 @@ func TestFinding(t *testing.T) {
 		_, clash := cat.Get(id)
 		assert.False(t, clash, "%s is not a deterministic rule id", id)
 	}
+}
+
+func TestSelector(t *testing.T) {
+	_, err := NewSelector(Limits{MaxPages: 1000})
+	require.Error(t, err)
+	s, err := NewSelector(Limits{MaxPages: 2})
+	require.NoError(t, err)
+	s.Add(page(0, "short"))
+	s.Add(page(1, pageText))
+	s.Add(page(2, pageText))
+	assert.True(t, s.Full())
+	for i := 3; i < 3+MaxListedSkips+10; i++ {
+		s.SkipFull(fmt.Sprintf("http://site.test/p%d", i))
+	}
+	plan, err := s.Plan(prompts(t))
+	require.NoError(t, err)
+	require.Len(t, plan.Pages, 2)
+	assert.Equal(t, "http://site.test/p1", plan.Pages[0].URL)
+	assert.Equal(t, 1+MaxListedSkips+10, plan.SkippedTotal)
+	assert.Len(t, plan.Skipped, MaxListedSkips, "the listed skips are capped")
+	assert.Contains(t, plan.Skipped[0].Reason, "less than 200 characters")
+}
+
+func TestShortAndRepeatedQuotes(t *testing.T) {
+	var m map[string]any
+	require.NoError(t, json.Unmarshal([]byte(goodAnswer()), &m))
+	list, ok := m["assessments"].([]any)
+	require.True(t, ok)
+	first, ok := list[0].(map[string]any)
+	require.True(t, ok)
+	first["passages"] = []any{
+		map[string]any{"quote": "Leeds", "comment": "too short to show anything"},
+		map[string]any{"quote": "Our widgets carry 40 kg loads", "comment": "kept"},
+		map[string]any{"quote": "Our widgets carry 40 kg loads", "comment": "repeated"},
+	}
+	b, err := json.Marshal(m)
+	require.NoError(t, err)
+	as, rej, err := Validate(string(b), pageText)
+	require.NoError(t, err)
+	assert.Empty(t, rej)
+	require.Len(t, as[0].Passages, 1)
+	assert.Equal(t, 2, as[0].Dropped)
+}
+
+func TestEstimateIsConservative(t *testing.T) {
+	cjk := strings.Repeat("\xe6\x97\xa5\xe6\x9c\xac\xe8\xaa\x9e", 1000) // 3,000 characters, 9,000 bytes
+	assert.GreaterOrEqual(t, estimate(cjk), int64(3000), "about a token per character, not characters/4")
+	assert.GreaterOrEqual(t, estimate(pageText), int64(len(pageText)/4))
 }

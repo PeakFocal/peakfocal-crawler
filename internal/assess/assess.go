@@ -33,6 +33,7 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"fmt"
+	"slices"
 	"strings"
 	"text/template"
 	"unicode"
@@ -92,8 +93,10 @@ type Limits struct {
 	MaxCharsPerPage int `json:"max_chars_per_page"`
 	// MinChars skips pages with less Markdown than this; default 200.
 	MinChars int `json:"min_chars"`
-	// TokenBudget is the cost cap: estimated input tokens plus the
-	// output cap of every call, retries included, never exceed it.
+	// TokenBudget is the cost cap in tokens: a call is made only when
+	// the tokens already reported plus the call's conservative input
+	// estimate and output cap fit, retries included. An input that
+	// tokenizes above its estimate can take the last call past it.
 	// Default 100,000, at most 10,000,000.
 	TokenBudget int64 `json:"token_budget"`
 	// MaxOutputTokens caps each answer; default 4,096.
@@ -194,6 +197,9 @@ type Plan struct {
 	Limits  Limits
 	Pages   []Prepared
 	Skipped []Skip
+	// SkippedTotal counts every skipped page; Skipped may list fewer
+	// (MaxListedSkips).
+	SkippedTotal int
 	// Reserved is the budget the planned calls reserve (estimated input
 	// plus the output cap, one attempt each).
 	Reserved int64
@@ -213,9 +219,11 @@ func NewPlan(p *Prompts, pages []Page, lim Limits) (*Plan, error) {
 		switch {
 		case utf8.RuneCountInString(md) < lim.MinChars:
 			plan.Skipped = append(plan.Skipped, Skip{URL: pg.URL, Reason: fmt.Sprintf("less than %d characters of main content", lim.MinChars)})
+			plan.SkippedTotal++
 			continue
 		case len(plan.Pages) >= lim.MaxPages:
 			plan.Skipped = append(plan.Skipped, Skip{URL: pg.URL, Reason: fmt.Sprintf("page limit (%d) reached", lim.MaxPages)})
+			plan.SkippedTotal++
 			continue
 		}
 		pr, err := prepare(p, pg, md, lim)
@@ -225,6 +233,7 @@ func NewPlan(p *Prompts, pages []Page, lim Limits) (*Plan, error) {
 		cost := pr.EstimatedTokens + int64(lim.MaxOutputTokens)
 		if plan.Reserved+cost > lim.TokenBudget {
 			plan.Skipped = append(plan.Skipped, Skip{URL: pg.URL, Reason: fmt.Sprintf("token budget (%d) reached", lim.TokenBudget)})
+			plan.SkippedTotal++
 			continue
 		}
 		plan.Reserved += cost
@@ -256,8 +265,83 @@ func prepare(p *Prompts, pg Page, md string, lim Limits) (Prepared, error) {
 		h.Write([]byte{0})
 	}
 	return Prepared{Page: pg, Content: content, Chars: chars, Truncated: truncated, Request: req,
-		InputHash: hex.EncodeToString(h.Sum(nil)), EstimatedTokens: markdown.EstimateTokens(req.System) + markdown.EstimateTokens(req.User) +
-			markdown.EstimateTokens(string(req.Schema))}, nil
+		InputHash: hex.EncodeToString(h.Sum(nil)), EstimatedTokens: estimate(req.System) + estimate(req.User) + estimate(string(req.Schema))}, nil
+}
+
+// estimate is a conservative token estimate for the budget: the larger
+// of the tool's characters/4 heuristic and bytes/3, which also covers
+// scripts whose characters each take several bytes and about a token
+// (Chinese, Japanese). It is still an estimate, not the provider's
+// tokenizer.
+func estimate(s string) int64 {
+	return max(markdown.EstimateTokens(s), int64(len(s)+2)/3)
+}
+
+// Selector picks the candidate pages a plan is made from while they
+// stream from the crawl file, so only the pages that can be sent are held
+// in memory: pages with too little Markdown are skipped, and once
+// MaxPages pages are held the rest are only counted.
+type Selector struct {
+	lim     Limits
+	pages   []Page
+	skipped []Skip
+	// SkippedTotal counts every skipped page; Skipped keeps the first
+	// MaxListedSkips.
+	SkippedTotal int
+}
+
+// MaxListedSkips caps the skipped pages a result lists.
+const MaxListedSkips = 100
+
+// NewSelector normalises the limits and returns an empty selector.
+func NewSelector(lim Limits) (*Selector, error) {
+	lim, err := lim.Normalise()
+	if err != nil {
+		return nil, err
+	}
+	return &Selector{lim: lim}, nil
+}
+
+// Full reports whether MaxPages pages are held.
+func (s *Selector) Full() bool { return len(s.pages) >= s.lim.MaxPages }
+
+// Skip records a page that is not a candidate.
+func (s *Selector) Skip(url, reason string) {
+	s.SkippedTotal++
+	if len(s.skipped) < MaxListedSkips {
+		s.skipped = append(s.skipped, Skip{URL: url, Reason: reason})
+	}
+}
+
+// SkipFull records a page left out because the page limit is reached.
+func (s *Selector) SkipFull(url string) {
+	s.Skip(url, fmt.Sprintf("page limit (%d) reached", s.lim.MaxPages))
+}
+
+// Add offers a page; it is held unless its Markdown is too short or the
+// selector is full.
+func (s *Selector) Add(p Page) {
+	switch {
+	case s.Full():
+		s.SkipFull(p.URL)
+	case utf8.RuneCountInString(strings.TrimSpace(p.Markdown)) < s.lim.MinChars:
+		s.Skip(p.URL, fmt.Sprintf("less than %d characters of main content", s.lim.MinChars))
+	default:
+		s.pages = append(s.pages, p)
+	}
+}
+
+// Plan prepares the held pages. Its Skipped list starts with the
+// selector's skips; SkippedTotal counts them all.
+func (s *Selector) Plan(p *Prompts) (*Plan, error) {
+	plan, err := NewPlan(p, s.pages, s.lim)
+	if err != nil {
+		return nil, err
+	}
+	plan.SkippedTotal += s.SkippedTotal
+	all := append(slices.Clone(s.skipped), plan.Skipped...)
+	plan.Skipped = all[:min(len(all), MaxListedSkips)]
+	return plan, nil
 }
 
 // boundaryFor derives the delimiter from the content's own hash, so the
