@@ -126,6 +126,11 @@ type Status struct {
 	// FindingsIncomplete is set when a re-run of the rules was
 	// interrupted: the stored findings are partial until one finishes.
 	FindingsIncomplete bool `json:"findings_incomplete,omitempty"`
+	// Workers is the crawl's configured number of parallel requests and
+	// RenderTabs its browser tabs (0 when rendering is off); the desktop
+	// status bar shows them.
+	Workers    int `json:"workers,omitempty"`
+	RenderTabs int `json:"render_tabs,omitempty"`
 }
 
 // Representation selects what Page returns (handoff section 11, get_page).

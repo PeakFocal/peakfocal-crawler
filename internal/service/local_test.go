@@ -145,6 +145,10 @@ func TestLifecycle(t *testing.T) {
 	w, err := l.Watch(ctx, id)
 	require.NoError(t, err)
 	var seen []Status
+	if st, err := l.Status(ctx, id); assert.NoError(t, err) {
+		assert.Equal(t, 5, st.Workers, "the status names the configured workers")
+		assert.Zero(t, st.RenderTabs, "no browser tabs while rendering is off")
+	}
 	deadline := time.After(10 * time.Second)
 watch:
 	for {

@@ -708,7 +708,10 @@ func (l *Local) status(ctx context.Context, h *handle) Status {
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	s := Status{ID: h.id, Path: h.path, State: h.state, ReadOnly: h.readOnly, StartURL: h.startURL,
-		StartedAt: h.startedAt, UpdatedAt: time.Now(), Error: h.err}
+		StartedAt: h.startedAt, UpdatedAt: time.Now(), Error: h.err, Workers: h.cfg.Speed.Workers}
+	if h.cfg.Render.Mode != "" && h.cfg.Render.Mode != config.RenderOff {
+		s.RenderTabs = h.cfg.Render.Tabs
+	}
 	if h.eng != nil {
 		st := h.eng.Stats()
 		if h.running {
