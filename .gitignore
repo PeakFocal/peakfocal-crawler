@@ -30,3 +30,6 @@ coverage.*
 /build/windows/nsis/MicrosoftEdgeWebview2Setup.exe
 /wails_windows_*.syso
 /frontend/bench-dist/
+
+# local screenshots, not committed
+screenshots/
