@@ -88,6 +88,7 @@ func TestFixtureFindings(t *testing.T) {
 		"CANONICAL_CHAIN":             {"/canonical/chain-a"},
 		"HREFLANG_NO_RETURN":          {"/intl/de/"},
 		"HREFLANG_INVALID_LANG":       {"/intl/invalid"},
+		"HREFLANG_MISSING_SELF":       {"/intl/invalid"},
 		"IMAGE_MISSING_ALT":           {"/images/gallery"},
 		"IMAGE_OVERSIZED":             {"/images/gallery"},
 		"IMAGE_BROKEN":                {"/images/gallery"},
