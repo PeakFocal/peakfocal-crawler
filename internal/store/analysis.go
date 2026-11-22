@@ -216,7 +216,8 @@ func (o AnalyzeLinks) apply(ctx context.Context, tx *sql.Tx) error {
 		`UPDATE urls SET rendered_inlinks = (SELECT COUNT(DISTINCT l.source_id) FROM links l
 			WHERE l.target_id = urls.id AND +l.source = 'rendered' AND l.source_id <> urls.id)
 			WHERE rendered_inlinks > 0 OR id IN (SELECT target_id FROM links WHERE source = 'rendered' AND target_id IS NOT NULL)`,
-		`UPDATE urls SET linked_only_after_js = (unique_inlinks = 0 AND rendered_inlinks > 0)
+		`UPDATE urls SET linked_only_after_js = (rendered_inlinks > 0 AND NOT EXISTS (SELECT 1 FROM links l
+			WHERE l.target_id = urls.id AND +l.source = 'raw' AND l.source_id <> urls.id))
 			WHERE rendered_inlinks > 0 OR linked_only_after_js = 1`,
 		`UPDATE urls SET orphan = 0 WHERE orphan = 1`,
 	}

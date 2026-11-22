@@ -65,3 +65,31 @@ func TestVersion1FileMigrates(t *testing.T) {
 	assert.Zero(t, orphan+jsOnly+rendered)
 	assert.False(t, sh.Valid)
 }
+
+// TestLinkedOnlyAfterJS: a page linked only from rendered DOMs is flagged
+// even when it links to itself (an in-page anchor), and not when another
+// page links to it in raw HTML.
+func TestLinkedOnlyAfterJS(t *testing.T) {
+	s, w, _ := newStore(t)
+	ctx := context.Background()
+	h := func(v int64) *int64 { return &v }
+	require.NoError(t, w.Exec(ctx, EnqueueURLs{URLs: []NewURL{nu("http://h/", 1, 0, true), nu("http://h/js", 2, 1, true), nu("http://h/raw", 3, 1, true)}}))
+	code := 200
+	link := func(target string, hash int64, src Source) LinkInput {
+		return LinkInput{LinkRow: LinkRow{TargetURL: target, Source: src, Element: "a", IsInternal: true}, TargetHash: h(hash)}
+	}
+	require.NoError(t, w.Exec(ctx, Result{URLID: 1, State: StateDone, StatusCode: &code,
+		Links: []LinkInput{link("http://h/js", 2, SourceRendered), link("http://h/raw", 3, SourceRaw), link("http://h/raw", 3, SourceRendered)}}))
+	require.NoError(t, w.Exec(ctx, Result{URLID: 2, State: StateDone, StatusCode: &code, Links: []LinkInput{link("http://h/js", 2, SourceRaw)}}))
+	require.NoError(t, w.Exec(ctx, Result{URLID: 3, State: StateDone, StatusCode: &code}))
+	require.NoError(t, w.Exec(ctx, Finalize{}))
+	require.NoError(t, w.Exec(ctx, AnalyzeLinks{Orphans: true}))
+	js, err := s.URLByAddress(ctx, "http://h/js")
+	require.NoError(t, err)
+	assert.True(t, js.LinkedOnlyAfterJS, "a self-link does not count as a raw inlink")
+	assert.Equal(t, 1, js.RenderedInlinks)
+	raw, err := s.URLByAddress(ctx, "http://h/raw")
+	require.NoError(t, err)
+	assert.False(t, raw.LinkedOnlyAfterJS)
+	assert.False(t, raw.Orphan)
+}
