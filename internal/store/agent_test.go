@@ -162,7 +162,25 @@ func TestEachMarkdownPageInURLOrder(t *testing.T) {
 		return nil
 	}))
 	assert.Equal(t, []string{"http://h/a", "http://h/z"}, got)
+	r := agentResult(ids[2])
+	r.Images = []ImageInput{{ImageRow: ImageRow{Src: "http://h/a.png", Source: SourceRaw, HasAlt: true, Alt: p("a"), Ordinal: 0}},
+		{ImageRow: ImageRow{Src: "http://h/b.png", Source: SourceRendered, Ordinal: 0}},
+		{ImageRow: ImageRow{Src: "http://h/c.png", Source: SourceRaw, Ordinal: 1}}}
+	r.Structured = []StructuredDataRow{{Source: SourceRaw, Format: "json-ld", ParseOK: true, Types: p("Article"), Ordinal: 0}}
+	r.RenderState = RenderRendered
+	require.NoError(t, w.Exec(ctx, r))
+	imgs, more, err := s.ImagesOf(ctx, ids[2], 2)
+	require.NoError(t, err)
+	assert.True(t, more)
+	require.Len(t, imgs, 2)
+	assert.Equal(t, "http://h/c.png", imgs[1].Src, "raw images first, in order")
+	sd, more, err := s.StructuredDataOf(ctx, ids[2], 10)
+	require.NoError(t, err)
+	assert.False(t, more)
+	require.Len(t, sd, 1)
+	assert.Equal(t, "Article", *sd[0].Types)
+
 	var pages []string
 	require.NoError(t, s.EachInternalPage(ctx, func(u URLRow) error { pages = append(pages, u.URL); return nil }))
-	assert.Equal(t, []string{"http://h/z", "http://h/a"}, pages, "only fetched pages, in id order")
+	assert.Equal(t, []string{"http://h/z", "http://h/a", "http://h/m"}, pages, "only fetched pages, in id order")
 }

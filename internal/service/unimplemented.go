@@ -100,6 +100,16 @@ func (Unimplemented) Export(context.Context, CrawlID, ExportRequest) (ExportResu
 	return ExportResult{}, notYet("export")
 }
 
+// AIAccess implements AgentQueries.
+func (Unimplemented) AIAccess(context.Context, CrawlID, AIAccessRequest) (AIAccessReport, error) {
+	return AIAccessReport{}, notYet("ai access")
+}
+
+// DraftLLMsTxt implements AgentQueries.
+func (Unimplemented) DraftLLMsTxt(context.Context, CrawlID, LLMsTxtRequest) (LLMsTxtDraft, error) {
+	return LLMsTxtDraft{}, notYet("llms.txt draft")
+}
+
 // DetectBrowser implements Browsers.
 func (Unimplemented) DetectBrowser(context.Context) (BrowserInfo, error) {
 	return BrowserInfo{Source: BrowserNone}, notYet("detect browser")

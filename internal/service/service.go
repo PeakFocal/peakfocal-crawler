@@ -29,6 +29,18 @@ type Service interface {
 	Exports
 	Browsers
 	Profiles
+	AgentQueries
+}
+
+// AgentQueries read the site-level agent-native checks (handoff section
+// 9): the AI access audit and a draft llms.txt.
+type AgentQueries interface {
+	// AIAccess evaluates the stored robots.txt files for every AI user
+	// agent in the list, parses usage preferences and checks llms.txt.
+	AIAccess(ctx context.Context, id CrawlID, req AIAccessRequest) (AIAccessReport, error)
+	// DraftLLMsTxt generates a draft llms.txt from the crawl's indexable
+	// pages.
+	DraftLLMsTxt(ctx context.Context, id CrawlID, req LLMsTxtRequest) (LLMsTxtDraft, error)
 }
 
 // Lifecycle starts, controls and observes crawls. A crawl is identified by

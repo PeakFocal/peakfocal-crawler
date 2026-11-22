@@ -522,3 +522,56 @@ func (s *Store) storedAgent(ctx context.Context, res *Result) error {
 	res.Probe, err = optional(s.MarkdownProbeOf(ctx, res.URLID))
 	return err
 }
+
+// ImagesOf returns up to limit images of a page (raw first, then
+// rendered, in document order) and whether there are more.
+func (s *Store) ImagesOf(ctx context.Context, urlID int64, limit int) ([]ImageRow, bool, error) {
+	var out []ImageRow
+	err := s.eachRow(ctx, "images of page", `SELECT id, url_id, src_id, src, source, alt, has_alt, alt_length, width, height,
+		in_link, loading, ordinal FROM images WHERE url_id = ? ORDER BY source = 'rendered', ordinal LIMIT ?`, []any{urlID, limit + 1},
+		func(r *sql.Rows) error {
+			var im ImageRow
+			var src string
+			var has, inLink int
+			if err := r.Scan(&im.ID, &im.URLID, &im.SrcID, &im.Src, &src, &im.Alt, &has, &im.AltLength, &im.Width, &im.Height,
+				&inLink, &im.Loading, &im.Ordinal); err != nil {
+				return fmt.Errorf("images of page: %w", err)
+			}
+			im.Source, im.HasAlt, im.InLink = Source(src), has != 0, inLink != 0
+			out = append(out, im)
+			return nil
+		})
+	if err != nil {
+		return nil, false, err
+	}
+	if len(out) > limit {
+		return out[:limit], true, nil
+	}
+	return out, false, nil
+}
+
+// StructuredDataOf returns up to limit structured data blocks of a page
+// (raw first, then rendered) and whether there are more.
+func (s *Store) StructuredDataOf(ctx context.Context, urlID int64, limit int) ([]StructuredDataRow, bool, error) {
+	var out []StructuredDataRow
+	err := s.eachRow(ctx, "structured data of page", `SELECT id, url_id, source, format, types, parse_ok, parse_error, raw, ordinal
+		FROM structured_data WHERE url_id = ? ORDER BY source = 'rendered', ordinal LIMIT ?`, []any{urlID, limit + 1},
+		func(r *sql.Rows) error {
+			var d StructuredDataRow
+			var src string
+			var ok int
+			if err := r.Scan(&d.ID, &d.URLID, &src, &d.Format, &d.Types, &ok, &d.ParseError, &d.Raw, &d.Ordinal); err != nil {
+				return fmt.Errorf("structured data of page: %w", err)
+			}
+			d.Source, d.ParseOK = Source(src), ok != 0
+			out = append(out, d)
+			return nil
+		})
+	if err != nil {
+		return nil, false, err
+	}
+	if len(out) > limit {
+		return out[:limit], true, nil
+	}
+	return out, false, nil
+}

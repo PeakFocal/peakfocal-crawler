@@ -760,6 +760,8 @@ func (l *Local) Export(ctx context.Context, id CrawlID, req ExportRequest) (Expo
 		f = export.NDJSON
 	case ExportXLSX:
 		f = export.XLSX
+	case ExportMarkdownCorpus, ExportPageRecords:
+		return l.exportAgent(ctx, h, req)
 	default:
 		return ExportResult{}, fmt.Errorf("export %s: %w", req.Format, ErrNotImplemented)
 	}

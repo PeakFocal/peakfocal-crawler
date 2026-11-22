@@ -99,6 +99,7 @@ func (l *Local) Page(ctx context.Context, id CrawlID, req PageRequest) (PageView
 		if err != nil {
 			return PageView{}, err
 		}
+		fitRecord(rec, maxBytes)
 		v.Record = rec
 	case RepLinks:
 		w, err := l.Links(ctx, id, LinksRequest{URL: row.URL, Direction: LinksOut, Limit: query.MaxLimit})
@@ -181,7 +182,9 @@ func (l *Local) Page(ctx context.Context, id CrawlID, req PageRequest) (PageView
 		v.ContentType = "application/json"
 		v.Content, v.Truncated = capText(data, maxBytes)
 	case RepMarkdown:
-		v.Unavailable = "Markdown extraction is not available in this version"
+		if err := l.markdownView(ctx, h, row, &v, maxBytes); err != nil {
+			return PageView{}, err
+		}
 	default:
 		return PageView{}, fmt.Errorf("%w: representation %q", ErrInvalid, req.Representation)
 	}
@@ -274,7 +277,10 @@ func (l *Local) record(ctx context.Context, h *handle, row store.URLRow) (*PageR
 	if row.RenderState == store.RenderFailed {
 		rec.Warnings = append(rec.Warnings, "rendering failed for this page; see the render view for the reason")
 	}
-	rec.Warnings = append(rec.Warnings, "images, hreflang and structured data are listed in the images, hreflang and structured_data views")
+	if err := l.enrichRecord(ctx, h, row, rec); err != nil {
+		return nil, err
+	}
+	rec.Warnings = append(rec.Warnings, "hreflang annotations are listed in the hreflang view")
 	return rec, nil
 }
 
