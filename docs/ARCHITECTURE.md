@@ -117,7 +117,7 @@ Page rules run earlier, inline: the crawl engine runs them on each `store.Result
 | `FindingQueries` | `Findings(id, FindingFilter)` returning `StoredFinding` (the twelve fields plus the numeric `finding_id` and the rule title), `Finding(id, findingID)`, `FindingURLs(id, findingID, offset, limit)`, `FindingURLEvidence` (the same window with each URL's observation and evidence), `RerunRules(id, RulesRequest)` |
 | `Exports` | `Export(id, ExportRequest)`: CSV, NDJSON, XLSX, Markdown corpus, page-record NDJSON (Phase 3), findings Markdown, Markdown and HTML reports (Phase 4, with the score in `ExportResult.Score`) |
 | `Reports` | `Report(id, ReportRequest)`: the AI Readiness score and, for the paths named, the Markdown and HTML reports (Phase 4); `ReportOptions.IncludeAssessments` adds section 5 (Phase 4b) |
-| `Assessments` | `Assess(id, AssessRequest)`: plan, dry run or run of the inferred assessments, stored in place of any earlier run (Phase 4b) |
+| `Assessments` | `Assess(id, AssessRequest)`: plan, dry run or run of the inferred assessments; every run is added to the send log, and a run that kept assessments replaces the stored ones (Phase 4b) |
 | `Diffs` | `Diff(DiffRequest)`: the findings-only diff of two crawl files by path (Phase 4b, Proposed) |
 | `AgentQueries` | `AIAccess(id, AIAccessRequest)`: bot matrix per crawled origin, flags, usage preferences and conflicts, llms.txt check, pages with usage headers, caveats; `DraftLLMsTxt(id, LLMsTxtRequest)` (Phase 3) |
 | `Browsers` | `DetectBrowser`, `InstallBrowser` (requires consent), `RemoveBrowser` |
