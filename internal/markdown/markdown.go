@@ -49,6 +49,27 @@ const (
 	MinHeadings = 3
 )
 
+// Size limits of main-content extraction. Readability and the Markdown
+// converter each build a tree of the whole document, about ten times its
+// size in memory (a 20 MB page held some 170 MB, measured in Phase 5b):
+// larger documents are not extracted, and documents over LargeDocBytes
+// are extracted one at a time by the crawler. These are this tool's
+// limits, not published values; 4 MB is far above the HTML size of
+// almost every web page.
+const (
+	MaxExtractBytes = 4 << 20
+	LargeDocBytes   = 1 << 20
+)
+
+// TooLarge returns the warning for a document over MaxExtractBytes, or
+// "" when it can be extracted.
+func TooLarge(n int) string {
+	if n <= MaxExtractBytes {
+		return ""
+	}
+	return fmt.Sprintf("not extracted: the document is %.1f MB, over the %d MB limit of main-content extraction", float64(n)/(1<<20), MaxExtractBytes>>20)
+}
+
 // Result is the Markdown of a page's main content.
 type Result struct {
 	Title    string

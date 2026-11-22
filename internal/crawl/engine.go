@@ -135,6 +135,9 @@ type Engine struct {
 	// twin probes per host (Phase 3).
 	zmd   *zstd.Encoder
 	twins *twinStats
+	// bigDoc lets one large document at a time through Markdown
+	// extraction (extract).
+	bigDoc chan struct{}
 	// rules runs the page rules on each result before it is written.
 	rules *rules.Runner
 
@@ -247,6 +250,7 @@ func New(opts Options) (*Engine, error) {
 		}
 	}
 	e.twins = newTwinStats()
+	e.bigDoc = make(chan struct{}, 1)
 	if cfg.Store.Markdown || cfg.Agent.MarkdownProbe {
 		e.zmd, err = zstd.NewWriter(nil, zstd.WithEncoderConcurrency(1))
 		if err != nil {

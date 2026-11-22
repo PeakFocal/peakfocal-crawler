@@ -195,6 +195,11 @@ func (e *Engine) process(ctx context.Context, cl store.Claimed) (store.Op, store
 	}
 	page := &parse.PageData{Source: parse.SourceRaw, URL: cl.URL}
 	if resp.IsHTML() && resp.Body != nil {
+		release, err := e.largeTurn(ctx, len(resp.Body))
+		if err != nil {
+			return nil, "", nil
+		}
+		defer release()
 		p, err := parse.Parse(ctx, bytes.NewReader(resp.Body), u, parse.SourceRaw)
 		if err != nil {
 			if ctx.Err() != nil {

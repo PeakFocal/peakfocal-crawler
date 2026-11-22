@@ -54,3 +54,9 @@ func TestCancelled(t *testing.T) {
 	_, err := Convert(ctx, "<p>x</p>")
 	require.ErrorIs(t, err, context.Canceled)
 }
+
+func TestTooLarge(t *testing.T) {
+	require.Empty(t, TooLarge(MaxExtractBytes))
+	require.Empty(t, TooLarge(0))
+	require.Contains(t, TooLarge(MaxExtractBytes+1), "4 MB limit")
+}

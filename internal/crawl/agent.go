@@ -111,8 +111,7 @@ func (e *Engine) agentFacts(ctx context.Context, res *store.Result, cl store.Cla
 	res.Agent = a
 	var main *markdown.Result
 	if e.cfg.Store.Markdown {
-		m, err := markdown.ExtractWith(ctx, bytes.NewReader(resp.Body), u,
-			markdown.Hints{PageWords: page.WordCount, PageHeadings: headingsBelowH1(page)})
+		m, err := e.extract(ctx, resp.Body, u, page)
 		if err != nil {
 			if ctx.Err() != nil {
 				return
@@ -144,6 +143,40 @@ func (e *Engine) agentFacts(ctx context.Context, res *store.Result, cl store.Cla
 	}
 	if e.cfg.Agent.MarkdownProbe {
 		e.probeMarkdown(ctx, res, cl, u, page, a, main)
+	}
+}
+
+// extract extracts the main content of a document as Markdown. A
+// document over markdown.MaxExtractBytes is not extracted: a low
+// confidence result says why.
+func (e *Engine) extract(ctx context.Context, body []byte, u *url.URL, page *parse.PageData) (markdown.Result, error) {
+	if w := markdown.TooLarge(len(body)); w != "" {
+		return markdown.Result{Method: markdown.MethodReadability, Version: markdown.ExtractorVersion, LowConfidence: true,
+			Warnings: []string{w}}, nil
+	}
+	m, err := markdown.ExtractWith(ctx, bytes.NewReader(body), u,
+		markdown.Hints{PageWords: page.WordCount, PageHeadings: headingsBelowH1(page)})
+	if err != nil {
+		return markdown.Result{}, fmt.Errorf("extract: %w", err)
+	}
+	return m, nil
+}
+
+// largeTurn waits for the turn of a document over
+// markdown.LargeDocBytes: parsing one and extracting its Markdown builds
+// trees several times its size, so large documents are processed one at
+// a time and a crawl's memory does not grow with the number of workers
+// that meet large pages at once. Smaller documents never wait. Call the
+// returned function when done.
+func (e *Engine) largeTurn(ctx context.Context, n int) (func(), error) {
+	if n <= markdown.LargeDocBytes || e.bigDoc == nil {
+		return func() {}, nil
+	}
+	select {
+	case e.bigDoc <- struct{}{}:
+		return func() { <-e.bigDoc }, nil
+	case <-ctx.Done():
+		return nil, fmt.Errorf("large document: %w", ctx.Err())
 	}
 }
 
