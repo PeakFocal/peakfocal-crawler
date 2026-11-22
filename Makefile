@@ -13,7 +13,7 @@ TARGETS   := darwin/amd64 darwin/arm64 linux/amd64 linux/arm64 windows/amd64 win
 
 export GOFLAGS
 
-.PHONY: all build test test-chrome lint fmt vet archtest rules-doc cross fixture tidy clean
+.PHONY: all build test test-chrome lint fmt vet archtest rules-doc rubric-doc cross fixture tidy clean
 
 all: fmt vet lint test
 
@@ -45,6 +45,9 @@ archtest:
 # when it is stale).
 rules-doc:
 	CGO_ENABLED=0 $(GO) generate ./internal/rules
+
+rubric-doc:
+	CGO_ENABLED=0 $(GO) generate ./internal/score
 
 # Cross-compile the CLI, and every core package, for all six targets with
 # CGO disabled (ADR 0008).

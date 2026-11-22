@@ -1,0 +1,311 @@
+{
+  "version": "1",
+  "date": "2026-11-22",
+  "status": "proposed",
+  "status_note": "Proposed, pending owner approval",
+  "min_coverage": 0.5,
+  "min_category_coverage": 0.3,
+  "categories": [
+    {
+      "id": "ai_crawler_access",
+      "title": "AI crawler access",
+      "weight": 30,
+      "summary": "What robots.txt and response headers tell AI crawlers and agents, and whether pages answer at all.",
+      "rationale": "Access is the precondition for everything else: content an AI crawler is not allowed to fetch, or that answers with a server error, cannot be extracted or discovered. It shares the highest weight with extractability. A deliberate block lowers this category by design: the score measures readiness for AI crawlers, not whether the site owner's choice is right, and no robots.txt setting guarantees inclusion, exclusion, training behaviour or citation.",
+      "checks": [
+        {
+          "rule": "AI_BOT_BLOCKED_BY_WILDCARD",
+          "points": 25,
+          "measure": "site",
+          "requires": [
+            "analysis",
+            "robots_txt"
+          ]
+        },
+        {
+          "rule": "AI_SEARCH_BLOCKED_TRAINING_ALLOWED",
+          "points": 25,
+          "measure": "site",
+          "requires": [
+            "analysis",
+            "robots_txt"
+          ]
+        },
+        {
+          "rule": "AI_SEARCH_BLOCKED_SEARCH_ALLOWED",
+          "points": 15,
+          "measure": "site",
+          "requires": [
+            "analysis",
+            "robots_txt"
+          ]
+        },
+        {
+          "rule": "SERVER_ERROR_5XX",
+          "points": 20,
+          "measure": "share",
+          "population": "pages"
+        },
+        {
+          "rule": "USAGE_PREF_UNRECOGNISED",
+          "points": 10,
+          "measure": "site",
+          "requires": [
+            "analysis",
+            "robots_txt"
+          ]
+        },
+        {
+          "rule": "USAGE_PREF_CONFLICT",
+          "points": 5,
+          "measure": "site",
+          "requires": [
+            "analysis",
+            "robots_txt"
+          ]
+        },
+        {
+          "rule": "USAGE_PREF_HEADER_UNRECOGNISED",
+          "points": 5,
+          "measure": "share",
+          "population": "html_pages"
+        }
+      ]
+    },
+    {
+      "id": "content_extractability",
+      "title": "Content extractability",
+      "weight": 30,
+      "summary": "Whether a crawler or agent that fetches a page gets its content, title and structure as text: without JavaScript, through the accessibility tree, and as served Markdown where the site offers it.",
+      "rationale": "Once a page is fetched, what an agent can use is what it can extract; many AI fetchers do not run JavaScript, and agents that browse act through the accessibility tree. Equal to access because an accessible page that yields no usable text is worth as little to an agent as a blocked one.",
+      "checks": [
+        {
+          "rule": "TITLE_MISSING",
+          "points": 10,
+          "measure": "share",
+          "population": "html_pages"
+        },
+        {
+          "rule": "H1_MISSING",
+          "points": 5,
+          "measure": "share",
+          "population": "html_pages"
+        },
+        {
+          "rule": "HTML_LANG_MISSING",
+          "points": 5,
+          "measure": "share",
+          "population": "html_pages"
+        },
+        {
+          "rule": "MIXED_CONTENT",
+          "points": 5,
+          "measure": "share",
+          "population": "https_pages"
+        },
+        {
+          "rule": "BLOCKED_RESOURCES",
+          "points": 10,
+          "measure": "share",
+          "population": "rendered_pages"
+        },
+        {
+          "rule": "TITLE_CHANGED_BY_JS",
+          "points": 5,
+          "measure": "share",
+          "population": "rendered_pages"
+        },
+        {
+          "rule": "H1_CHANGED_BY_JS",
+          "points": 5,
+          "measure": "share",
+          "population": "rendered_pages"
+        },
+        {
+          "rule": "CANONICAL_CHANGED_BY_JS",
+          "points": 5,
+          "measure": "share",
+          "population": "rendered_pages"
+        },
+        {
+          "rule": "ROBOTS_CHANGED_BY_JS",
+          "points": 5,
+          "measure": "share",
+          "population": "rendered_pages"
+        },
+        {
+          "rule": "MARKDOWN_PARITY_GAP",
+          "points": 10,
+          "measure": "share",
+          "population": "markdown_pages"
+        },
+        {
+          "rule": "MARKDOWN_ALTERNATE_BROKEN",
+          "points": 5,
+          "measure": "share",
+          "population": "markdown_pages"
+        },
+        {
+          "rule": "MARKDOWN_NO_VARY",
+          "points": 5,
+          "measure": "share",
+          "population": "markdown_pages"
+        },
+        {
+          "rule": "AX_UNNAMED_CONTROL",
+          "points": 5,
+          "measure": "share",
+          "population": "accessibility_pages"
+        },
+        {
+          "rule": "AX_UNLABELLED_FIELD",
+          "points": 5,
+          "measure": "share",
+          "population": "accessibility_pages"
+        },
+        {
+          "rule": "AX_CLICK_NON_INTERACTIVE",
+          "points": 3,
+          "measure": "share",
+          "population": "accessibility_pages"
+        }
+      ]
+    },
+    {
+      "id": "structured_data",
+      "title": "Structured data",
+      "weight": 15,
+      "summary": "Whether indexable pages carry JSON-LD, microdata or RDFa, and whether it parses.",
+      "rationale": "Structured data gives machines an explicit description of a page, but it is optional (Google uses it to understand content and for rich results; nothing requires it) and v1 checks only presence and parsing, not schema validity. The lowest weight reflects that thinner, optional signal.",
+      "checks": [
+        {
+          "rule": "STRUCTURED_DATA_PARSE_ERROR",
+          "points": 50,
+          "measure": "share",
+          "population": "html_pages"
+        },
+        {
+          "rule": "STRUCTURED_DATA_MISSING",
+          "points": 50,
+          "measure": "share",
+          "population": "indexable_pages"
+        }
+      ]
+    },
+    {
+      "id": "internal_discoverability",
+      "title": "Internal discoverability",
+      "weight": 25,
+      "summary": "Whether crawlers can find every page through working internal links, redirects, canonicals and sitemaps, without running JavaScript.",
+      "rationale": "Pages a crawler cannot reach through links or sitemaps are rarely fetched at all. Slightly below access and extractability because search engines and agents also find URLs from outside the site (external links, user prompts), but broken internal paths and orphans still hide content from every crawler.",
+      "checks": [
+        {
+          "rule": "BROKEN_INTERNAL_LINK",
+          "points": 20,
+          "measure": "share",
+          "population": "html_pages",
+          "requires": [
+            "analysis"
+          ]
+        },
+        {
+          "rule": "CLIENT_ERROR_4XX",
+          "points": 10,
+          "measure": "share",
+          "population": "pages"
+        },
+        {
+          "rule": "REDIRECT_LOOP",
+          "points": 10,
+          "measure": "share",
+          "population": "pages",
+          "requires": [
+            "analysis"
+          ]
+        },
+        {
+          "rule": "REDIRECT_TO_ERROR",
+          "points": 10,
+          "measure": "share",
+          "population": "pages",
+          "requires": [
+            "analysis"
+          ]
+        },
+        {
+          "rule": "REDIRECT_CHAIN",
+          "points": 5,
+          "measure": "share",
+          "population": "pages",
+          "requires": [
+            "analysis"
+          ]
+        },
+        {
+          "rule": "ORPHAN_PAGE",
+          "points": 10,
+          "measure": "share",
+          "population": "html_pages",
+          "requires": [
+            "analysis",
+            "spider_mode"
+          ]
+        },
+        {
+          "rule": "LINKS_ONLY_AFTER_JS",
+          "points": 10,
+          "measure": "share",
+          "population": "rendered_pages"
+        },
+        {
+          "rule": "CANONICAL_TO_NON_200",
+          "points": 5,
+          "measure": "share",
+          "population": "html_pages",
+          "requires": [
+            "analysis"
+          ]
+        },
+        {
+          "rule": "CANONICAL_CHAIN",
+          "points": 3,
+          "measure": "share",
+          "population": "html_pages",
+          "requires": [
+            "analysis"
+          ]
+        },
+        {
+          "rule": "NOT_IN_SITEMAP",
+          "points": 5,
+          "measure": "share",
+          "population": "indexable_pages",
+          "requires": [
+            "analysis",
+            "sitemap"
+          ]
+        },
+        {
+          "rule": "SITEMAP_NON_200",
+          "points": 5,
+          "measure": "share",
+          "population": "pages",
+          "requires": [
+            "analysis",
+            "sitemap"
+          ]
+        },
+        {
+          "rule": "SITEMAP_NON_INDEXABLE",
+          "points": 5,
+          "measure": "share",
+          "population": "pages",
+          "requires": [
+            "analysis",
+            "sitemap"
+          ]
+        }
+      ]
+    }
+  ]
+}
