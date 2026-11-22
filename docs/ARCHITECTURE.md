@@ -33,12 +33,13 @@ Written 22 Nov 2026 from `docs/HANDOFF.md` sections 5, 8 and 12 (copied below, s
 | `internal/service` | The `Service` interface, its types, the lifecycle state machine, `Unimplemented`, and `Local`, the in-process implementation (Phase 1: lifecycle, Rows, Links, Page metadata/links/raw, CSV and NDJSON exports, profiles) |
 | `internal/render` | Browser provisioning (configured path, installed Chrome/Chromium/Edge, managed chrome-headless-shell, consented Chrome for Testing download), the `Renderer` interface and its chromedp `Pool`: request interception, strict-policy proxy, wait strategy, capture of DOM, console, requests, timings, accessibility tree and screenshot (Phase 2) |
 | `internal/analyze` | The analysis pass: duplicates, near duplicates, chains, rendered inlinks and orphans, hreflang return links, summary (Phase 2) |
-| `internal/markdown` | Readability extraction and HTML-to-Markdown conversion wiring |
+| `internal/markdown` | Readability extraction and HTML-to-Markdown conversion, low-confidence reasons, visible text, where the main content starts, the characters/4 token estimate and the parity of served Markdown with the main content (Phase 3) |
+| `internal/aiaccess` | The AI user-agent data file (embedded `agents.json`, user and environment overrides), the robots.txt access matrix and its "may be unintended" flags, Content-Signal and Content-Usage parsing (RFC 9651 dictionaries) with conflicts, llms.txt parsing and the draft generator, and the accessibility-tree checks. Pure functions over stored data; nothing here fetches (Phase 3) |
 | `internal/mcp` | MCP SDK server with no tools yet |
 | `internal/fixturesite`, `cmd/fixture` | The fixture site (handoff section 14) as a library and a standalone command |
 | `internal/archtest` | The import guard |
 
-Packages listed in the layout below but not yet present (`aiaccess`, `llm`, `report`, `desktop`) arrive in the phase that builds them.
+Packages listed in the layout below but not yet present (`llm`, `report`, `desktop`) arrive in the phase that builds them.
 
 ## Crawl engine (Phase 1)
 
@@ -81,18 +82,25 @@ Page rules run earlier, inline: the crawl engine runs them on each `store.Result
 
 ## CLI (Phase 1)
 
-`crawl`, `resume`, `query`, `export` (CSV, NDJSON, XLSX), `findings` (filters, windowing, `--urls <finding id>`, `--format md`, `--rerun` with `--threshold`, `--disable`, `--enable`; Phase 2b), `browser` (`detect`, `install --yes`, `remove`) and `version`. Every crawl setting has a flag, rendering included (`--render`, `--render-tabs`, `--viewport`, `--browser`, `--render-timeout`, `--render-wait-cap`, `--render-idle`, `--load-media`, `--store-rendered-html`, `--screenshots`, `--check-images`, and `--no-sandbox`, which is never stored); `--config` reads a TOML profile file and `--profile` a saved profile, and flags the user sets override them. Secrets come from `SITEWISE_BASIC_AUTH_PASSWORD`, `SITEWISE_PROXY_USER` and `SITEWISE_PROXY_PASSWORD` (the prefix is `brand.EnvPrefix`) and are given again on resume. Progress goes to stderr once a second; `--json` prints only the final status, rows or export result on stdout. Exit codes: 0, 1 runtime error or interrupted, 2 usage error (including invalid configuration and unknown files), 3 findings at or above `--fail-on`. Ctrl-C or SIGTERM closes the crawl resumable. The default crawl file is `<host>-<UTC timestamp>.sitewise` in the current directory.
+`crawl`, `resume`, `query`, `export` (CSV, NDJSON, XLSX), `findings` (filters, windowing, `--urls <finding id>`, `--format md`, `--rerun` with `--threshold`, `--disable`, `--enable`; Phase 2b), `browser` (`detect`, `install --yes`, `remove`), `ai-access` and `llms-txt` (Phase 3) and `version`; `export` also writes `--format markdown` (corpus directory) and `pages-ndjson`. Every crawl setting has a flag, rendering included (`--render`, `--render-tabs`, `--viewport`, `--browser`, `--render-timeout`, `--render-wait-cap`, `--render-idle`, `--load-media`, `--store-rendered-html`, `--screenshots`, `--check-images`, and `--no-sandbox`, which is never stored); `--config` reads a TOML profile file and `--profile` a saved profile, and flags the user sets override them. Secrets come from `SITEWISE_BASIC_AUTH_PASSWORD`, `SITEWISE_PROXY_USER` and `SITEWISE_PROXY_PASSWORD` (the prefix is `brand.EnvPrefix`) and are given again on resume. Progress goes to stderr once a second; `--json` prints only the final status, rows or export result on stdout. Exit codes: 0, 1 runtime error or interrupted, 2 usage error (including invalid configuration and unknown files), 3 findings at or above `--fail-on`. Ctrl-C or SIGTERM closes the crawl resumable. The default crawl file is `<host>-<UTC timestamp>.sitewise` in the current directory.
+
+## Agent-native checks (Phase 3)
+
+- **In the engine** (`internal/crawl/agent.go`), for each internal HTML page answering 2xx: token estimates and usage-preference and `Vary` headers; the main-content Markdown (`store.markdown`, on by default) with its extraction record; the Markdown probe (`agent.markdown_probe`, on): `Accept: text/markdown`, the declared alternate, else the `.md` twin (given up per host after ten misses), then parity with the extracted main content. Every extra request is to the page's own host, passes robots.txt, the rate cap and the network policy, runs in the page's host slot, follows at most one redirect (requested again under the same checks), backs the host off on 429 or 503, and is neither counted toward `max_urls` nor stored as a URL. Rendered pages add the rendered-text estimate and the accessibility checks. robots.txt of internal origins is stored when fetched; the start origin's llms.txt is fetched at seeding (`agent.llms_txt`, on) and the URLs it lists are queued only when the frontier is exhausted.
+- **On read** (`internal/aiaccess` through the service): the bot matrix and flags, usage-preference parsing and conflicts, the llms.txt check and the draft are computed from what the crawl file stores, with the user-agent list resolved at that time.
+- **Rules**: 14 AI access rules (site rules over stored robots.txt and llms.txt; page rules over the probe, headers and accessibility rows that `store.Result` carries and `EachStoredPage` rebuilds).
 
 ## Service layer surface
 
-`internal/service.Service` is the only API. It embeds six groups; see `internal/service/service.go` for signatures and doc comments.
+`internal/service.Service` is the only API. It embeds seven groups; see `internal/service/service.go` for signatures and doc comments.
 
 | Group | Operations |
 | --- | --- |
 | `Lifecycle` | `Start`, `Open` (read-write or read-only), `Resume`, `Pause`, `Stop`, `Close`, `Status`, `Watch` (at most 4 updates per second), `List` |
 | `Queries` | `Rows(id, query.Request)`, `Page(id, PageRequest)` in one of seven representations, `Links(id, LinksRequest)` |
 | `FindingQueries` | `Findings(id, FindingFilter)` returning `StoredFinding` (the twelve fields plus the numeric `finding_id` and the rule title), `Finding(id, findingID)`, `FindingURLs(id, findingID, offset, limit)`, `FindingURLEvidence` (the same window with each URL's observation and evidence), `RerunRules(id, RulesRequest)` |
-| `Exports` | `Export(id, ExportRequest)`: CSV, NDJSON, XLSX, Markdown corpus, page-record NDJSON, Markdown and HTML reports |
+| `Exports` | `Export(id, ExportRequest)`: CSV, NDJSON, XLSX, Markdown corpus, page-record NDJSON (Phase 3), Markdown and HTML reports (Phase 4) |
+| `AgentQueries` | `AIAccess(id, AIAccessRequest)`: bot matrix per crawled origin, flags, usage preferences and conflicts, llms.txt check, pages with usage headers, caveats; `DraftLLMsTxt(id, LLMsTxtRequest)` (Phase 3) |
 | `Browsers` | `DetectBrowser`, `InstallBrowser` (requires consent), `RemoveBrowser` |
 | `Profiles` | `DefaultConfig`, `ValidateConfig`, `ListProfiles`, `LoadProfile`, `SaveProfile`, `DeleteProfile` |
 
@@ -106,7 +114,7 @@ A `query.Request` names a view, conditions (`eq`, `ne`, `lt`, `le`, `gt`, `ge`, 
 
 Views: `urls`, `links`, `images`, `redirects`, `headings`, `hreflang`, `structured_data`, `sitemap`, `duplicates`, `findings`, `finding_urls`, `render`, `render_diff`, `chains` (the last two from Phase 2).
 
-## Crawl file schema (v2)
+## Crawl file schema (v4)
 
 One SQLite file per crawl (extension `.sitewise`), WAL mode, `PRAGMA application_id = 0x53574346`, schema version in `PRAGMA user_version` (ADR 0021). One writer goroutine owns a single write connection and commits in batches (200 operations or 500 ms); queries use a separate pool opened with `mode=ro` and `query_only`. On close the WAL is checkpointed so the crawl is one file again. Times are Unix milliseconds; booleans are 0 or 1; `source` columns hold `raw` or `rendered` (hreflang also `header` and `sitemap`). The authoritative DDL is `internal/store/schema.go`.
 
@@ -124,7 +132,11 @@ One SQLite file per crawl (extension `.sitewise`), WAL mode, `PRAGMA application
 | `sitemaps` | Sitemap URL (unique), kind (`index`, `urlset`), parent, status, error, entry count | url |
 | `sitemap_entries` | Sitemap id, loc, URL id, lastmod, changefreq, priority | sitemap, url, loc, lastmod, changefreq, priority |
 | `bodies` | Raw HTML, rendered HTML, extracted Markdown, site-served Markdown; zstd or identity encoding; optional | `(url_id, kind)` unique |
-| `extractions` | Markdown extraction method, version, low-confidence flag, warnings | url |
+| `extractions` | Markdown extraction method, version, low-confidence flag, warnings (JSON); schema 4 adds the source document (raw) and the main content's word count | url |
+| `agent_pages` (4) | Per page: token estimates (raw HTML, raw text, rendered text, Markdown), main-content start (bytes, tokens, ratio), `Content-Usage`, `Content-Signal` and `Vary` headers, a Link-header Markdown alternate, accessibility checks (checked flag, unnamed controls, unlabelled fields, click handlers on non-interactive elements, issues JSON) | url |
+| `markdown_probes` (4) | Per page: the `Accept: text/markdown` answer (status, type, Markdown or not, `Vary: Accept`, token-count header), the declared alternate and the `.md` twin with their answers, where the served Markdown came from and its size, parity coverage, missing sections (JSON), note, errors | url |
+| `robots_files` (4) | robots.txt of each crawled origin: URL, status, availability, body, error, fetch time | origin (unique) |
+| `llms_txt`, `llms_links` (4) | /llms.txt of the start origin (status, type, body, error) and the links it lists (section, title, normalised URL and its hash, Optional flag) | origin (unique); link hash |
 | `render_diag` | Render status (`ok`, `failed`, `timeout`), error, final URL, timings, console, failed and blocked request counts and details, accessibility tree (zstd JSON); schema 2 adds viewport, browser version and screenshot (PNG) | status, error, final URL, timings, counts |
 | `render_diff` (2) | Per URL and field (title, description, canonical, meta robots, H1, links, word count): raw value, rendered value, changed, only after JavaScript, detail (JSON: links added and removed) | field, raw, rendered, changed, only_rendered |
 | `chains` (2) | Redirect and canonical chains: kind, starting URL, length, final URL and id and status, loop flag, path (JSON) | kind, url, length, final URL, final status, loop |
@@ -135,7 +147,7 @@ One SQLite file per crawl (extension `.sitewise`), WAL mode, `PRAGMA application
 
 `store.TestSortableColumnsAreIndexed` fails if a sortable field of any view lacks an index, and `store.TestSortUsesIndex` checks with `EXPLAIN QUERY PLAN` that sorting any view by a column of its base table (including every raw field of the URL grid) needs no temporary sort. Sorting by a joined column (rendered values in the URL grid, the page URL in the links, images or headings views) may still sort in a temporary B-tree; those views are normally filtered to one page, and the Phase 1 scale benchmark decides whether they need copies too.
 
-Opening a crawl file read-write takes an exclusive OS lock on `<file>.lock` (`flock` or `LockFileEx`), so two processes never write one crawl; the OS releases it if the process dies. Read-only opens take no lock. Migration 2 (Phase 2) added `render_diff`, `chains`, `sitemap_alternates`, `urls.rendered_inlinks`, `urls.linked_only_after_js`, `urls.orphan`, `page_fields.simhash` and three `render_diag` columns. Migration 3 (Phase 2b) added `page_fields.canonicals` (every distinct canonical target, JSON), `findings.title`, the virtual `findings.severity_rank` and a unique index on the rule id of deterministic findings. Phase 3 adds the AI-access tables (Markdown probe, bot matrix, usage preferences, llms.txt) as migration 4.
+Opening a crawl file read-write takes an exclusive OS lock on `<file>.lock` (`flock` or `LockFileEx`), so two processes never write one crawl; the OS releases it if the process dies. Read-only opens take no lock. Migration 2 (Phase 2) added `render_diff`, `chains`, `sitemap_alternates`, `urls.rendered_inlinks`, `urls.linked_only_after_js`, `urls.orphan`, `page_fields.simhash` and three `render_diag` columns. Migration 3 (Phase 2b) added `page_fields.canonicals` (every distinct canonical target, JSON), `findings.title`, the virtual `findings.severity_rank` and a unique index on the rule id of deterministic findings. Migration 4 (Phase 3) added `agent_pages`, `markdown_probes`, `robots_files`, `llms_txt`, `llms_links` and two `extractions` columns; the bot matrix and usage preferences are computed from the stored robots.txt on read, so editing the user-agent list needs no re-crawl.
 
 On opening a file read-write, any URL in state `fetching` is reset to `queued`; that is how a killed crawl resumes.
 
