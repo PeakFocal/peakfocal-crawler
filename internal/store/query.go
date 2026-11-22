@@ -170,6 +170,33 @@ func viewDefs(v query.View) (viewDef, bool) {
 				"final_status": "c.final_status", "is_loop": "c.is_loop", "path": "c.path",
 			},
 		}, true
+	case query.ViewAgent:
+		return viewDef{
+			from: `agent_pages a JOIN urls u ON u.id = a.url_id LEFT JOIN markdown_probes m ON m.url_id = a.url_id`,
+			ids:  []string{"a.url_id"},
+			cols: map[string]string{
+				"url": "u.url", "tokens_raw_html": "a.tokens_raw_html", "tokens_raw_text": "a.tokens_raw_text",
+				"tokens_rendered_text": "a.tokens_rendered_text", "tokens_markdown": "a.tokens_markdown",
+				"main_start_bytes": "a.main_start_bytes", "main_start_tokens": "a.main_start_tokens",
+				"main_start_ratio": "a.main_start_ratio", "content_usage": "a.content_usage", "content_signal": "a.content_signal",
+				"vary": "a.vary", "link_markdown": "a.link_markdown", "ax_checked": "a.ax_checked",
+				"ax_unnamed_controls": "a.ax_unnamed", "ax_unlabelled_fields": "a.ax_unlabelled", "ax_click_non_interactive": "a.ax_click",
+				"md_status_code": "m.status_code", "md_content_type": "m.content_type", "negotiates_markdown": "m.is_markdown",
+				"vary_accept": "m.vary_accept", "token_header": "m.token_header", "alternate_url": "m.alternate_url",
+				"alternate_status": "m.alternate_status", "twin_url": "m.twin_url", "twin_status": "m.twin_status",
+				"served_from": "m.served_from", "parity_coverage": "m.parity_coverage", "parity_note": "m.parity_note",
+			},
+		}, true
+	case query.ViewLLMsLinks:
+		return viewDef{
+			from: `llms_links k JOIN llms_txt t ON t.id = k.llms_id LEFT JOIN urls u ON u.url_hash = k.url_hash`,
+			ids:  []string{"k.id"},
+			cols: map[string]string{
+				"id": "k.id", "llms_url": "t.url", "ordinal": "k.ordinal", "section": "k.section", "title": "k.title",
+				"url": "k.url", "optional": "k.optional", "status_code": "u.status_code", "indexable": "u.indexable",
+				"url_state": "u.state",
+			},
+		}, true
 	}
 	return viewDef{}, false
 }

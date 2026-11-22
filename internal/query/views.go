@@ -27,12 +27,20 @@ const (
 	ViewRender         View = "render"
 	ViewRenderDiff     View = "render_diff"
 	ViewChains         View = "chains"
+	// ViewAgent is one row per page with the agent-native facts: token
+	// estimates, the Markdown negotiation probe and parity, usage
+	// preference headers and the accessibility-tree counts.
+	ViewAgent View = "agent"
+	// ViewLLMsLinks lists the links of each crawled origin's llms.txt with
+	// what the crawl found at each.
+	ViewLLMsLinks View = "llms_links"
 )
 
 // Views lists every view in a stable order.
 func Views() []View {
 	return []View{ViewURLs, ViewLinks, ViewImages, ViewRedirects, ViewHeadings, ViewHreflang,
-		ViewStructuredData, ViewSitemap, ViewDuplicates, ViewFindings, ViewFindingURLs, ViewRender, ViewRenderDiff, ViewChains}
+		ViewStructuredData, ViewSitemap, ViewDuplicates, ViewFindings, ViewFindingURLs, ViewRender, ViewRenderDiff, ViewChains,
+		ViewAgent, ViewLLMsLinks}
 }
 
 // Type is the value type of a field.
@@ -64,10 +72,14 @@ type Field struct {
 const (
 	sf  = 1 << iota // sortable and filterable
 	def             // in the default field set
+	// fo is filterable but not sortable: no index backs the column, and
+	// the views that use it hold at most one row per page, so a filter
+	// scans few rows.
+	fo
 )
 
 func fld(name string, t Type, flags int, doc string) Field {
-	return Field{Name: name, Type: t, Doc: doc, Sortable: flags&sf != 0, Filterable: flags&sf != 0, Default: flags&def != 0}
+	return Field{Name: name, Type: t, Doc: doc, Sortable: flags&sf != 0, Filterable: flags&(sf|fo) != 0, Default: flags&def != 0}
 }
 
 // Fields returns the field catalogue of a view. It builds a fresh slice on
@@ -263,6 +275,50 @@ func Fields(v View) ([]Field, error) {
 			fld("final_status", TypeInt, sf|def, "Status of the chain's end, if fetched"),
 			fld("is_loop", TypeBool, sf|def, "The chain comes back to a URL already on it"),
 			fld("path", TypeString, 0, "JSON array of the URLs in order"),
+		}, nil
+	case ViewAgent:
+		return []Field{
+			fld("url", TypeString, sf|def, "Page URL"),
+			fld("tokens_raw_html", TypeInt, fo|def, "Estimated tokens of the raw HTML (characters / 4, an estimate)"),
+			fld("tokens_raw_text", TypeInt, fo, "Estimated tokens of the raw HTML's visible text"),
+			fld("tokens_rendered_text", TypeInt, fo, "Estimated tokens of the rendered DOM's visible text"),
+			fld("tokens_markdown", TypeInt, fo|def, "Estimated tokens of the extracted Markdown"),
+			fld("main_start_bytes", TypeInt, fo, "Byte offset in the raw HTML where the main content's text starts"),
+			fld("main_start_tokens", TypeInt, fo, "Estimated tokens before the main content"),
+			fld("main_start_ratio", TypeFloat, fo|def, "Share of the raw HTML before the main content (0 to 1)"),
+			fld("content_usage", TypeString, fo, "Content-Usage response header (IETF aipref draft)"),
+			fld("content_signal", TypeString, fo, "Content-Signal response header"),
+			fld("vary", TypeString, fo, "Vary response header"),
+			fld("link_markdown", TypeString, fo, "Markdown alternate named in a Link header"),
+			fld("ax_checked", TypeBool, fo, "The accessibility tree was checked (rendered pages)"),
+			fld("ax_unnamed_controls", TypeInt, fo|def, "Controls without an accessible name"),
+			fld("ax_unlabelled_fields", TypeInt, fo|def, "Form fields without a label"),
+			fld("ax_click_non_interactive", TypeInt, fo, "Click listeners on non-interactive elements"),
+			fld("md_status_code", TypeInt, fo, "Status of the request with Accept: text/markdown"),
+			fld("md_content_type", TypeString, fo, "Content type answered to Accept: text/markdown"),
+			fld("negotiates_markdown", TypeBool, fo|def, "The page answers Accept: text/markdown with Markdown"),
+			fld("vary_accept", TypeBool, fo, "The Markdown answer carries Vary: Accept"),
+			fld("token_header", TypeString, fo, "Token-count response header, if any"),
+			fld("alternate_url", TypeString, fo, "Declared Markdown alternate"),
+			fld("alternate_status", TypeInt, fo, "Status of the declared alternate"),
+			fld("twin_url", TypeString, fo, ".md twin URL probed"),
+			fld("twin_status", TypeInt, fo, "Status of the .md twin"),
+			fld("served_from", TypeString, fo|def, "Where served Markdown came from: negotiated, alternate or twin"),
+			fld("parity_coverage", TypeFloat, fo|def, "Share of the main content's word 3-grams found in the served Markdown"),
+			fld("parity_note", TypeString, fo, "Why parity was not compared, if it was not"),
+		}, nil
+	case ViewLLMsLinks:
+		return []Field{
+			fld("id", TypeInt, sf, "Row id"),
+			fld("llms_url", TypeString, fo|def, "The llms.txt file"),
+			fld("ordinal", TypeInt, fo, "Position in the file"),
+			fld("section", TypeString, fo|def, "H2 section"),
+			fld("title", TypeString, fo|def, "Link name"),
+			fld("url", TypeString, fo|def, "Link target"),
+			fld("optional", TypeBool, fo|def, "Listed under the Optional section"),
+			fld("status_code", TypeInt, fo|def, "Status of the target, if crawled"),
+			fld("indexable", TypeBool, fo|def, "The target is indexable, if crawled"),
+			fld("url_state", TypeString, fo|def, "Frontier state of the target; empty when the crawl never queued it"),
 		}, nil
 	}
 	return nil, fmt.Errorf("%w: unknown view %q (views: %v)", ErrInvalid, v, Views())
