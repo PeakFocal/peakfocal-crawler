@@ -23,7 +23,7 @@ Everything needed to build the open-source Sitewise Crawler: a Go engine with a 
 
 ## Building and testing
 
-Requires Go 1.27 (pinned 1.27.4, handoff section 6) and, for linting, golangci-lint v2.15.0. Everything except the desktop app builds with `CGO_ENABLED=0`.
+Requires Go 1.27 (pinned 1.27.4, handoff section 6) and, for linting, golangci-lint v2.15.0. Everything except the desktop app builds with `CGO_ENABLED=0`. The desktop app also needs Node 26 with pnpm 12.21.0, the Wails CLI (`go install github.com/wailsapp/wails/v3/cmd/wails3@v3.1.0`; on Linux with only GTK 3 add `-tags gtk3`) and the webview's development files (`wails3 doctor` lists them).
 
 | Task | Command |
 | --- | --- |
@@ -35,6 +35,9 @@ Requires Go 1.27 (pinned 1.27.4, handoff section 6) and, for linting, golangci-l
 | Import and licence-header guard | `make archtest` |
 | Regenerate rule and rubric docs | `make rules-doc`, `make rubric-doc` |
 | Cross-compile all six targets | `make cross` |
+| Front end: type-check, lint, test, build | `make frontend` |
+| Desktop app | `make desktop` (writes `bin/sitewise-desktop`; on Linux without WebKitGTK 6.0: `make desktop DESKTOP_TAGS=desktop,gtk3`) |
+| Regenerate the front end's bindings or brand module | `make bindings`, `make brand-ts` |
 | Run the fixture site | `make fixture` (main host on 127.0.0.1:8080, "external" host on 127.0.0.1:8081) |
 
 ## The AI Readiness Audit
@@ -48,6 +51,10 @@ Optional inferred assessments (bring your own key, off by default): `sitewise as
 ## Using it with an AI agent (MCP)
 
 `sitewise mcp` serves six tools (crawl_start, crawl_status, query, get_page, get_findings, export_report) over stdio. Add it to Claude Code with `claude mcp add sitewise -- sitewise mcp --data-dir ~/Crawls`, or see `docs/MCP.md` for Claude Desktop and the other settings. The network policy defaults to strict; pass `--network-policy local` to let the agent crawl localhost or staging hosts.
+
+## The desktop app (Phase 5, part 1)
+
+`bin/sitewise-desktop` (see the table above) opens a start screen (website field, Start crawl, Configure, recent crawls, Open crawl file), a New crawl screen with every crawl setting and saved profiles, and a workspace: views of the crawl with counts, a virtualised grid that holds only the rows on screen while Go sorts, filters and pages, a URL inspector (details, inlinks, outlinks, response fields, stored source as text) and a status bar. Exports and reports are written in the background. Recent crawls and the active profile are kept in `~/.config/sitewise/desktop.json` (the user configuration folder on each system); new crawl files go to `~/Documents/Sitewise`. The findings, raw-versus-rendered, agent view, AI access and report preview screens arrive in the second part of Phase 5.
 
 On a small machine keep `GOFLAGS=-p=4` (the Makefile sets it). Tests never contact third-party sites; integration tests use the fixture server in `internal/fixturesite`.
 
