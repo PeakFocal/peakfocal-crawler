@@ -54,6 +54,9 @@ jobs:
         shell: bash
         run: |
           tag="${GITHUB_REF_NAME}"
+          # Tag text reaches later shell steps through env only; refuse
+          # anything but a semantic version.
+          if ! [[ "$tag" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.]+)?$ ]]; then echo "tag $tag is not vMAJOR.MINOR.PATCH[-PRERELEASE]"; exit 1; fi
           version="${tag#v}"
           base="${version%%-*}"
           # The installers' metadata carries the version too
@@ -61,6 +64,10 @@ jobs:
           # the Linux packages). Bump them before tagging (CONTRIBUTING.md).
           grep -q "^  version: \"${base}\"" build/config.yml || { echo "build/config.yml info.version is not ${base}"; exit 1; }
           grep -q "^version: \"${base}\"" build/linux/nfpm/nfpm.yaml || { echo "build/linux/nfpm/nfpm.yaml version is not ${base}"; exit 1; }
+          # The assets generated from config.yml (update:build-assets).
+          grep -q "<string>${base}</string>" build/darwin/Info.plist || { echo "build/darwin/Info.plist is not ${base}"; exit 1; }
+          grep -q "\"product_version\": \"${base}\"" build/windows/info.json || { echo "build/windows/info.json is not ${base}"; exit 1; }
+          grep -q "INFO_PRODUCTVERSION \"${base}\"" build/windows/nsis/wails_tools.nsh || { echo "build/windows/nsis/wails_tools.nsh is not ${base}"; exit 1; }
           date="$(TZ=UTC git log -1 --format=%cd --date=format-local:%Y-%m-%dT%H:%M:%SZ)"
           commit="$(git rev-parse --short HEAD)"
           update="https://api.github.com/repos/${GITHUB_REPOSITORY}/releases/latest"
@@ -76,6 +83,7 @@ jobs:
     runs-on: ubuntu-latest
     env:
       CGO_ENABLED: "0"
+      VERSION: ${{ needs.prepare.outputs.version }}
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-go@v7
@@ -86,7 +94,7 @@ jobs:
       - name: The Linux amd64 binary reports the tag
         run: |
           mkdir -p "${RUNNER_TEMP}/x"
-          tar -xzf "dist/release/sitewise_${{ needs.prepare.outputs.version }}_linux_amd64.tar.gz" -C "${RUNNER_TEMP}/x"
+          tar -xzf "dist/release/sitewise_${VERSION}_linux_amd64.tar.gz" -C "${RUNNER_TEMP}/x"
           "${RUNNER_TEMP}"/x/*/sitewise version | tee /dev/stderr | grep -F "${GITHUB_REF_NAME}"
       - uses: actions/upload-artifact@v7
         with:
@@ -108,6 +116,10 @@ jobs:
     runs-on: ${{ matrix.runner }}
     env:
       CGO_ENABLED: "1" # the Wails webview needs cgo on Linux
+      # nfpm reads GOARCH for the packages' architecture (build/linux/nfpm).
+      GOARCH: ${{ matrix.arch }}
+      VERSION: ${{ needs.prepare.outputs.version }}
+      LDFLAGS_X: ${{ needs.prepare.outputs.ldflags }}
       # linuxdeploy is itself an AppImage; runners have no FUSE.
       APPIMAGE_EXTRACT_AND_RUN: "1"
       PACKAGE_MAINTAINER: "Sitewise maintainers <${{ github.repository_owner }}@users.noreply.github.com>"
@@ -132,15 +144,15 @@ jobs:
         run: go install "github.com/wailsapp/wails/v3/cmd/wails3@${WAILS_VERSION}"
       - run: wails3 doctor
       - name: Build the AppImage, .deb and .rpm
-        run: wails3 task linux:package EXTRA_TAGS=desktop LDFLAGS_X="${{ needs.prepare.outputs.ldflags }}"
+        run: wails3 task linux:package EXTRA_TAGS=desktop LDFLAGS_X="$LDFLAGS_X"
       - name: Name the packages
         shell: bash
         run: |
-          v="${{ needs.prepare.outputs.version }}"
+          v="$VERSION"
           mkdir -p out
-          mv bin/sitewise-desktop-*.AppImage "out/Sitewise_${v}_linux_${{ matrix.arch }}.AppImage"
-          mv bin/sitewise-desktop.deb "out/Sitewise_${v}_linux_${{ matrix.arch }}.deb"
-          mv bin/sitewise-desktop.rpm "out/Sitewise_${v}_linux_${{ matrix.arch }}.rpm"
+          mv bin/sitewise-desktop-*.AppImage "out/Sitewise_${v}_linux_${GOARCH}.AppImage"
+          mv bin/sitewise-desktop.deb "out/Sitewise_${v}_linux_${GOARCH}.deb"
+          mv bin/sitewise-desktop.rpm "out/Sitewise_${v}_linux_${GOARCH}.rpm"
           ls -l out
       - name: Installer sizes against the 40 MB bar (reported, not enforced)
         run: |
@@ -161,6 +173,8 @@ jobs:
     runs-on: macos-latest
     env:
       CGO_ENABLED: "1"
+      VERSION: ${{ needs.prepare.outputs.version }}
+      LDFLAGS_X: ${{ needs.prepare.outputs.ldflags }}
       MACOS_CERTIFICATE_P12: ${{ secrets.MACOS_CERTIFICATE_P12 }}
       MACOS_CERTIFICATE_PASSWORD: ${{ secrets.MACOS_CERTIFICATE_PASSWORD }}
       MACOS_SIGNING_IDENTITY: ${{ secrets.MACOS_SIGNING_IDENTITY }}
@@ -190,7 +204,7 @@ jobs:
       # build/darwin/Taskfile.yml has this DMG task (wails3 tool package
       # --format dmg), so create-dmg is not needed.
       - name: Universal .app
-        run: wails3 task darwin:package:universal EXTRA_TAGS=desktop LDFLAGS_X="${{ needs.prepare.outputs.ldflags }}"
+        run: wails3 task darwin:package:universal EXTRA_TAGS=desktop LDFLAGS_X="$LDFLAGS_X"
       - name: Import the signing certificate
         if: env.MACOS_CERTIFICATE_P12 != ''
         run: |
@@ -222,7 +236,7 @@ jobs:
       - name: Name the disk image and report its size
         run: |
           mkdir -p out
-          mv bin/*.dmg "out/Sitewise_${{ needs.prepare.outputs.version }}_macos_universal.dmg"
+          mv bin/*.dmg "out/Sitewise_${VERSION}_macos_universal.dmg"
           ls -l out
       - uses: actions/upload-artifact@v7
         with:
@@ -240,6 +254,9 @@ jobs:
     runs-on: windows-latest
     env:
       CGO_ENABLED: "0" # Wails on Windows needs no cgo
+      VERSION: ${{ needs.prepare.outputs.version }}
+      LDFLAGS_X: ${{ needs.prepare.outputs.ldflags }}
+      ARCH: ${{ matrix.arch }}
       WINDOWS_CERTIFICATE_PFX: ${{ secrets.WINDOWS_CERTIFICATE_PFX }}
       WINDOWS_CERTIFICATE_PASSWORD: ${{ secrets.WINDOWS_CERTIFICATE_PASSWORD }}
     defaults:
@@ -272,7 +289,7 @@ jobs:
             fi
           fi
       - name: Build sitewise-desktop.exe
-        run: wails3 task windows:build ARCH=${{ matrix.arch }} EXTRA_TAGS=desktop LDFLAGS_X="${{ needs.prepare.outputs.ldflags }}"
+        run: wails3 task windows:build ARCH="$ARCH" EXTRA_TAGS=desktop LDFLAGS_X="$LDFLAGS_X"
       - name: Write the signing certificate
         if: env.WINDOWS_CERTIFICATE_PFX != ''
         run: echo "$WINDOWS_CERTIFICATE_PFX" | base64 --decode > "${RUNNER_TEMP}/cert.pfx"
@@ -287,7 +304,7 @@ jobs:
         working-directory: build/windows/nsis
         run: |
           wails3 generate webview2bootstrapper -dir .
-          flag=AMD64; [ "${{ matrix.arch }}" = arm64 ] && flag=ARM64
+          flag=AMD64; [ "$ARCH" = arm64 ] && flag=ARM64
           makensis -DARG_WAILS_${flag}_BINARY="${GITHUB_WORKSPACE}/bin/sitewise-desktop.exe" project.nsi
       - name: Sign the installer
         if: env.WINDOWS_CERTIFICATE_PFX != ''
@@ -299,7 +316,7 @@ jobs:
       - name: Name the installer and report its size
         run: |
           mkdir -p out
-          mv bin/*-installer.exe "out/Sitewise_${{ needs.prepare.outputs.version }}_windows_${{ matrix.arch }}_setup.exe"
+          mv bin/*-installer.exe "out/Sitewise_${VERSION}_windows_${ARCH}_setup.exe"
           ls -l out
       - uses: actions/upload-artifact@v7
         with:
@@ -313,6 +330,8 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: write # create the release and upload its files
+    env:
+      VERSION: ${{ needs.prepare.outputs.version }}
     steps:
       - uses: actions/checkout@v7
       - uses: actions/download-artifact@v8
@@ -322,8 +341,8 @@ jobs:
       - name: One SHA-256 checksums file for every file
         run: |
           cd release
-          sha256sum -- * > "sitewise_${{ needs.prepare.outputs.version }}_checksums.txt"
-          cat "sitewise_${{ needs.prepare.outputs.version }}_checksums.txt"
+          sha256sum -- * > "sitewise_${VERSION}_checksums.txt"
+          cat "sitewise_${VERSION}_checksums.txt"
       - uses: softprops/action-gh-release@v3
         with:
           name: Sitewise ${{ github.ref_name }}

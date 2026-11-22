@@ -15,6 +15,8 @@
 # one commit give identical archives. Needs GNU tar, gzip, zip and
 # sha256sum (the release workflow runs it on Ubuntu).
 set -euo pipefail
+# zip stores local times; UTC keeps the archives identical on any machine.
+export TZ=UTC
 
 cd "$(dirname "$0")/.."
 

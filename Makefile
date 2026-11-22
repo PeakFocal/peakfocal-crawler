@@ -92,8 +92,9 @@ desktop:
 # use the release workflow's universal .dmg steps; Windows: NSIS).
 # PACKAGE_MAINTAINER names the Linux packages' maintainer.
 PACKAGE_MAINTAINER ?= Sitewise maintainers <noreply@localhost>
+# nfpm takes the packages' architecture from GOARCH.
 package-desktop:
-	PACKAGE_MAINTAINER="$(PACKAGE_MAINTAINER)" wails3 task package EXTRA_TAGS=$(DESKTOP_TAGS) LDFLAGS_X="$(BRAND_X)"
+	GOARCH=$$($(GO) env GOARCH) PACKAGE_MAINTAINER="$(PACKAGE_MAINTAINER)" wails3 task package EXTRA_TAGS=$(DESKTOP_TAGS) LDFLAGS_X="$(BRAND_X)"
 
 # Lint the files behind the desktop tag (needs frontend/dist and cgo).
 lint-desktop:
