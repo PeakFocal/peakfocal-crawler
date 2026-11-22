@@ -265,6 +265,9 @@ func pageCases() map[string][]pageCase {
 			pos("robots", rin(rendered(clean()), func(r *store.Result) {
 				r.RenderDiag.Requests = p(`[{"url":"http://h.test/private/t.js","outcome":"blocked","reason":"robots_txt"}]`)
 			}), "private/t.js"),
+			pos("robots with line", rin(rendered(clean()), func(r *store.Result) {
+				r.RenderDiag.Requests = p(`[{"url":"http://h.test/private/t.js","outcome":"blocked","reason":"robots_txt: line 12: Disallow: /private/"}]`)
+			}), "Disallow: /private/"),
 			neg("network policy is this tool's choice", rin(rendered(clean()), func(r *store.Result) {
 				r.RenderDiag.Requests = p(`[{"url":"http://10.0.0.1/x.js","outcome":"blocked","reason":"network_policy"},{"url":"http://h.test/i.png","outcome":"skipped","reason":"resource_type"}]`)
 			})),

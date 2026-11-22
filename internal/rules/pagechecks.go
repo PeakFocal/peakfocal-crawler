@@ -600,12 +600,18 @@ func checkBlockedResources(in PageInput, _ Params) []Hit {
 	for _, e := range entries {
 		// Only robots.txt blocks count: network-policy and other refusals
 		// are this tool's own choices, not the site's.
-		if e.Outcome != "blocked" || e.Reason != "robots_txt" {
+		// The renderer records the reason as "robots_txt" followed by
+		// the matching line.
+		if e.Outcome != "blocked" || !strings.HasPrefix(e.Reason, "robots_txt") {
 			continue
 		}
 		n++
 		if len(ev) < maxEvidence {
-			ev = append(ev, Evidence{URL: in.URL, Source: EvidenceRobots, Field: "blocked_request", Value: e.URL})
+			v := e.URL
+			if line := strings.TrimPrefix(strings.TrimPrefix(e.Reason, "robots_txt"), ": "); line != "" {
+				v += " (" + line + ")"
+			}
+			ev = append(ev, Evidence{URL: in.URL, Source: EvidenceRobots, Field: "blocked_request", Value: v})
 		}
 	}
 	if n == 0 {
