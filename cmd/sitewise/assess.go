@@ -29,7 +29,7 @@ func newAssessCmd(opts *globalOptions) *cobra.Command {
 			"evidence readiness, content usefulness), from each page's stored main-content Markdown. Off by default:\n" +
 			"--llm sends page content to the provider (Anthropic) with your own key, read from ANTHROPIC_API_KEY or\n" +
 			"the OS keychain (never stored). --dry-run prints exactly what would be sent and sends nothing; it needs\n" +
-			"no key. Results are stored in the crawl file as inferred findings, replacing any earlier run; they never\n" +
+			"no key. Every page sent is recorded in the crawl file; the assessments kept replace earlier ones; they never\n" +
 			"change the score, are not listed by 'findings' unless --kind inferred, never trip --fail-on, and appear\n" +
 			"in 'report --include-assessments' with the content sent. Every quoted passage is checked to be part of\n" +
 			"the page text sent.",
@@ -55,6 +55,9 @@ func newAssessCmd(opts *globalOptions) *cobra.Command {
 			res, err := svc.Assess(ctx, id, service.AssessRequest{Enable: f.llm, DryRun: f.dryRun, Model: f.model, Limits: f.limits,
 				IncludePrompts: f.showPrompts})
 			if err != nil {
+				if res.Note != "" {
+					_, _ = fmt.Fprintf(cmd.ErrOrStderr(), "note: %s\n", res.Note)
+				}
 				return mapErr(err)
 			}
 			if opts.json {

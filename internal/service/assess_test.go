@@ -340,6 +340,9 @@ func TestAssessKeepsEarlierRun(t *testing.T) {
 // and a resume, and that Close cancels it.
 func TestAssessHoldsTheFile(t *testing.T) {
 	l, id, _ := crawlForReport(t, nil)
+	h, err := l.get(id)
+	require.NoError(t, err)
+	path := h.path
 	arrived, release := make(chan struct{}, 8), make(chan struct{})
 	defer close(release)
 	withFakeLLM(t, l, func(int, llmtest.Captured) (int, http.Header, string) {
@@ -360,7 +363,7 @@ func TestAssessHoldsTheFile(t *testing.T) {
 	case <-time.After(10 * time.Second):
 		t.Fatal("no request reached the fake")
 	}
-	_, err := l.Assess(t.Context(), id, AssessRequest{Enable: true})
+	_, err = l.Assess(t.Context(), id, AssessRequest{Enable: true})
 	require.ErrorIs(t, err, ErrState)
 	require.ErrorIs(t, l.Resume(t.Context(), id), ErrState)
 	_, err = l.RerunRules(t.Context(), id, RulesRequest{})
@@ -383,4 +386,18 @@ func TestAssessHoldsTheFile(t *testing.T) {
 	case <-time.After(10 * time.Second):
 		t.Fatal("Close did not return")
 	}
+
+	// The interrupted request may have reached the provider: the file
+	// records it and the report says so.
+	ro, err := l.Open(t.Context(), path, OpenReadOnly)
+	require.NoError(t, err)
+	defer func() { _ = l.Close(context.WithoutCancel(t.Context()), ro) }()
+	md := filepath.Join(t.TempDir(), "r.md")
+	_, err = l.Report(t.Context(), ro, ReportRequest{MarkdownPath: md, Options: ReportOptions{GeneratedAt: fixedTime, IncludeAssessments: true}})
+	require.NoError(t, err)
+	text := readFile(t, md)
+	assert.Contains(t, text, "1 (interrupted)")
+	assert.Contains(t, text, "interrupted: the request may have reached the provider")
+	assert.NotContains(t, text, "no page content was sent")
+	assert.NotContains(t, text, "No page content was sent")
 }

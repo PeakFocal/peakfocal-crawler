@@ -338,8 +338,19 @@ func TestRun(t *testing.T) {
 		res, err := Run(ctx, f, plan, RunOptions{})
 		require.ErrorIs(t, err, context.Canceled)
 		require.NotNil(t, res, "the pages answered before the interruption are returned")
-		require.Len(t, res.Pages, 1)
+		require.Len(t, res.Pages, 2, "the interrupted request is recorded too")
 		assert.Equal(t, 3, res.Assessed())
+		assert.Contains(t, res.Pages[1].Outcome, "interrupted")
+		assert.Empty(t, res.Pages[1].Assessments)
+
+		// Cancelled before a page is sent: it is not recorded.
+		done, stop := context.WithCancel(t.Context())
+		stop()
+		g := &fake{fn: func(int, llm.Request) (llm.Response, error) { return ok, nil }}
+		res, err = Run(done, g, plan, RunOptions{})
+		require.ErrorIs(t, err, context.Canceled)
+		assert.Empty(t, res.Pages)
+		assert.Zero(t, g.calls)
 	})
 }
 

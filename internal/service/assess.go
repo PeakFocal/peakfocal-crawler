@@ -29,8 +29,9 @@ import (
 // score.
 type Assessments interface {
 	// Assess plans the pages to send within the limits and, unless the
-	// request is a dry run, sends them to the provider and stores the
-	// validated assessments in place of any earlier run. A request that
+	// request is a dry run, sends them to the provider, records every page
+	// sent in the crawl file's send log and, when the run kept
+	// assessments, stores them in place of the earlier ones. A request that
 	// is not a dry run must set Enable.
 	Assess(ctx context.Context, id CrawlID, req AssessRequest) (AssessResult, error)
 }

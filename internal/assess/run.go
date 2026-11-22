@@ -283,6 +283,16 @@ func Run(ctx context.Context, p llm.Provider, plan *Plan, o RunOptions) (*Result
 			if used+reserve > plan.Limits.TokenBudget {
 				break
 			}
+			if ctx.Err() != nil {
+				// Stop before sending; a page already sent (a malformed
+				// answer was being asked for again) is still recorded.
+				if pr.Attempts > 0 {
+					pr.Outcome = "interrupted after an answer that was not valid"
+					res.Pages = append(res.Pages, pr)
+				}
+				res.EndedAt = now().UTC()
+				return res, fmt.Errorf("assessments interrupted: %w", ctx.Err())
+			}
 			pr.Attempts++
 			resp, err := p.Complete(ctx, pg.Request)
 			if resp.InputTokens > 0 || resp.OutputTokens > 0 {
@@ -297,8 +307,11 @@ func Run(ctx context.Context, p llm.Provider, plan *Plan, o RunOptions) (*Result
 			}
 			if err != nil {
 				if ctx.Err() != nil {
-					// The pages already answered are paid for: return them
-					// with the error so the caller can keep them.
+					// The pages already answered are paid for, and this
+					// request may have reached the provider: return them
+					// all with the error so the caller can record them.
+					pr.Outcome = "interrupted: the request may have reached the provider"
+					res.Pages = append(res.Pages, pr)
 					res.EndedAt = now().UTC()
 					return res, fmt.Errorf("assessments interrupted: %w", ctx.Err())
 				}
