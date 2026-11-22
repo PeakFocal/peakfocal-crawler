@@ -25,7 +25,27 @@ var update = flag.Bool("update", false, "rewrite golden files")
 
 func newLocal(t *testing.T) *Local {
 	t.Helper()
-	return New(Options{DataDir: t.TempDir(), ProfileDir: t.TempDir()})
+	l := New(Options{DataDir: t.TempDir(), ProfileDir: t.TempDir()})
+	closeAtEnd(t, l)
+	return l
+}
+
+// closeAtEnd closes every crawl a test leaves open before its temporary
+// directory is removed: Windows cannot delete a file that is still open.
+// It is registered after the directories, so it runs before they go.
+func closeAtEnd(t *testing.T, l *Local) {
+	t.Helper()
+	t.Cleanup(func() {
+		l.mu.Lock()
+		ids := make([]CrawlID, 0, len(l.crawls))
+		for id := range l.crawls {
+			ids = append(ids, id)
+		}
+		l.mu.Unlock()
+		for _, id := range ids {
+			_ = l.Close(context.Background(), id)
+		}
+	})
 }
 
 func waitDone(t *testing.T, l *Local, id CrawlID) Status {

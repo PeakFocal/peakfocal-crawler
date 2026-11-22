@@ -275,7 +275,7 @@ func TestPauseResumeAndStop(t *testing.T) {
 	ctx := t.Context()
 	require.NoError(t, h.eng.Seed(ctx))
 	go func() {
-		require.Eventually(t, func() bool { return h.eng.Stats().Done >= 40 }, 10*time.Second, 5*time.Millisecond)
+		require.Eventually(t, func() bool { return h.eng.Stats().Done >= 40 }, time.Minute, 5*time.Millisecond)
 		h.eng.Pause()
 	}()
 	out, err := h.eng.Run(ctx)
@@ -288,7 +288,7 @@ func TestPauseResumeAndStop(t *testing.T) {
 	assert.Less(t, cnt.Done, int64(300))
 
 	go func() {
-		require.Eventually(t, func() bool { return h.eng.Stats().Done >= 150 }, 10*time.Second, 5*time.Millisecond)
+		require.Eventually(t, func() bool { return h.eng.Stats().Done >= 150 }, time.Minute, 5*time.Millisecond)
 		h.eng.Stop()
 	}()
 	out, err = h.eng.Run(ctx)

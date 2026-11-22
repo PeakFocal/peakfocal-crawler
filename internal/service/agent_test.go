@@ -240,6 +240,7 @@ func TestRenderedAgentRecord(t *testing.T) {
 	site := fixtureSite(t)
 	l := New(Options{DataDir: t.TempDir(), ProfileDir: t.TempDir(),
 		NewRenderer: func(context.Context, render.Options) (render.Renderer, error) { return axRenderer{}, nil }})
+	closeAtEnd(t, l)
 	c := config.Default()
 	c.Mode, c.URLs = config.ModeList, []string{site.URL + "/about"}
 	c.Render.Mode = config.RenderAll

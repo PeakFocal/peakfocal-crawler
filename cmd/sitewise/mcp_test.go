@@ -127,9 +127,14 @@ func TestMCPOverStdio(t *testing.T) {
 
 	for _, format := range []string{"csv", "xlsx", "findings_markdown", "markdown_corpus", "page_records_ndjson"} {
 		out := c.ok(t, "export_report", map[string]any{"crawl_id": id, "format": format, "file_name": "out-" + format})
-		p := jStr(out["path"])
-		assert.True(t, filepath.Dir(p) == filepath.Join(data, "exports") || filepath.Dir(filepath.Dir(p)) == filepath.Join(data, "exports"), p)
-		_, err := os.Stat(p)
+		// Compare resolved paths: the temporary directory is a symbolic link
+		// on macOS (/var is /private/var) and has a short 8.3 name on Windows.
+		p, err := filepath.EvalSymlinks(jStr(out["path"]))
+		require.NoError(t, err)
+		exports, err := filepath.EvalSymlinks(filepath.Join(data, "exports"))
+		require.NoError(t, err)
+		assert.True(t, filepath.Dir(p) == exports || filepath.Dir(filepath.Dir(p)) == exports, p)
+		_, err = os.Stat(p)
 		assert.NoError(t, err)
 	}
 	_, errText := c.call(t, "export_report", map[string]any{"crawl_id": id, "format": "csv", "file_name": "../escape"})
