@@ -150,7 +150,17 @@ func Convert(ctx context.Context, html string) (string, error) {
 // skipText lists elements whose text is not visible page text.
 func skipText(tag string) bool {
 	switch tag {
-	case "script", "style", "noscript", "template", "head", "title", "svg", "iframe", "object":
+	case "script", "style", "noscript", "template", "title", "svg", "iframe", "object":
+		return true
+	}
+	return false
+}
+
+// inHead lists the elements that may appear in <head>; any other start
+// tag ends the head even when </head> is omitted, which HTML allows.
+func inHead(tag string) bool {
+	switch tag {
+	case "head", "title", "meta", "link", "style", "script", "base", "noscript", "template":
 		return true
 	}
 	return false
@@ -168,6 +178,7 @@ func visibleRuns(doc []byte) []textRun {
 	z := html.NewTokenizer(bytes.NewReader(doc))
 	var runs []textRun
 	skip := 0
+	head := false
 	offset := 0
 	for {
 		tt := z.Next()
@@ -175,18 +186,29 @@ func visibleRuns(doc []byte) []textRun {
 		switch tt {
 		case html.ErrorToken:
 			return runs
-		case html.StartTagToken:
+		case html.StartTagToken, html.SelfClosingTagToken:
 			name, _ := z.TagName()
-			if skipText(string(name)) {
+			tag := string(name)
+			switch {
+			case tag == "head":
+				head = true
+			case head && !inHead(tag):
+				head = false
+			}
+			if tt == html.StartTagToken && skipText(tag) {
 				skip++
 			}
 		case html.EndTagToken:
 			name, _ := z.TagName()
-			if skipText(string(name)) && skip > 0 {
+			tag := string(name)
+			if tag == "head" {
+				head = false
+			}
+			if skipText(tag) && skip > 0 {
 				skip--
 			}
 		case html.TextToken:
-			if skip == 0 {
+			if skip == 0 && !head {
 				if t := strings.Join(strings.Fields(string(z.Text())), " "); t != "" {
 					runs = append(runs, textRun{offset: offset, text: t})
 				}

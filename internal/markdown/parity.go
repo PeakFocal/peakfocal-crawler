@@ -42,7 +42,7 @@ var (
 	mdImage   = regexp.MustCompile(`!\[([^\]]*)\]\([^)]*\)`)
 	mdLink    = regexp.MustCompile(`\[([^\]]*)\]\([^)]*\)`)
 	mdRefDef  = regexp.MustCompile(`(?m)^\s*\[[^\]]+\]:\s*\S+.*$`)
-	mdHeading = regexp.MustCompile(`(?m)^\s{0,3}#{1,6}\s+(.+?)\s*#*\s*$`)
+	mdHeading = regexp.MustCompile(`^ {0,3}#{1,6}[ \t]+(.+?)(?:[ \t]+#+)?[ \t]*$`)
 	mdURL     = regexp.MustCompile(`<?https?://[^\s>)]+>?`)
 )
 
