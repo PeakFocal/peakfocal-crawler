@@ -69,4 +69,29 @@ func TestReportCommand(t *testing.T) {
 	}
 	code, _, _ = runCLI(t, "report", filepath.Join(dir, "missing.sitewise"))
 	assert.NotEqual(t, exitOK, code)
+
+	// The report never replaces the crawl file, even with --overwrite.
+	code, _, errOut = runCLI(t, "report", file, "--format", "md", "-o", file, "--overwrite")
+	assert.Equal(t, exitUsage, code, errOut)
+	code, _, errOut = runCLI(t, "findings", file, "--json")
+	require.Equal(t, exitOK, code, "the crawl file is intact: %s", errOut)
+}
+
+func TestReportPaths(t *testing.T) {
+	for _, c := range []struct{ format, out, file, md, html string }{
+		{"both", "", "/c/site.sitewise", "/c/site-report.md", "/c/site-report.html"},
+		{"both", "", "/c/crawl.db", "/c/crawl-report.md", "/c/crawl-report.html"},
+		{"both", "/r/audit.HTML", "/c/s.sitewise", "/r/audit.md", "/r/audit.html"},
+		{"both", "/r/audit", "/c/s.sitewise", "/r/audit.md", "/r/audit.html"},
+		{"md", "", "/c/s.sitewise", "/c/s-report.md", ""},
+		{"html", "/r/x.htm", "/c/s.sitewise", "", "/r/x.htm"},
+	} {
+		f := reportFlags{format: c.format, out: c.out}
+		md, html, err := f.paths(c.file)
+		require.NoError(t, err)
+		assert.Equal(t, filepath.FromSlash(c.md), filepath.FromSlash(md), c)
+		assert.Equal(t, filepath.FromSlash(c.html), filepath.FromSlash(html), c)
+	}
+	_, _, err := (&reportFlags{format: "pdf"}).paths("/c/s.sitewise")
+	require.Error(t, err)
 }

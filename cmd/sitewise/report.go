@@ -5,13 +5,13 @@ package main
 import (
 	"context"
 	"fmt"
+	"path/filepath"
 	"strconv"
 	"strings"
 	"time"
 
 	"github.com/spf13/cobra"
 
-	"github.com/cnu/sitewise/internal/brand"
 	"github.com/cnu/sitewise/internal/service"
 )
 
@@ -28,7 +28,8 @@ type reportFlags struct {
 func (f *reportFlags) paths(file string) (md, html string, err error) {
 	base := f.out
 	if base == "" {
-		base = strings.TrimSuffix(file, brand.FileExt) + "-report"
+		// Drop the crawl file's extension, whatever it is.
+		base = strings.TrimSuffix(file, filepath.Ext(file)) + "-report"
 	}
 	switch f.format {
 	case "md":
@@ -42,7 +43,9 @@ func (f *reportFlags) paths(file string) (md, html string, err error) {
 		}
 		return "", base, nil
 	case "both":
-		base = strings.TrimSuffix(strings.TrimSuffix(base, ".md"), ".html")
+		if ext := strings.ToLower(filepath.Ext(base)); ext == ".md" || ext == ".html" {
+			base = strings.TrimSuffix(base, filepath.Ext(base))
+		}
 		return base + ".md", base + ".html", nil
 	}
 	return "", "", usageError{fmt.Errorf("--format %q must be md, html or both", f.format)}
