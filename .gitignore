@@ -25,4 +25,8 @@ coverage.*
 /.wails/
 /build/linux/*.desktop
 /build/linux/appimage/build/
+/build/linux/appimage/sitewise-desktop
+/build/linux/appimage/sitewise-desktop.png
+/build/windows/nsis/MicrosoftEdgeWebview2Setup.exe
+/wails_windows_*.syso
 /frontend/bench-dist/

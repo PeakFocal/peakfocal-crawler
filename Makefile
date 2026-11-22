@@ -8,7 +8,8 @@ PKG       := github.com/cnu/sitewise
 VERSION   ?= $(shell git describe --tags --always --dirty 2>/dev/null || echo dev)
 COMMIT    ?= $(shell git rev-parse --short HEAD 2>/dev/null)
 DATE      ?= $(shell date -u +%Y-%m-%dT%H:%M:%SZ)
-LDFLAGS   := -s -w -X $(PKG)/internal/brand.Version=$(VERSION) -X $(PKG)/internal/brand.Commit=$(COMMIT) -X $(PKG)/internal/brand.Date=$(DATE)
+BRAND_X   := -X $(PKG)/internal/brand.Version=$(VERSION) -X $(PKG)/internal/brand.Commit=$(COMMIT) -X $(PKG)/internal/brand.Date=$(DATE)
+LDFLAGS   := -s -w $(BRAND_X)
 TARGETS   := darwin/amd64 darwin/arm64 linux/amd64 linux/arm64 windows/amd64 windows/arm64
 # Build tags of the desktop app. Linux without webkitgtk-6.0 (GTK 4) builds
 # against GTK 3 with DESKTOP_TAGS=desktop,gtk3.
@@ -84,7 +85,15 @@ bindings:
 
 # The desktop app (bin/sitewise-desktop) through the Wails task runner.
 desktop:
-	wails3 build EXTRA_TAGS=$(DESKTOP_TAGS)
+	wails3 build EXTRA_TAGS=$(DESKTOP_TAGS) LDFLAGS_X="$(BRAND_X)"
+
+# Desktop installers for this operating system through the Wails task
+# runner (Linux: AppImage, .deb, .rpm and an Arch package in bin/; macOS:
+# use the release workflow's universal .dmg steps; Windows: NSIS).
+# PACKAGE_MAINTAINER names the Linux packages' maintainer.
+PACKAGE_MAINTAINER ?= Sitewise maintainers <noreply@localhost>
+package-desktop:
+	PACKAGE_MAINTAINER="$(PACKAGE_MAINTAINER)" wails3 task package EXTRA_TAGS=$(DESKTOP_TAGS) LDFLAGS_X="$(BRAND_X)"
 
 # Lint the files behind the desktop tag (needs frontend/dist and cgo).
 lint-desktop:

@@ -11,6 +11,11 @@ vars:
   # webkitgtk-6.0, add gtk3: wails3 build EXTRA_TAGS=desktop,gtk3
   EXTRA_TAGS: '{{.EXTRA_TAGS | default "desktop"}}'
   VITE_PORT: '{{.WAILS_VITE_PORT | default 9245}}'
+  # Extra -X linker flags for production builds: the version, commit, date
+  # and update address in internal/brand. The Makefile's package-desktop
+  # target and the release workflow pass them, e.g.
+  #   wails3 task linux:package LDFLAGS_X="-X github.com/cnu/sitewise/internal/brand.Version=v0.1.0"
+  LDFLAGS_X: '{{.LDFLAGS_X | default ""}}'
   # Target OS for build/package/run. Defaults to the host OS, and is overridden
   # by `wails3 build GOOS=...` (or the GOOS env var) for cross-compilation. The
   # tasks below dispatch to the matching platform Taskfile via this variable.

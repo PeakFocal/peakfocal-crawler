@@ -9,7 +9,8 @@ platform: "linux"
 version: "0.1.0"
 section: "default"
 priority: "extra"
-maintainer: ${GIT_COMMITTER_NAME} <${GIT_COMMITTER_EMAIL}>
+# Set by the release workflow (PACKAGE_MAINTAINER); see docs/DECISIONS.md.
+maintainer: ${PACKAGE_MAINTAINER}
 description: "SEO and AI-readiness crawler"
 vendor: "Sitewise"
 homepage: "https://sitewise.tools"
@@ -18,7 +19,7 @@ release: "1"
 
 contents:
   - src: "./bin/sitewise-desktop"
-    dst: "/usr/local/bin/sitewise-desktop"
+    dst: "/usr/bin/sitewise-desktop"
   - src: "./build/appicon.png"
     dst: "/usr/share/icons/hicolor/128x128/apps/sitewise-desktop.png"
   - src: "./build/linux/sitewise-desktop.desktop"
@@ -53,8 +54,10 @@ scripts:
   # preremove: "./build/linux/nfpm/scripts/preremove.sh"
   # postremove: "./build/linux/nfpm/scripts/postremove.sh"
 
-# If you build your app with -tags gtk3 (legacy WebKit2GTK 4.1 stack — supported through v3.0.x, removed in v3.1),
-# replace the depends/overrides above with these:
+# Release packages are built with GTK 4 and WebKitGTK 6.0 (Wails v3.1.0's
+# default). Wails v3.1.0 still offers the legacy GTK 3 stack behind
+# -tags gtk3 (its release notes; the module's application_linux_gtk3.go);
+# a package built that way needs these dependencies instead:
 #
 # depends:
 #   - libgtk-3-0
