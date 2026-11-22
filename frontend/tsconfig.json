@@ -19,5 +19,5 @@
     "exactOptionalPropertyTypes": false,
     "noUncheckedIndexedAccess": true
   },
-  "include": ["src", "bindings", "vite.config.ts"]
+  "include": ["src", "bench", "bindings", "vite.config.ts", "vite.bench.config.ts"]
 }
