@@ -66,8 +66,9 @@ func TestStatsAreThrottled(t *testing.T) {
 	maxStats := int(elapsed/(50*time.Millisecond)) + 2
 	assert.LessOrEqual(t, len(stats), maxStats, "at most one stats event per interval (%d in %s)", len(stats), elapsed)
 	assert.GreaterOrEqual(t, len(stats), 2)
-	for i := 1; i < len(stats)-1; i++ {
-		assert.GreaterOrEqual(t, stats[i].at.Sub(stats[i-1].at), 40*time.Millisecond, "events %d and %d too close", i-1, i)
+	for i := 1; i < len(stats); i++ {
+		// The recorder's clock reads a moment after the pump's; allow it.
+		assert.GreaterOrEqual(t, stats[i].at.Sub(stats[i-1].at), 50*time.Millisecond-2*time.Millisecond, "events %d and %d too close", i-1, i)
 	}
 	last := payload[CrawlStats](t, stats[len(stats)-1])
 	assert.Equal(t, int64(99), last.Status.Counters.Done, "the final status is always delivered")

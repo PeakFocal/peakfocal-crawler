@@ -3,6 +3,7 @@
 package desktop
 
 import (
+	"context"
 	"os"
 	"path/filepath"
 	"strings"
@@ -56,7 +57,8 @@ func TestCrawlThroughTheDesktopServices(t *testing.T) {
 	})
 	stats := rec.named(EventCrawlStats)
 	for i := 1; i < len(stats); i++ {
-		assert.GreaterOrEqual(t, stats[i].at.Sub(stats[i-1].at), DefaultStatsInterval-20*time.Millisecond, "stats at most four times a second")
+		// The recorder's clock reads a moment after the pump's.
+		assert.GreaterOrEqual(t, stats[i].at.Sub(stats[i-1].at), DefaultStatsInterval-2*time.Millisecond, "stats at most four times a second")
 	}
 	final := payload[CrawlStats](t, stats[len(stats)-1]).Status
 	assert.GreaterOrEqual(t, final.Counters.Done, int64(40), "40 pages, plus robots.txt and llms.txt checks")
@@ -150,4 +152,72 @@ func TestCrawlThroughTheDesktopServices(t *testing.T) {
 	assert.Equal(t, 3, got.Speed.Workers)
 	assert.Empty(t, got.StartURL)
 	assert.Equal(t, config.RobotsRespect, got.Robots)
+}
+
+// TestPauseResumeStop drives the crawl controls of the top bar against
+// the real service: pause, resume, then stop, whose analysis pass runs as
+// a background job and ends with the crawl complete.
+func TestPauseResumeStop(t *testing.T) {
+	site := fixturesite.NewServer(t, &fixturesite.Options{GeneratedPages: 400})
+	dataDir := t.TempDir()
+	svc := service.New(service.Options{DataDir: dataDir, ProfileDir: t.TempDir()})
+	rec := &recorder{}
+	a, err := New(Options{Service: svc, Emitter: rec, StatePath: filepath.Join(t.TempDir(), "state.json"), DataDir: dataDir})
+	require.NoError(t, err)
+	a.Startup(t.Context())
+	t.Cleanup(func() { _ = a.Shutdown(context.Background()) })
+	crawls := NewCrawlAPI(a)
+
+	c := config.Default()
+	c.StartURL = site.URL + "/gen/0"
+	c.Filters.Include = []string{"/gen/"}
+	c.Speed.MaxURLsPerSecond = 100
+	st, err := crawls.Start(t.Context(), c)
+	require.NoError(t, err)
+	id := st.ID
+	sawState := func(s service.State) func() bool {
+		return func() bool {
+			for _, e := range rec.named(EventCrawlState) {
+				if payload[StateChange](t, e).To == s {
+					return true
+				}
+			}
+			return false
+		}
+	}
+	waitFor(t, "some pages", func() bool {
+		s, err := crawls.Status(t.Context(), id)
+		return err == nil && s.Counters.Done >= 20
+	})
+	require.NoError(t, crawls.Pause(t.Context(), id))
+	waitFor(t, "paused", sawState(service.StatePaused))
+	paused, err := crawls.Status(t.Context(), id)
+	require.NoError(t, err)
+	assert.Less(t, paused.Counters.Done, int64(400))
+
+	require.NoError(t, crawls.Resume(t.Context(), id))
+	waitFor(t, "running again", func() bool {
+		s, err := crawls.Status(t.Context(), id)
+		return err == nil && s.State == service.StateRunning && s.Counters.Done > paused.Counters.Done
+	})
+
+	job, err := crawls.Stop(t.Context(), id)
+	require.NoError(t, err)
+	var end JobProgress
+	waitFor(t, "the analysis job", func() bool {
+		for _, e := range rec.named(EventJobProgress) {
+			if p := payload[JobProgress](t, e); p.JobID == job && p.Stage != StageRunning {
+				end = p
+				return true
+			}
+		}
+		return false
+	})
+	assert.Equal(t, StageDone, end.Stage, end.Error)
+	assert.Equal(t, JobAnalysis, end.Kind)
+	waitFor(t, "complete", sawState(service.StateComplete))
+	final, err := crawls.Status(t.Context(), id)
+	require.NoError(t, err)
+	assert.Equal(t, service.StateComplete, final.State)
+	assert.Less(t, final.Counters.Done, int64(400), "stopped before the end")
 }

@@ -63,9 +63,13 @@ func (a *App) pump(ctx context.Context, ch <-chan service.Status) {
 		have, dirty  bool
 		lastData     DataChanged
 		haveData     bool
+		lastEmit     time.Time
 	)
+	// flush emits the latest status if it is news and at least one
+	// interval has passed since the last emit, so the bound holds exactly
+	// whatever the ticker does.
 	flush := func() {
-		if !dirty {
+		if !dirty || (!lastEmit.IsZero() && time.Since(lastEmit) < a.interval) {
 			return
 		}
 		dirty = false
@@ -74,6 +78,7 @@ func (a *App) pump(ctx context.Context, ch <-chan service.Status) {
 		if !latest.StartedAt.IsZero() {
 			stats.ElapsedMs = latest.UpdatedAt.Sub(latest.StartedAt).Milliseconds()
 		}
+		lastEmit = time.Now()
 		a.em.Emit(EventCrawlStats, stats)
 		if d := dataOf(latest); !haveData || d != lastData {
 			lastData, haveData = d, true
@@ -84,6 +89,17 @@ func (a *App) pump(ctx context.Context, ch <-chan service.Status) {
 		select {
 		case s, ok := <-ch:
 			if !ok {
+				// The stream ended: deliver the last status, still
+				// keeping the interval.
+				if dirty && !lastEmit.IsZero() {
+					if wait := a.interval - time.Since(lastEmit); wait > 0 {
+						select {
+						case <-time.After(wait):
+						case <-ctx.Done():
+							return
+						}
+					}
+				}
 				flush()
 				return
 			}
