@@ -116,7 +116,7 @@ export function StartScreen() {
           )}
         </section>
 
-        <footer className="mt-12 flex gap-8 font-mono text-xs text-muted">
+        <footer className="mt-12 flex gap-8 text-xs text-muted">
           <span>Version {info?.version ?? ""}</span>
           <span>{info?.licence ?? brand.licence}</span>
           <span>Everything stays on this computer</span>

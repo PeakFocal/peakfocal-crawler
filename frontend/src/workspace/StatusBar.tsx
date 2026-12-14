@@ -32,7 +32,7 @@ export function StatusBar() {
     crawl.findings_incomplete ? "Findings incomplete" : null,
   ].filter((x): x is string => x !== null);
   return (
-    <footer className="flex h-8 items-center gap-8 border-t border-border bg-surface px-4 font-mono text-xs text-muted">
+    <footer className="flex h-8 items-center gap-8 border-t border-border bg-surface px-4 text-xs text-muted">
       {items.map((t) => (
         <span key={t}>{t}</span>
       ))}
