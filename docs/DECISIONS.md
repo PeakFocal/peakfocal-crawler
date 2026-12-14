@@ -354,3 +354,9 @@ Phase 4 is split in two: this part builds the rules to about 60, the AI Readines
 - **No compatibility shim.** Nothing was released, so there is no fallback for `SITEWISE_*` variables or `.sitewise` files. Crawl files made on development machines keep working if renamed to `.peakfocal`.
 - **Earlier records stay as written.** The handoff, PRD, ADRs, phase reports and earlier entries in this file use the old name and the old paths (`cmd/sitewise`, `github.com/cnu/sitewise`). Read them as history; `docs/SITEWISE_MODELS.md` keeps its file name for the same reason.
 - **Still open.** Signing certificates, a maintainer contact address, the contact line on the bot page, and the app icon (the brand tile is in `build/brand/`).
+
+## First release candidate (14 Dec 2026)
+
+- **Unsigned installers ship.** The release publishes the macOS `.dmg` and the Windows installers unsigned, as well as the Linux packages and CLI archives. Users get the extra steps in `docs/user/install.md` (the macOS quarantine flag, the SmartScreen warning). The signing steps stay in the workflow and switch on when the secrets exist. An earlier plan to hold those installers back behind a repository variable was dropped at the owner's request.
+- **Maintainer contact.** `srini@peakfocal.com`: the `.deb` and `.rpm` maintainer field (`PACKAGE_MAINTAINER`, replacing the noreply address) and a fallback in SECURITY.md. The contact line on the bot page is the owner's.
+- **Release candidate first.** `v0.1.0-rc.1` exercises the pipeline end to end; the workflow marks a suffixed tag as a pre-release and the update check ignores pre-releases. The repository is private, so only its members see the release.

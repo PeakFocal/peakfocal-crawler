@@ -91,7 +91,7 @@ desktop:
 # runner (Linux: AppImage, .deb, .rpm and an Arch package in bin/; macOS:
 # use the release workflow's universal .dmg steps; Windows: NSIS).
 # PACKAGE_MAINTAINER names the Linux packages' maintainer.
-PACKAGE_MAINTAINER ?= PeakFocal maintainers <noreply@localhost>
+PACKAGE_MAINTAINER ?= PeakFocal maintainers <srini@peakfocal.com>
 # nfpm takes the packages' architecture from GOARCH.
 package-desktop:
 	GOARCH=$$($(GO) env GOARCH) PACKAGE_MAINTAINER="$(PACKAGE_MAINTAINER)" wails3 task package EXTRA_TAGS=$(DESKTOP_TAGS) LDFLAGS_X="$(BRAND_X)"

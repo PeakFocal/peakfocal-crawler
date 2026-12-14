@@ -8,7 +8,10 @@
 # Node 26.13.1, pnpm 12.21.0 (frontend/package.json), Wails CLI v3.1.0.
 #
 # Signing (handoff section 4: certificates not yet bought) is wired in but
-# runs only when its secrets exist, so unsigned builds work today:
+# runs only when its secrets exist, so unsigned builds work today. The
+# macOS and Windows installers are published unsigned for now (the install
+# guide says what extra steps users need) and are signed automatically once
+# the secrets below are added:
 #   macOS:   MACOS_CERTIFICATE_P12 (base64 .p12 with a Developer ID
 #            Application certificate), MACOS_CERTIFICATE_PASSWORD,
 #            MACOS_SIGNING_IDENTITY ("Developer ID Application: ...");
@@ -122,7 +125,7 @@ jobs:
       LDFLAGS_X: ${{ needs.prepare.outputs.ldflags }}
       # linuxdeploy is itself an AppImage; runners have no FUSE.
       APPIMAGE_EXTRACT_AND_RUN: "1"
-      PACKAGE_MAINTAINER: "PeakFocal maintainers <${{ github.repository_owner }}@users.noreply.github.com>"
+      PACKAGE_MAINTAINER: "PeakFocal maintainers <srini@peakfocal.com>"
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-go@v7

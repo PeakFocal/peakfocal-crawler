@@ -43,7 +43,7 @@ CI (`.github/workflows/ci.yml`) runs gofmt, vet for all three target operating s
 2. Set the version in `build/config.yml` (`info.version`) and `build/linux/nfpm/nfpm.yaml` (`version`), then run `wails3 task common:update:build-assets` and check that it kept the file association and the other edits in `build/` (or edit `build/darwin/Info.plist`, `build/windows/info.json` and `build/windows/nsis/wails_tools.nsh` by hand). The release workflow refuses a tag that does not match.
 3. Commit, then tag and push: `git tag -a v0.1.0 -m "PeakFocal v0.1.0" && git push origin v0.1.0`.
 
-The release workflow (`.github/workflows/release.yml`) builds the CLI archives, the macOS universal `.dmg`, the Windows NSIS installers (x64 and arm64), the Linux AppImage, `.deb` and `.rpm` (amd64 and arm64), and publishes them with one SHA-256 checksums file. Tags with a pre-release suffix (`v0.2.0-rc1`) make a pre-release. Signing switches on when these repository secrets exist; until then builds are unsigned:
+The release workflow (`.github/workflows/release.yml`) builds the CLI archives, the macOS universal `.dmg`, the Windows NSIS installers (x64 and arm64), the Linux AppImage, `.deb` and `.rpm` (amd64 and arm64), and publishes them with one SHA-256 checksums file. Tags with a pre-release suffix (`v0.2.0-rc1`) make a pre-release. The package maintainer is srini@peakfocal.com (`PACKAGE_MAINTAINER` in the workflow and the Makefile). Signing switches on when these repository secrets exist; until then the macOS and Windows installers are published unsigned and users need the extra steps in docs/user/install.md:
 
 | Secret | Use |
 | --- | --- |

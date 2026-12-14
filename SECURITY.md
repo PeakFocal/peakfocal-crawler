@@ -6,7 +6,7 @@ Security fixes go into the latest release. PeakFocal Crawler is at 0.1.0; there 
 
 ## Reporting a vulnerability
 
-Please do not open a public issue. Report it privately through GitHub's private vulnerability reporting on this repository (the **Security** tab, then **Report a vulnerability**). Include the version (`peakfocal version`), the platform, what an attacker can do and how to reproduce it. You should get an answer within a week; fixes are released as soon as they are ready, with credit if you want it.
+Please do not open a public issue. Report it privately through GitHub's private vulnerability reporting on this repository (the **Security** tab, then **Report a vulnerability**), or by email to srini@peakfocal.com if that is not available to you. Include the version (`peakfocal version`), the platform, what an attacker can do and how to reproduce it. You should get an answer within a week; fixes are released as soon as they are ready, with credit if you want it.
 
 ## What is in scope
 
