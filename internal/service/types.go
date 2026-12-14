@@ -6,11 +6,11 @@ import (
 	"errors"
 	"time"
 
-	"github.com/cnu/sitewise/internal/aiaccess"
-	"github.com/cnu/sitewise/internal/config"
-	"github.com/cnu/sitewise/internal/parse"
-	"github.com/cnu/sitewise/internal/query"
-	"github.com/cnu/sitewise/internal/rules"
+	"github.com/PeakFocal/peakfocal-crawler/internal/aiaccess"
+	"github.com/PeakFocal/peakfocal-crawler/internal/config"
+	"github.com/PeakFocal/peakfocal-crawler/internal/parse"
+	"github.com/PeakFocal/peakfocal-crawler/internal/query"
+	"github.com/PeakFocal/peakfocal-crawler/internal/rules"
 )
 
 // Errors every implementation returns, wrapped, so interfaces can map them

@@ -39,8 +39,8 @@ import (
 	"unicode"
 	"unicode/utf8"
 
-	"github.com/cnu/sitewise/internal/llm"
-	"github.com/cnu/sitewise/internal/markdown"
+	"github.com/PeakFocal/peakfocal-crawler/internal/llm"
+	"github.com/PeakFocal/peakfocal-crawler/internal/markdown"
 )
 
 // PromptVersion names the prompt files in prompts/<version>. A change to

@@ -7,7 +7,7 @@ import (
 	"html/template"
 	"io"
 
-	"github.com/cnu/sitewise/internal/score"
+	"github.com/PeakFocal/peakfocal-crawler/internal/score"
 )
 
 // The HTML report is one self-contained file: embedded CSS, no script, no

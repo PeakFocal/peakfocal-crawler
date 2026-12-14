@@ -16,7 +16,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/cnu/sitewise/internal/brand"
+	"github.com/PeakFocal/peakfocal-crawler/internal/brand"
 )
 
 func TestCheckUpdate(t *testing.T) {

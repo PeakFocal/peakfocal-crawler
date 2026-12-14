@@ -19,8 +19,8 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/cnu/sitewise/internal/config"
-	"github.com/cnu/sitewise/internal/render"
+	"github.com/PeakFocal/peakfocal-crawler/internal/config"
+	"github.com/PeakFocal/peakfocal-crawler/internal/render"
 )
 
 // stubRenderer "renders" by returning the raw page with its title changed.

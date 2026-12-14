@@ -17,8 +17,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/cnu/sitewise/internal/rules"
-	"github.com/cnu/sitewise/internal/score"
+	"github.com/PeakFocal/peakfocal-crawler/internal/rules"
+	"github.com/PeakFocal/peakfocal-crawler/internal/score"
 )
 
 // MaxExampleURLs is how many example URLs a finding shows.

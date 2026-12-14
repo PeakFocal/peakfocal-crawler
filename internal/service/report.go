@@ -17,13 +17,13 @@ import (
 	"strings"
 	"time"
 
-	"github.com/cnu/sitewise/internal/brand"
-	"github.com/cnu/sitewise/internal/config"
-	"github.com/cnu/sitewise/internal/export"
-	"github.com/cnu/sitewise/internal/report"
-	"github.com/cnu/sitewise/internal/rules"
-	"github.com/cnu/sitewise/internal/score"
-	"github.com/cnu/sitewise/internal/store"
+	"github.com/PeakFocal/peakfocal-crawler/internal/brand"
+	"github.com/PeakFocal/peakfocal-crawler/internal/config"
+	"github.com/PeakFocal/peakfocal-crawler/internal/export"
+	"github.com/PeakFocal/peakfocal-crawler/internal/report"
+	"github.com/PeakFocal/peakfocal-crawler/internal/rules"
+	"github.com/PeakFocal/peakfocal-crawler/internal/score"
+	"github.com/PeakFocal/peakfocal-crawler/internal/store"
 )
 
 // ScoreResult is the AI Readiness score of a crawl (internal/score).

@@ -10,8 +10,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/cnu/sitewise/internal/query"
-	"github.com/cnu/sitewise/internal/service"
+	"github.com/PeakFocal/peakfocal-crawler/internal/query"
+	"github.com/PeakFocal/peakfocal-crawler/internal/service"
 )
 
 // DataAPI reads windows of crawl data for the grid and the inspector.

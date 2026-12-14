@@ -6,8 +6,8 @@ import (
 	"context"
 	"fmt"
 
-	"github.com/cnu/sitewise/internal/brand"
-	"github.com/cnu/sitewise/internal/service"
+	"github.com/PeakFocal/peakfocal-crawler/internal/brand"
+	"github.com/PeakFocal/peakfocal-crawler/internal/service"
 )
 
 // UpdateSettings is the update-check setting (PRD question 9: the

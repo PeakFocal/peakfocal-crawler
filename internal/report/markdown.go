@@ -10,8 +10,8 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/cnu/sitewise/internal/rules"
-	"github.com/cnu/sitewise/internal/score"
+	"github.com/PeakFocal/peakfocal-crawler/internal/rules"
+	"github.com/PeakFocal/peakfocal-crawler/internal/score"
 )
 
 var mdEscaper = strings.NewReplacer("\\", "\\\\", "`", "\\`", "*", "\\*", "_", "\\_", "[", "\\[", "]", "\\]",

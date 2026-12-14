@@ -3,8 +3,8 @@
 package rules
 
 import (
-	"github.com/cnu/sitewise/internal/aiaccess"
-	"github.com/cnu/sitewise/internal/store"
+	"github.com/PeakFocal/peakfocal-crawler/internal/aiaccess"
+	"github.com/PeakFocal/peakfocal-crawler/internal/store"
 )
 
 // This file is the rule catalogue (handoff section 10): every shipped

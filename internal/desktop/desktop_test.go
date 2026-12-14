@@ -14,10 +14,10 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/cnu/sitewise/internal/brand"
-	"github.com/cnu/sitewise/internal/config"
-	"github.com/cnu/sitewise/internal/query"
-	"github.com/cnu/sitewise/internal/service"
+	"github.com/PeakFocal/peakfocal-crawler/internal/brand"
+	"github.com/PeakFocal/peakfocal-crawler/internal/config"
+	"github.com/PeakFocal/peakfocal-crawler/internal/query"
+	"github.com/PeakFocal/peakfocal-crawler/internal/service"
 )
 
 func TestNewNeedsServiceAndEmitter(t *testing.T) {

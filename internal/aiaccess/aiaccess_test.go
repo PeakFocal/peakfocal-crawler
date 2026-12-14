@@ -12,8 +12,8 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/cnu/sitewise/internal/render"
-	"github.com/cnu/sitewise/internal/robots"
+	"github.com/PeakFocal/peakfocal-crawler/internal/render"
+	"github.com/PeakFocal/peakfocal-crawler/internal/robots"
 )
 
 func TestDefaultListIsValid(t *testing.T) {

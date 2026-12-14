@@ -11,12 +11,12 @@ import (
 	"strings"
 	"time"
 
-	"github.com/cnu/sitewise/internal/config"
-	"github.com/cnu/sitewise/internal/fetch"
-	"github.com/cnu/sitewise/internal/parse"
-	"github.com/cnu/sitewise/internal/render"
-	"github.com/cnu/sitewise/internal/store"
-	"github.com/cnu/sitewise/internal/urlx"
+	"github.com/PeakFocal/peakfocal-crawler/internal/config"
+	"github.com/PeakFocal/peakfocal-crawler/internal/fetch"
+	"github.com/PeakFocal/peakfocal-crawler/internal/parse"
+	"github.com/PeakFocal/peakfocal-crawler/internal/render"
+	"github.com/PeakFocal/peakfocal-crawler/internal/store"
+	"github.com/PeakFocal/peakfocal-crawler/internal/urlx"
 )
 
 // renderJob is a fetched HTML page waiting for the browser. Its result is

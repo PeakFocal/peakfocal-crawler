@@ -36,4 +36,4 @@ formatters:
   settings:
     goimports:
       local-prefixes:
-        - github.com/cnu/sitewise
+        - github.com/PeakFocal/peakfocal-crawler

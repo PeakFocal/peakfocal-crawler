@@ -29,7 +29,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/cnu/sitewise/internal/brand"
+	"github.com/PeakFocal/peakfocal-crawler/internal/brand"
 )
 
 // Purpose groups user agents (handoff section 9: model training, AI search

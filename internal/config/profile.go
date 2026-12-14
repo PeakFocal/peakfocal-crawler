@@ -16,7 +16,7 @@ import (
 
 	"github.com/pelletier/go-toml/v2"
 
-	"github.com/cnu/sitewise/internal/brand"
+	"github.com/PeakFocal/peakfocal-crawler/internal/brand"
 )
 
 // ProfileExt is the file extension of saved profiles.

@@ -4,7 +4,7 @@
 GO        ?= go
 GOFLAGS   ?= -p=4
 LINT      ?= golangci-lint
-PKG       := github.com/cnu/sitewise
+PKG       := github.com/PeakFocal/peakfocal-crawler
 VERSION   ?= $(shell git describe --tags --always --dirty 2>/dev/null || echo dev)
 COMMIT    ?= $(shell git rev-parse --short HEAD 2>/dev/null)
 DATE      ?= $(shell date -u +%Y-%m-%dT%H:%M:%SZ)
@@ -22,7 +22,7 @@ export GOFLAGS
 all: fmt vet lint test
 
 build:
-	CGO_ENABLED=0 $(GO) build -trimpath -ldflags '$(LDFLAGS)' -o bin/sitewise ./cmd/sitewise
+	CGO_ENABLED=0 $(GO) build -trimpath -ldflags '$(LDFLAGS)' -o bin/sitewise ./cmd/peakfocal
 
 test:
 	CGO_ENABLED=0 $(GO) test ./...
@@ -30,7 +30,7 @@ test:
 # Rendering tests need a Chrome, Chromium or Edge binary (SITEWISE_BROWSER
 # overrides discovery).
 test-chrome:
-	CGO_ENABLED=0 $(GO) test -tags chrome -count=1 -p=1 ./internal/render/... ./internal/crawl/... ./cmd/sitewise/...
+	CGO_ENABLED=0 $(GO) test -tags chrome -count=1 -p=1 ./internal/render/... ./internal/crawl/... ./cmd/peakfocal/...
 
 lint:
 	$(LINT) run ./...
@@ -59,7 +59,7 @@ cross:
 	@for t in $(TARGETS); do \
 		os=$${t%/*}; arch=$${t#*/}; ext=; [ $$os = windows ] && ext=.exe; \
 		echo "build $$os/$$arch"; \
-		CGO_ENABLED=0 GOOS=$$os GOARCH=$$arch $(GO) build -trimpath -ldflags '$(LDFLAGS)' -o dist/sitewise-$$os-$$arch$$ext ./cmd/sitewise || exit 1; \
+		CGO_ENABLED=0 GOOS=$$os GOARCH=$$arch $(GO) build -trimpath -ldflags '$(LDFLAGS)' -o dist/sitewise-$$os-$$arch$$ext ./cmd/peakfocal || exit 1; \
 		CGO_ENABLED=0 GOOS=$$os GOARCH=$$arch $(GO) build ./... || exit 1; \
 	done
 

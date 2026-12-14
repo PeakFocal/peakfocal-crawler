@@ -12,9 +12,9 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/cnu/sitewise/internal/aiaccess"
-	"github.com/cnu/sitewise/internal/config"
-	"github.com/cnu/sitewise/internal/store"
+	"github.com/PeakFocal/peakfocal-crawler/internal/aiaccess"
+	"github.com/PeakFocal/peakfocal-crawler/internal/config"
+	"github.com/PeakFocal/peakfocal-crawler/internal/store"
 )
 
 // fakeData is a hand-built crawl for the site rules.

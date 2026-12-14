@@ -6,7 +6,7 @@ import (
 	"context"
 	"time"
 
-	"github.com/cnu/sitewise/internal/service"
+	"github.com/PeakFocal/peakfocal-crawler/internal/service"
 )
 
 // watch starts the event pump of one crawl, unless one runs already. It

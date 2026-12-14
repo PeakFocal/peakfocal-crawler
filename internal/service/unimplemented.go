@@ -6,8 +6,8 @@ import (
 	"context"
 	"fmt"
 
-	"github.com/cnu/sitewise/internal/config"
-	"github.com/cnu/sitewise/internal/query"
+	"github.com/PeakFocal/peakfocal-crawler/internal/config"
+	"github.com/PeakFocal/peakfocal-crawler/internal/query"
 )
 
 // Unimplemented satisfies Service and returns ErrNotImplemented from every

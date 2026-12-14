@@ -7,7 +7,7 @@ import (
 	"math"
 	"slices"
 
-	"github.com/cnu/sitewise/internal/rules"
+	"github.com/PeakFocal/peakfocal-crawler/internal/rules"
 )
 
 // Facts are what the crawl file says about which checks could run. The

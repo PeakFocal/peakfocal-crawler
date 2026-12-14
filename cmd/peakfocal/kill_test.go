@@ -19,7 +19,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/cnu/sitewise/internal/query"
+	"github.com/PeakFocal/peakfocal-crawler/internal/query"
 )
 
 func buildBinary(t *testing.T, dir, pkg, name string) string {
@@ -47,8 +47,8 @@ func TestKillAndResume(t *testing.T) {
 		t.Skip("builds and runs the binaries")
 	}
 	bin := t.TempDir()
-	cli := buildBinary(t, bin, "github.com/cnu/sitewise/cmd/sitewise", "sitewise")
-	fix := buildBinary(t, bin, "github.com/cnu/sitewise/cmd/fixture", "fixture")
+	cli := buildBinary(t, bin, "github.com/PeakFocal/peakfocal-crawler/cmd/peakfocal", "sitewise")
+	fix := buildBinary(t, bin, "github.com/PeakFocal/peakfocal-crawler/cmd/fixture", "fixture")
 	const pages = 3000
 	const rate = 300.0
 

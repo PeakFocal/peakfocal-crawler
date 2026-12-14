@@ -5,7 +5,7 @@ package aiaccess
 import (
 	"strings"
 
-	"github.com/cnu/sitewise/internal/render"
+	"github.com/PeakFocal/peakfocal-crawler/internal/render"
 )
 
 // Accessibility-tree checks (handoff section 9, G7). Browsing agents find

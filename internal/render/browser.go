@@ -11,7 +11,7 @@ import (
 	"path/filepath"
 	"strings"
 
-	"github.com/cnu/sitewise/internal/brand"
+	"github.com/PeakFocal/peakfocal-crawler/internal/brand"
 )
 
 // EnvBrowser names the environment variable that overrides browser

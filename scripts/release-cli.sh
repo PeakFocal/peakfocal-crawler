@@ -20,7 +20,7 @@ export TZ=UTC
 
 cd "$(dirname "$0")/.."
 
-PKG=github.com/cnu/sitewise
+PKG=github.com/PeakFocal/peakfocal-crawler
 BIN=sitewise
 VERSION="${1:-$(git describe --tags --always --dirty 2>/dev/null || echo dev)}"
 OUT="${2:-dist/release}"
@@ -53,7 +53,7 @@ for t in $TARGETS; do
 	mkdir -p "$dir"
 	echo "build $os/$arch" >&2
 	CGO_ENABLED=0 GOOS="$os" GOARCH="$arch" go build -trimpath -buildvcs=false \
-		-ldflags "$LDFLAGS" -o "$dir/$BIN$ext" ./cmd/sitewise
+		-ldflags "$LDFLAGS" -o "$dir/$BIN$ext" ./cmd/peakfocal
 	cp LICENSE README.md CHANGELOG.md "$dir/"
 	# Fixed timestamps and owners make the archives reproducible.
 	find "$dir" -exec touch -h -d "@$SOURCE_DATE_EPOCH" {} +

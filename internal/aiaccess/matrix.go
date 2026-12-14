@@ -9,7 +9,7 @@ import (
 	"sort"
 	"strings"
 
-	"github.com/cnu/sitewise/internal/robots"
+	"github.com/PeakFocal/peakfocal-crawler/internal/robots"
 )
 
 // AgentAccess is what one origin's robots.txt says to one user agent.

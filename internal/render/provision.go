@@ -20,7 +20,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/cnu/sitewise/internal/brand"
+	"github.com/PeakFocal/peakfocal-crawler/internal/brand"
 )
 
 // CfTEndpoint is the Chrome for Testing JSON API listing the last known

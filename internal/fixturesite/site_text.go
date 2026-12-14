@@ -2,7 +2,7 @@
 
 package fixturesite
 
-import "github.com/cnu/sitewise/internal/brand"
+import "github.com/PeakFocal/peakfocal-crawler/internal/brand"
 
 // homeBody links to every case, and includes link forms a URL normaliser
 // must handle.

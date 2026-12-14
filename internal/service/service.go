@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 
 // Package service is the only API the interfaces call (handoff section 11,
-// ADR 0008). The CLI (cmd/sitewise), the MCP server (internal/mcp) and the
+// ADR 0008). The CLI (cmd/peakfocal), the MCP server (internal/mcp) and the
 // desktop app (internal/desktop) depend on Service and the types in this
 // package; none of them contains crawl or analysis logic.
 //
@@ -16,8 +16,8 @@ package service
 import (
 	"context"
 
-	"github.com/cnu/sitewise/internal/config"
-	"github.com/cnu/sitewise/internal/query"
+	"github.com/PeakFocal/peakfocal-crawler/internal/config"
+	"github.com/PeakFocal/peakfocal-crawler/internal/query"
 )
 
 // Service is the whole application surface, grouped as in

@@ -10,7 +10,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/cnu/sitewise/internal/query"
+	"github.com/PeakFocal/peakfocal-crawler/internal/query"
 )
 
 func p[T any](v T) *T { return &v }

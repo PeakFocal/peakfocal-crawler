@@ -10,8 +10,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/cnu/sitewise/internal/config"
-	"github.com/cnu/sitewise/internal/service"
+	"github.com/PeakFocal/peakfocal-crawler/internal/config"
+	"github.com/PeakFocal/peakfocal-crawler/internal/service"
 )
 
 // CrawlAPI is the crawl lifecycle the interface calls: start, open,

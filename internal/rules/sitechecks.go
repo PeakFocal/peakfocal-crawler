@@ -11,7 +11,7 @@ import (
 
 	"golang.org/x/text/language"
 
-	"github.com/cnu/sitewise/internal/store"
+	"github.com/PeakFocal/peakfocal-crawler/internal/store"
 )
 
 // Site checks run in the analysis pass, after the steps whose results

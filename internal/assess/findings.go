@@ -5,7 +5,7 @@ package assess
 import (
 	"fmt"
 
-	"github.com/cnu/sitewise/internal/rules"
+	"github.com/PeakFocal/peakfocal-crawler/internal/rules"
 )
 
 // Rationale pages behind the assessments' criteria, fetched on 22 Nov

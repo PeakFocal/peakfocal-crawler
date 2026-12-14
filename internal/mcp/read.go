@@ -9,8 +9,8 @@ import (
 	"github.com/google/jsonschema-go/jsonschema"
 	sdk "github.com/modelcontextprotocol/go-sdk/mcp"
 
-	"github.com/cnu/sitewise/internal/query"
-	"github.com/cnu/sitewise/internal/service"
+	"github.com/PeakFocal/peakfocal-crawler/internal/query"
+	"github.com/PeakFocal/peakfocal-crawler/internal/service"
 )
 
 // Window defaults of the read tools: smaller than the CLI's, because an

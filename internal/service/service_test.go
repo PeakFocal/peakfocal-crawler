@@ -9,7 +9,7 @@ import (
 
 	"github.com/stretchr/testify/require"
 
-	"github.com/cnu/sitewise/internal/config"
+	"github.com/PeakFocal/peakfocal-crawler/internal/config"
 )
 
 func TestStateMachine(t *testing.T) {

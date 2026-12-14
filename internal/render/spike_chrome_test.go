@@ -15,7 +15,7 @@ import (
 	"github.com/chromedp/chromedp"
 	"github.com/stretchr/testify/require"
 
-	"github.com/cnu/sitewise/internal/fixturesite"
+	"github.com/PeakFocal/peakfocal-crawler/internal/fixturesite"
 )
 
 // TestSpikeRenderAndExit is the Phase 0 chromedp spike: launch the

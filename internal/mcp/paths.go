@@ -12,8 +12,8 @@ import (
 	"regexp"
 	"strings"
 
-	"github.com/cnu/sitewise/internal/brand"
-	"github.com/cnu/sitewise/internal/service"
+	"github.com/PeakFocal/peakfocal-crawler/internal/brand"
+	"github.com/PeakFocal/peakfocal-crawler/internal/service"
 )
 
 // nameRE is the shape of a crawl ID and of an export file name: a plain

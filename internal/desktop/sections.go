@@ -5,7 +5,7 @@ package desktop
 import (
 	"slices"
 
-	"github.com/cnu/sitewise/internal/query"
+	"github.com/PeakFocal/peakfocal-crawler/internal/query"
 )
 
 // Section groups.

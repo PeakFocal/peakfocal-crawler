@@ -12,7 +12,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/cnu/sitewise/internal/rules"
+	"github.com/PeakFocal/peakfocal-crawler/internal/rules"
 )
 
 var update = flag.Bool("update", false, "rewrite docs/RUBRIC.md")

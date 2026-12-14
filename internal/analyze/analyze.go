@@ -25,10 +25,10 @@ import (
 	"slices"
 	"time"
 
-	"github.com/cnu/sitewise/internal/config"
-	"github.com/cnu/sitewise/internal/parse"
-	"github.com/cnu/sitewise/internal/rules"
-	"github.com/cnu/sitewise/internal/store"
+	"github.com/PeakFocal/peakfocal-crawler/internal/config"
+	"github.com/PeakFocal/peakfocal-crawler/internal/parse"
+	"github.com/PeakFocal/peakfocal-crawler/internal/rules"
+	"github.com/PeakFocal/peakfocal-crawler/internal/store"
 )
 
 // Run runs the whole analysis pass on a crawl file. The writer must be

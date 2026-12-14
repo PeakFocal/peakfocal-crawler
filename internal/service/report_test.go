@@ -14,10 +14,10 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/cnu/sitewise/internal/aiaccess"
-	"github.com/cnu/sitewise/internal/config"
-	"github.com/cnu/sitewise/internal/fixturesite"
-	"github.com/cnu/sitewise/internal/render"
+	"github.com/PeakFocal/peakfocal-crawler/internal/aiaccess"
+	"github.com/PeakFocal/peakfocal-crawler/internal/config"
+	"github.com/PeakFocal/peakfocal-crawler/internal/fixturesite"
+	"github.com/PeakFocal/peakfocal-crawler/internal/render"
 )
 
 var fixedTime = time.Date(2026, 11, 22, 12, 0, 0, 0, time.UTC)

@@ -11,10 +11,10 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/cnu/sitewise/internal/config"
-	"github.com/cnu/sitewise/internal/query"
-	"github.com/cnu/sitewise/internal/rules"
-	"github.com/cnu/sitewise/internal/store"
+	"github.com/PeakFocal/peakfocal-crawler/internal/config"
+	"github.com/PeakFocal/peakfocal-crawler/internal/query"
+	"github.com/PeakFocal/peakfocal-crawler/internal/rules"
+	"github.com/PeakFocal/peakfocal-crawler/internal/store"
 )
 
 // RulesRequest changes a crawl's rule settings before its rules run again.

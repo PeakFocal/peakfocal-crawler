@@ -12,7 +12,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/cnu/sitewise/internal/fixturesite"
+	"github.com/PeakFocal/peakfocal-crawler/internal/fixturesite"
 )
 
 // TestMCPRenderedRepresentations: over the real binary with a real
@@ -20,7 +20,7 @@ import (
 // content, and closing the client leaves no browser process, also while a
 // rendering crawl is running.
 func TestMCPRenderedRepresentations(t *testing.T) {
-	bin := buildBinary(t, t.TempDir(), "github.com/cnu/sitewise/cmd/sitewise", "sitewise")
+	bin := buildBinary(t, t.TempDir(), "github.com/PeakFocal/peakfocal-crawler/cmd/peakfocal", "sitewise")
 	site := fixturesite.NewServer(t, &fixturesite.Options{GeneratedPages: 200})
 	tmp := t.TempDir()
 	c := startMCP(t, bin, []string{"TMPDIR=" + tmp}, "--data-dir", t.TempDir(), "--network-policy", "local")

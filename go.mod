@@ -1,4 +1,4 @@
-module github.com/cnu/sitewise
+module github.com/PeakFocal/peakfocal-crawler
 
 go 1.27
 

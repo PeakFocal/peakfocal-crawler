@@ -9,7 +9,7 @@ import (
 )
 
 // Module is the module path of this repository.
-const Module = "github.com/cnu/sitewise"
+const Module = "github.com/PeakFocal/peakfocal-crawler"
 
 // SPDXHeader is the first line every Go source file must carry.
 const SPDXHeader = "// SPDX-License-Identifier: Apache-2.0"
@@ -39,13 +39,13 @@ func under(dir, prefix string) bool {
 
 // isInterface reports whether dir holds an interface package.
 func isInterface(dir string) bool {
-	return dir == "." || under(dir, "cmd/sitewise") || under(dir, "internal/mcp") || under(dir, "internal/desktop")
+	return dir == "." || under(dir, "cmd/peakfocal") || under(dir, "internal/mcp") || under(dir, "internal/desktop")
 }
 
 // interfaceRoot returns the interface package that dir belongs to, or ""
 // for the root main package and non-interface directories.
 func interfaceRoot(dir string) string {
-	for _, r := range []string{"cmd/sitewise", "internal/mcp", "internal/desktop"} {
+	for _, r := range []string{"cmd/peakfocal", "internal/mcp", "internal/desktop"} {
 		if under(dir, r) {
 			return r
 		}
@@ -98,7 +98,7 @@ func Check(f File) []string {
 			fixture := f.isTest() && (under(rel, "internal/fixturesite") || under(rel, "internal/llm/llmtest"))
 			// The CLI starts the MCP server ("sitewise mcp"), and the
 			// desktop main starts the Wails services.
-			wiring := (under(f.Dir, "cmd/sitewise") && under(rel, "internal/mcp")) ||
+			wiring := (under(f.Dir, "cmd/peakfocal") && under(rel, "internal/mcp")) ||
 				(f.Dir == "." && under(rel, "internal/desktop"))
 			if !own && !interfaceAllowed(rel) && !fixture && !wiring {
 				bad("interface package imports %s; interfaces call internal/service only", rel)
@@ -118,7 +118,7 @@ func Check(f File) []string {
 	}
 	if !f.isTest() && !under(f.Dir, "internal/brand") && !under(f.Dir, "internal/archtest") {
 		for _, s := range f.Strings {
-			s2 := strings.ReplaceAll(strings.ReplaceAll(s, Module, ""), "cmd/sitewise", "")
+			s2 := strings.ReplaceAll(strings.ReplaceAll(s, Module, ""), "cmd/peakfocal", "")
 			if strings.Contains(strings.ToLower(s2), "sitewise") {
 				bad("string literal %q names the product; use internal/brand", s)
 			}

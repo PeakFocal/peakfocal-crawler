@@ -37,9 +37,9 @@ const (
 
 // Build information, set at link time:
 //
-//	go build -ldflags "-X github.com/cnu/sitewise/internal/brand.Version=v1.2.3 \
-//	  -X github.com/cnu/sitewise/internal/brand.Commit=abc123 \
-//	  -X github.com/cnu/sitewise/internal/brand.Date=2026-11-22T00:00:00Z"
+//	go build -ldflags "-X github.com/PeakFocal/peakfocal-crawler/internal/brand.Version=v1.2.3 \
+//	  -X github.com/PeakFocal/peakfocal-crawler/internal/brand.Commit=abc123 \
+//	  -X github.com/PeakFocal/peakfocal-crawler/internal/brand.Date=2026-11-22T00:00:00Z"
 //
 // These are the only package-level variables in the module that are not
 // constants, and only the linker writes them.

@@ -2,7 +2,7 @@
 // A fake Api for component and store tests: answers come from the
 // handlers below, every call is recorded, events are fired by hand.
 
-import { Category, Kind, Severity } from "../../bindings/github.com/cnu/sitewise/internal/rules/models";
+import { Category, Kind, Severity } from "../../bindings/github.com/PeakFocal/peakfocal-crawler/internal/rules/models";
 import type { Api } from "../api/api";
 import type {
   AIAccessReport,

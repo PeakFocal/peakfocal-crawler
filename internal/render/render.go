@@ -9,7 +9,7 @@ import (
 	"net/url"
 	"time"
 
-	"github.com/cnu/sitewise/internal/netpolicy"
+	"github.com/PeakFocal/peakfocal-crawler/internal/netpolicy"
 )
 
 // Statuses of a render (render_diag.status).

@@ -15,9 +15,9 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/cnu/sitewise/internal/brand"
-	"github.com/cnu/sitewise/internal/fixturesite"
-	"github.com/cnu/sitewise/internal/service"
+	"github.com/PeakFocal/peakfocal-crawler/internal/brand"
+	"github.com/PeakFocal/peakfocal-crawler/internal/fixturesite"
+	"github.com/PeakFocal/peakfocal-crawler/internal/service"
 )
 
 // mcpClient is an external agent: the real binary run as "mcp" over
@@ -94,7 +94,7 @@ func TestMCPOverStdio(t *testing.T) {
 	if testing.Short() {
 		t.Skip("builds and runs the binary")
 	}
-	bin := buildBinary(t, t.TempDir(), "github.com/cnu/sitewise/cmd/sitewise", "sitewise")
+	bin := buildBinary(t, t.TempDir(), "github.com/PeakFocal/peakfocal-crawler/cmd/peakfocal", "sitewise")
 	site := fixturesite.NewServer(t, &fixturesite.Options{SlowDelay: 50 * time.Millisecond, HangDelay: 200 * time.Millisecond,
 		OversizeBytes: 300 << 10, GeneratedPages: 10})
 	data := t.TempDir()
@@ -152,7 +152,7 @@ func TestMCPStrictByDefault(t *testing.T) {
 	if testing.Short() {
 		t.Skip("builds and runs the binary")
 	}
-	bin := buildBinary(t, t.TempDir(), "github.com/cnu/sitewise/cmd/sitewise", "sitewise")
+	bin := buildBinary(t, t.TempDir(), "github.com/PeakFocal/peakfocal-crawler/cmd/peakfocal", "sitewise")
 	site := fixturesite.NewServer(t, nil)
 	data := t.TempDir()
 	c := startMCP(t, bin, []string{brand.EnvPrefix + "DATA_DIR=" + data})

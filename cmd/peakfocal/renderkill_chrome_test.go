@@ -20,7 +20,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/cnu/sitewise/internal/brand"
+	"github.com/PeakFocal/peakfocal-crawler/internal/brand"
 )
 
 // processesWith lists processes whose command line contains marker, from
@@ -106,8 +106,8 @@ func waitGone(t *testing.T, marker string, within time.Duration) {
 // and an interrupt (Ctrl-C) closes the browser too.
 func TestNoBrowserSurvivesTheCLI(t *testing.T) {
 	bin := t.TempDir()
-	cli := buildBinary(t, bin, "github.com/cnu/sitewise/cmd/sitewise", "sitewise")
-	fix := buildBinary(t, bin, "github.com/cnu/sitewise/cmd/fixture", "fixture")
+	cli := buildBinary(t, bin, "github.com/PeakFocal/peakfocal-crawler/cmd/peakfocal", "sitewise")
+	fix := buildBinary(t, bin, "github.com/PeakFocal/peakfocal-crawler/cmd/fixture", "fixture")
 	fixCmd := exec.CommandContext(t.Context(), fix, "-addr", "127.0.0.1:0", "-external-addr", "127.0.0.1:0", "-generated", "40")
 	fixOut, err := fixCmd.StdoutPipe()
 	require.NoError(t, err)

@@ -14,8 +14,8 @@ import (
 	"sync"
 	"time"
 
-	"github.com/cnu/sitewise/internal/brand"
-	"github.com/cnu/sitewise/internal/service"
+	"github.com/PeakFocal/peakfocal-crawler/internal/brand"
+	"github.com/PeakFocal/peakfocal-crawler/internal/service"
 )
 
 // Event names. The interface subscribes to them; payloads are the types

@@ -5,7 +5,7 @@
 //
 //   - Only internal/desktop and the root main package import Wails.
 //   - Only internal/store imports database/sql or an SQLite driver.
-//   - Interface packages (cmd/sitewise, internal/mcp, internal/desktop and
+//   - Interface packages (cmd/peakfocal, internal/mcp, internal/desktop and
 //     the root main package) import only internal/service and the leaf
 //     packages internal/brand, internal/config and internal/query.
 //   - Core packages never import the service layer or an interface.

@@ -14,7 +14,7 @@ vars:
   # Extra -X linker flags for production builds: the version, commit, date
   # and update address in internal/brand. The Makefile's package-desktop
   # target and the release workflow pass them, e.g.
-  #   wails3 task linux:package LDFLAGS_X="-X github.com/cnu/sitewise/internal/brand.Version=v0.1.0"
+  #   wails3 task linux:package LDFLAGS_X="-X github.com/PeakFocal/peakfocal-crawler/internal/brand.Version=v0.1.0"
   LDFLAGS_X: '{{.LDFLAGS_X | default ""}}'
   # Target OS for build/package/run. Defaults to the host OS, and is overridden
   # by `wails3 build GOOS=...` (or the GOOS env var) for cross-compilation. The

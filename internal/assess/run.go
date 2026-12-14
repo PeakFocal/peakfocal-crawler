@@ -15,7 +15,7 @@ import (
 	"time"
 	"unicode/utf8"
 
-	"github.com/cnu/sitewise/internal/llm"
+	"github.com/PeakFocal/peakfocal-crawler/internal/llm"
 )
 
 // Kind is one of the three assessments.

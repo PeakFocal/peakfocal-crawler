@@ -14,8 +14,8 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/cnu/sitewise/internal/llm"
-	"github.com/cnu/sitewise/internal/rules"
+	"github.com/PeakFocal/peakfocal-crawler/internal/llm"
+	"github.com/PeakFocal/peakfocal-crawler/internal/rules"
 )
 
 func prompts(t *testing.T) *Prompts {

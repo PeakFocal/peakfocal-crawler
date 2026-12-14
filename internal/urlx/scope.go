@@ -9,7 +9,7 @@ import (
 
 	"golang.org/x/net/publicsuffix"
 
-	"github.com/cnu/sitewise/internal/config"
+	"github.com/PeakFocal/peakfocal-crawler/internal/config"
 )
 
 // Scope decides which URLs are internal to a crawl (handoff section 7,

@@ -17,15 +17,15 @@ import (
 	"time"
 	"unicode/utf8"
 
-	"github.com/cnu/sitewise/internal/aiaccess"
-	"github.com/cnu/sitewise/internal/config"
-	"github.com/cnu/sitewise/internal/fetch"
-	"github.com/cnu/sitewise/internal/markdown"
-	"github.com/cnu/sitewise/internal/parse"
-	"github.com/cnu/sitewise/internal/render"
-	"github.com/cnu/sitewise/internal/robots"
-	"github.com/cnu/sitewise/internal/store"
-	"github.com/cnu/sitewise/internal/urlx"
+	"github.com/PeakFocal/peakfocal-crawler/internal/aiaccess"
+	"github.com/PeakFocal/peakfocal-crawler/internal/config"
+	"github.com/PeakFocal/peakfocal-crawler/internal/fetch"
+	"github.com/PeakFocal/peakfocal-crawler/internal/markdown"
+	"github.com/PeakFocal/peakfocal-crawler/internal/parse"
+	"github.com/PeakFocal/peakfocal-crawler/internal/render"
+	"github.com/PeakFocal/peakfocal-crawler/internal/robots"
+	"github.com/PeakFocal/peakfocal-crawler/internal/store"
+	"github.com/PeakFocal/peakfocal-crawler/internal/urlx"
 )
 
 // ViaLLMsTxt: a URL listed in the start host's /llms.txt (G10).

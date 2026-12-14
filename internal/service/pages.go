@@ -12,11 +12,11 @@ import (
 
 	"github.com/klauspost/compress/zstd"
 
-	"github.com/cnu/sitewise/internal/config"
-	"github.com/cnu/sitewise/internal/parse"
-	"github.com/cnu/sitewise/internal/query"
-	"github.com/cnu/sitewise/internal/store"
-	"github.com/cnu/sitewise/internal/urlx"
+	"github.com/PeakFocal/peakfocal-crawler/internal/config"
+	"github.com/PeakFocal/peakfocal-crawler/internal/parse"
+	"github.com/PeakFocal/peakfocal-crawler/internal/query"
+	"github.com/PeakFocal/peakfocal-crawler/internal/store"
+	"github.com/PeakFocal/peakfocal-crawler/internal/urlx"
 )
 
 // lookup finds a URL's row; the URL is normalised first so callers may

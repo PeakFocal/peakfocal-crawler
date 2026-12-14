@@ -10,7 +10,7 @@ import (
 	"fmt"
 	"os"
 
-	"github.com/cnu/sitewise/internal/desktop"
+	"github.com/PeakFocal/peakfocal-crawler/internal/desktop"
 )
 
 func main() {

@@ -38,8 +38,8 @@ import (
 	"golang.org/x/net/html/charset"
 	"golang.org/x/net/publicsuffix"
 
-	"github.com/cnu/sitewise/internal/netpolicy"
-	"github.com/cnu/sitewise/internal/urlx"
+	"github.com/PeakFocal/peakfocal-crawler/internal/netpolicy"
+	"github.com/PeakFocal/peakfocal-crawler/internal/urlx"
 )
 
 // Defaults (handoff section 12).

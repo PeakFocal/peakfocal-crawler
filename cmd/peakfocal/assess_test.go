@@ -17,10 +17,10 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/cnu/sitewise/internal/fixturesite"
-	"github.com/cnu/sitewise/internal/llm/llmtest"
-	"github.com/cnu/sitewise/internal/query"
-	"github.com/cnu/sitewise/internal/service"
+	"github.com/PeakFocal/peakfocal-crawler/internal/fixturesite"
+	"github.com/PeakFocal/peakfocal-crawler/internal/llm/llmtest"
+	"github.com/PeakFocal/peakfocal-crawler/internal/query"
+	"github.com/PeakFocal/peakfocal-crawler/internal/service"
 )
 
 const cliFakeKey = "sk-ant-cli-fake-0123456789"

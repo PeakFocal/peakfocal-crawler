@@ -21,7 +21,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/cnu/sitewise/internal/brand"
+	"github.com/PeakFocal/peakfocal-crawler/internal/brand"
 )
 
 // ErrInvalid wraps every validation error.

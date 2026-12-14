@@ -9,7 +9,7 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/cnu/sitewise/internal/query"
+	"github.com/PeakFocal/peakfocal-crawler/internal/query"
 )
 
 // viewDef maps a view's public field names to SQL. Only these strings

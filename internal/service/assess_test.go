@@ -16,8 +16,8 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/cnu/sitewise/internal/llm"
-	"github.com/cnu/sitewise/internal/llm/llmtest"
+	"github.com/PeakFocal/peakfocal-crawler/internal/llm"
+	"github.com/PeakFocal/peakfocal-crawler/internal/llm/llmtest"
 )
 
 const fakeKey = "sk-ant-fake-key-0123456789"

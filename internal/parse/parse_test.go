@@ -14,7 +14,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/cnu/sitewise/internal/fixturesite"
+	"github.com/PeakFocal/peakfocal-crawler/internal/fixturesite"
 )
 
 func mustParse(t *testing.T, base, doc string) *PageData {

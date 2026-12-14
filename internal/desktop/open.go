@@ -8,7 +8,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/cnu/sitewise/internal/brand"
+	"github.com/PeakFocal/peakfocal-crawler/internal/brand"
 )
 
 // AppID identifies the app to the operating system (single-instance

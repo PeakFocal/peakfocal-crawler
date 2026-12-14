@@ -19,7 +19,7 @@ import (
 	"os/signal"
 	"syscall"
 
-	"github.com/cnu/sitewise/internal/fixturesite"
+	"github.com/PeakFocal/peakfocal-crawler/internal/fixturesite"
 )
 
 func main() {

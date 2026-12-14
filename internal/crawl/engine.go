@@ -25,15 +25,15 @@ import (
 	"github.com/klauspost/compress/zstd"
 	"golang.org/x/time/rate"
 
-	"github.com/cnu/sitewise/internal/analyze"
-	"github.com/cnu/sitewise/internal/config"
-	"github.com/cnu/sitewise/internal/fetch"
-	"github.com/cnu/sitewise/internal/netpolicy"
-	"github.com/cnu/sitewise/internal/render"
-	"github.com/cnu/sitewise/internal/robots"
-	"github.com/cnu/sitewise/internal/rules"
-	"github.com/cnu/sitewise/internal/store"
-	"github.com/cnu/sitewise/internal/urlx"
+	"github.com/PeakFocal/peakfocal-crawler/internal/analyze"
+	"github.com/PeakFocal/peakfocal-crawler/internal/config"
+	"github.com/PeakFocal/peakfocal-crawler/internal/fetch"
+	"github.com/PeakFocal/peakfocal-crawler/internal/netpolicy"
+	"github.com/PeakFocal/peakfocal-crawler/internal/render"
+	"github.com/PeakFocal/peakfocal-crawler/internal/robots"
+	"github.com/PeakFocal/peakfocal-crawler/internal/rules"
+	"github.com/PeakFocal/peakfocal-crawler/internal/store"
+	"github.com/PeakFocal/peakfocal-crawler/internal/urlx"
 )
 
 // Phase is what the engine is doing, reported in Stats.

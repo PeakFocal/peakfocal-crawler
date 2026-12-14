@@ -3,12 +3,12 @@
 
 import { Clipboard, Dialogs, Events } from "@wailsio/runtime";
 import * as Ev from "../../bindings/events";
-import * as Analysis from "../../bindings/github.com/cnu/sitewise/internal/desktop/analysisapi";
-import * as Crawl from "../../bindings/github.com/cnu/sitewise/internal/desktop/crawlapi";
-import * as Data from "../../bindings/github.com/cnu/sitewise/internal/desktop/dataapi";
-import * as Exports from "../../bindings/github.com/cnu/sitewise/internal/desktop/exportapi";
-import * as Settings from "../../bindings/github.com/cnu/sitewise/internal/desktop/settingsapi";
-import type { View } from "../../bindings/github.com/cnu/sitewise/internal/query/models";
+import * as Analysis from "../../bindings/github.com/PeakFocal/peakfocal-crawler/internal/desktop/analysisapi";
+import * as Crawl from "../../bindings/github.com/PeakFocal/peakfocal-crawler/internal/desktop/crawlapi";
+import * as Data from "../../bindings/github.com/PeakFocal/peakfocal-crawler/internal/desktop/dataapi";
+import * as Exports from "../../bindings/github.com/PeakFocal/peakfocal-crawler/internal/desktop/exportapi";
+import * as Settings from "../../bindings/github.com/PeakFocal/peakfocal-crawler/internal/desktop/settingsapi";
+import type { View } from "../../bindings/github.com/PeakFocal/peakfocal-crawler/internal/query/models";
 import type { Api } from "./api";
 
 const list = async <T>(p: Promise<T[] | null>): Promise<T[]> => (await p) ?? [];

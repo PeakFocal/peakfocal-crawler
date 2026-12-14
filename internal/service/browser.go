@@ -8,7 +8,7 @@ import (
 	"fmt"
 	"runtime"
 
-	"github.com/cnu/sitewise/internal/render"
+	"github.com/PeakFocal/peakfocal-crawler/internal/render"
 )
 
 // EnvNoSandbox, when "1", runs the browser without its sandbox (CI as

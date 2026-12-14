@@ -10,11 +10,11 @@ import (
 	"net/url"
 	"strings"
 
-	"github.com/cnu/sitewise/internal/config"
-	"github.com/cnu/sitewise/internal/fetch"
-	"github.com/cnu/sitewise/internal/sitemap"
-	"github.com/cnu/sitewise/internal/store"
-	"github.com/cnu/sitewise/internal/urlx"
+	"github.com/PeakFocal/peakfocal-crawler/internal/config"
+	"github.com/PeakFocal/peakfocal-crawler/internal/fetch"
+	"github.com/PeakFocal/peakfocal-crawler/internal/sitemap"
+	"github.com/PeakFocal/peakfocal-crawler/internal/store"
+	"github.com/PeakFocal/peakfocal-crawler/internal/urlx"
 )
 
 // maxSitemapFiles bounds how many sitemap files one crawl reads.

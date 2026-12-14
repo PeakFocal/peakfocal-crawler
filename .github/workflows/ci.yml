@@ -111,7 +111,7 @@ jobs:
             echo 0 | sudo tee /proc/sys/kernel/apparmor_restrict_unprivileged_userns
           fi
       - name: Rendering tests (chrome build tag)
-        run: go test -tags chrome -count=1 -p=1 -v ./internal/render/... ./internal/crawl/... ./cmd/sitewise/...
+        run: go test -tags chrome -count=1 -p=1 -v ./internal/render/... ./internal/crawl/... ./cmd/peakfocal/...
 
   cross-compile:
     name: build ${{ matrix.goos }}/${{ matrix.goarch }}
@@ -139,7 +139,7 @@ jobs:
         run: |
           ext=""
           if [ "$GOOS" = windows ]; then ext=".exe"; fi
-          go build -trimpath -o "dist/sitewise-$GOOS-$GOARCH$ext" ./cmd/sitewise
+          go build -trimpath -o "dist/sitewise-$GOOS-$GOARCH$ext" ./cmd/peakfocal
       - name: Build every core package with CGO disabled
         run: go build ./...
       - uses: actions/upload-artifact@v7

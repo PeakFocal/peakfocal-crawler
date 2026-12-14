@@ -13,12 +13,12 @@ import (
 	"strings"
 	"time"
 
-	"github.com/cnu/sitewise/internal/aiaccess"
-	"github.com/cnu/sitewise/internal/export"
-	"github.com/cnu/sitewise/internal/markdown"
-	"github.com/cnu/sitewise/internal/query"
-	"github.com/cnu/sitewise/internal/rules"
-	"github.com/cnu/sitewise/internal/store"
+	"github.com/PeakFocal/peakfocal-crawler/internal/aiaccess"
+	"github.com/PeakFocal/peakfocal-crawler/internal/export"
+	"github.com/PeakFocal/peakfocal-crawler/internal/markdown"
+	"github.com/PeakFocal/peakfocal-crawler/internal/query"
+	"github.com/PeakFocal/peakfocal-crawler/internal/rules"
+	"github.com/PeakFocal/peakfocal-crawler/internal/store"
 )
 
 // Caps on the lists a page record carries.

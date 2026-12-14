@@ -6,9 +6,9 @@ import (
 	"context"
 	"slices"
 
-	"github.com/cnu/sitewise/internal/report"
-	"github.com/cnu/sitewise/internal/rules"
-	"github.com/cnu/sitewise/internal/store"
+	"github.com/PeakFocal/peakfocal-crawler/internal/report"
+	"github.com/PeakFocal/peakfocal-crawler/internal/rules"
+	"github.com/PeakFocal/peakfocal-crawler/internal/store"
 )
 
 // Overview is the summary a crawl opens on (internal/report.Overview): the

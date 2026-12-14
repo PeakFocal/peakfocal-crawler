@@ -3,14 +3,14 @@
 // wails3 generate bindings from internal/desktop), re-exported under
 // short names so components do not import generated paths.
 
-export type * as config from "../../bindings/github.com/cnu/sitewise/internal/config/models";
+export type * as config from "../../bindings/github.com/PeakFocal/peakfocal-crawler/internal/config/models";
 export {
   Mode,
   RenderMode,
   RobotsMode,
   Scope,
   Viewport,
-} from "../../bindings/github.com/cnu/sitewise/internal/config/models";
+} from "../../bindings/github.com/PeakFocal/peakfocal-crawler/internal/config/models";
 export type {
   ActiveProfile,
   AppInfo,
@@ -47,14 +47,14 @@ export type {
   TypeFilter,
   UpdateSettings,
   URLFinding,
-} from "../../bindings/github.com/cnu/sitewise/internal/desktop/models";
-export type { Column, Field, Sort, Window } from "../../bindings/github.com/cnu/sitewise/internal/query/models";
+} from "../../bindings/github.com/PeakFocal/peakfocal-crawler/internal/desktop/models";
+export type { Column, Field, Sort, Window } from "../../bindings/github.com/PeakFocal/peakfocal-crawler/internal/query/models";
 export type {
   DepthCount as OverviewDepth,
   Issue as OverviewIssue,
-} from "../../bindings/github.com/cnu/sitewise/internal/report/models";
-export type { Evidence } from "../../bindings/github.com/cnu/sitewise/internal/rules/models";
-export type { CategoryResult, CheckResult } from "../../bindings/github.com/cnu/sitewise/internal/score/models";
+} from "../../bindings/github.com/PeakFocal/peakfocal-crawler/internal/report/models";
+export type { Evidence } from "../../bindings/github.com/PeakFocal/peakfocal-crawler/internal/rules/models";
+export type { CategoryResult, CheckResult } from "../../bindings/github.com/PeakFocal/peakfocal-crawler/internal/score/models";
 export type {
   AIAccessFlag,
   AIAccessReport,
@@ -81,10 +81,10 @@ export type {
   UpdateInfo,
   UsageConflict,
   UsageSignal,
-} from "../../bindings/github.com/cnu/sitewise/internal/service/models";
+} from "../../bindings/github.com/PeakFocal/peakfocal-crawler/internal/service/models";
 export {
   ExportFormat,
   LinkDirection,
   Representation,
   State,
-} from "../../bindings/github.com/cnu/sitewise/internal/service/models";
+} from "../../bindings/github.com/PeakFocal/peakfocal-crawler/internal/service/models";

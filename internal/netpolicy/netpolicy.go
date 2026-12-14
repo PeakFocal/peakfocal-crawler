@@ -31,7 +31,7 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/cnu/sitewise/internal/config"
+	"github.com/PeakFocal/peakfocal-crawler/internal/config"
 )
 
 // ErrBlocked wraps every refusal, so the crawler can record it as the

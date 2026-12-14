@@ -5,7 +5,7 @@ package report
 import (
 	"fmt"
 
-	"github.com/cnu/sitewise/internal/rules"
+	"github.com/PeakFocal/peakfocal-crawler/internal/rules"
 )
 
 // MaxTopIssues is how many issues the Overview lists to fix first.

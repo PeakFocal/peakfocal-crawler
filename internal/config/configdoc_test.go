@@ -17,7 +17,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/cnu/sitewise/internal/brand"
+	"github.com/PeakFocal/peakfocal-crawler/internal/brand"
 )
 
 var update = flag.Bool("update", false, "rewrite docs/user/configuration.md")

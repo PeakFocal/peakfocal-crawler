@@ -9,7 +9,7 @@ import (
 	"strings"
 	"sync"
 
-	"github.com/cnu/sitewise/internal/query"
+	"github.com/PeakFocal/peakfocal-crawler/internal/query"
 )
 
 // Windows of a large crawl file (docs/BENCHMARKS.md has the numbers).

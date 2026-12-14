@@ -101,7 +101,7 @@ Handoff section 1 tells Claude Code to write the PRD, `ARCHITECTURE.md`, ADRs, `
 
 ## Open before Phase 0 (owner decisions)
 
-- Where the repository lives and its GitHub org; the Go module path (default `github.com/cnu/sitewise`). PRD section 12 question 3 needs an answer first.
+- Where the repository lives and its GitHub org; the Go module path (default `github.com/PeakFocal/peakfocal-crawler`). PRD section 12 question 3 needs an answer first.
 - Register `sitewise.tools`; trademark and name checks are still open.
 - Approve or reject the PRD's three **Proposed** features (F10, F11, F12), the `diff` command and `--fail-on` placement.
 - Answers to the other PRD section 12 questions can wait for the phase they affect.

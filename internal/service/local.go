@@ -20,14 +20,14 @@ import (
 	"sync"
 	"time"
 
-	"github.com/cnu/sitewise/internal/analyze"
-	"github.com/cnu/sitewise/internal/brand"
-	"github.com/cnu/sitewise/internal/config"
-	"github.com/cnu/sitewise/internal/crawl"
-	"github.com/cnu/sitewise/internal/export"
-	"github.com/cnu/sitewise/internal/netpolicy"
-	"github.com/cnu/sitewise/internal/query"
-	"github.com/cnu/sitewise/internal/store"
+	"github.com/PeakFocal/peakfocal-crawler/internal/analyze"
+	"github.com/PeakFocal/peakfocal-crawler/internal/brand"
+	"github.com/PeakFocal/peakfocal-crawler/internal/config"
+	"github.com/PeakFocal/peakfocal-crawler/internal/crawl"
+	"github.com/PeakFocal/peakfocal-crawler/internal/export"
+	"github.com/PeakFocal/peakfocal-crawler/internal/netpolicy"
+	"github.com/PeakFocal/peakfocal-crawler/internal/query"
+	"github.com/PeakFocal/peakfocal-crawler/internal/store"
 )
 
 // ErrNeedsUpgrade is returned, wrapped, by a read-only Open of a crawl

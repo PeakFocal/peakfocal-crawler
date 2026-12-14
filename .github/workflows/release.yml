@@ -37,7 +37,7 @@ env:
   GO_VERSION: "1.27.4"
   NODE_VERSION: "26.13.1"
   WAILS_VERSION: "v3.1.0"
-  PKG: github.com/cnu/sitewise
+  PKG: github.com/PeakFocal/peakfocal-crawler
 
 jobs:
   prepare:

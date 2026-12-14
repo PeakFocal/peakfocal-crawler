@@ -12,8 +12,8 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/cnu/sitewise/internal/markdown"
-	"github.com/cnu/sitewise/internal/parse"
+	"github.com/PeakFocal/peakfocal-crawler/internal/markdown"
+	"github.com/PeakFocal/peakfocal-crawler/internal/parse"
 )
 
 func bigPage(n int) []byte {

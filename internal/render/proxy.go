@@ -15,7 +15,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/cnu/sitewise/internal/netpolicy"
+	"github.com/PeakFocal/peakfocal-crawler/internal/netpolicy"
 )
 
 // policyProxy is a local HTTP proxy that reaches the network only through

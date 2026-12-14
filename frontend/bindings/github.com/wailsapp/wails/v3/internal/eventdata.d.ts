@@ -7,7 +7,7 @@ import type { Events } from "@wailsio/runtime";
 
 // eslint-disable-next-line @typescript-eslint/ban-ts-comment
 // @ts-ignore: Unused imports
-import type * as desktop$0 from "../../../../cnu/sitewise/internal/desktop/models.js";
+import type * as desktop$0 from "../../../../PeakFocal/peakfocal-crawler/internal/desktop/models.js";
 
 declare module "@wailsio/runtime" {
     namespace Events {

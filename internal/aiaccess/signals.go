@@ -8,7 +8,7 @@ import (
 	"sort"
 	"strings"
 
-	"github.com/cnu/sitewise/internal/robots"
+	"github.com/PeakFocal/peakfocal-crawler/internal/robots"
 )
 
 // Usage-preference vocabularies (handoff section 9, G9).
