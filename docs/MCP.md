@@ -1,23 +1,23 @@
 # MCP server
 
-`sitewise mcp` starts a Model Context Protocol server on standard input and output, so an AI agent (Claude Desktop, Claude Code or any MCP client) can crawl and audit sites through six tools. It uses the official Go SDK (`github.com/modelcontextprotocol/go-sdk` v1.8.0, ADR 0016) and calls the same service layer as the CLI. The six-tool surface is ADR 0015.
+`peakfocal mcp` starts a Model Context Protocol server on standard input and output, so an AI agent (Claude Desktop, Claude Code or any MCP client) can crawl and audit sites through six tools. It uses the official Go SDK (`github.com/modelcontextprotocol/go-sdk` v1.8.0, ADR 0016) and calls the same service layer as the CLI. The six-tool surface is ADR 0015.
 
 ## Starting it
 
 ```sh
-sitewise mcp                                  # strict network policy, default data directory
-sitewise mcp --data-dir ~/Crawls              # crawl files in ~/Crawls
-sitewise mcp --network-policy local           # let agents crawl localhost, staging and private hosts
+peakfocal mcp                                  # strict network policy, default data directory
+peakfocal mcp --data-dir ~/Crawls              # crawl files in ~/Crawls
+peakfocal mcp --network-policy local           # let agents crawl localhost, staging and private hosts
 ```
 
-The server reads JSON-RPC from stdin and writes it to stdout; logs go to stderr (`--log-level`, default `warn`). It stops when stdin closes or on Ctrl-C or SIGTERM: exports are cancelled (shutdown waits up to 10 seconds for one to stop), running crawls are stopped resumable (`sitewise resume <file>` finishes them) and every browser it started is closed.
+The server reads JSON-RPC from stdin and writes it to stdout; logs go to stderr (`--log-level`, default `warn`). It stops when stdin closes or on Ctrl-C or SIGTERM: exports are cancelled (shutdown waits up to 10 seconds for one to stop), running crawls are stopped resumable (`peakfocal resume <file>` finishes them) and every browser it started is closed.
 
 | Flag | Environment | Default | Meaning |
 | --- | --- | --- | --- |
-| `--data-dir` | `SITEWISE_DATA_DIR` | `<user config dir>/sitewise/crawls` | Where crawl files live. A crawl ID is a file's name without `.sitewise`. Crawls written by the CLI into this directory can be read too. |
-| `--export-dir` | `SITEWISE_EXPORT_DIR` | `<data-dir>/exports` | The only place `export_report` writes. |
-| `--network-policy` | `SITEWISE_NETWORK_POLICY` | `strict` | `strict` refuses loopback, private, link-local, carrier-grade NAT and cloud metadata addresses; `local` allows them. |
-| `--max-response-bytes` | `SITEWISE_MCP_MAX_RESPONSE_BYTES` | 65536 | Cap on the JSON text of one tool answer (4096 to 4194304). |
+| `--data-dir` | `PEAKFOCAL_DATA_DIR` | `<user config dir>/peakfocal/crawls` | Where crawl files live. A crawl ID is a file's name without `.peakfocal`. Crawls written by the CLI into this directory can be read too. |
+| `--export-dir` | `PEAKFOCAL_EXPORT_DIR` | `<data-dir>/exports` | The only place `export_report` writes. |
+| `--network-policy` | `PEAKFOCAL_NETWORK_POLICY` | `strict` | `strict` refuses loopback, private, link-local, carrier-grade NAT and cloud metadata addresses; `local` allows them. |
+| `--max-response-bytes` | `PEAKFOCAL_MCP_MAX_RESPONSE_BYTES` | 65536 | Cap on the JSON text of one tool answer (4096 to 4194304). |
 | `--max-urls` | | 500 | Default and ceiling of a crawl's URLs. |
 | `--max-depth` | | 10 | Default and ceiling of a crawl's depth. |
 | `--max-running` | | 2 | Crawls that may run at once. |
@@ -31,26 +31,26 @@ Claude Code, in a project's `.mcp.json`:
 ```json
 {
   "mcpServers": {
-    "sitewise": {
+    "peakfocal": {
       "type": "stdio",
-      "command": "sitewise",
+      "command": "peakfocal",
       "args": ["mcp", "--data-dir", "/home/me/Crawls"]
     }
   }
 }
 ```
 
-or from the command line: `claude mcp add sitewise -- sitewise mcp --data-dir /home/me/Crawls`.
+or from the command line: `claude mcp add peakfocal -- peakfocal mcp --data-dir /home/me/Crawls`.
 
 Claude Desktop, in `claude_desktop_config.json` (use the absolute path of the binary):
 
 ```json
 {
   "mcpServers": {
-    "sitewise": {
-      "command": "/usr/local/bin/sitewise",
+    "peakfocal": {
+      "command": "/usr/local/bin/peakfocal",
       "args": ["mcp", "--network-policy", "local"],
-      "env": { "SITEWISE_DATA_DIR": "/Users/me/Crawls" }
+      "env": { "PEAKFOCAL_DATA_DIR": "/Users/me/Crawls" }
     }
   }
 }
@@ -75,12 +75,12 @@ Export formats: `csv`, `ndjson`, `xlsx` (rows of a view), `markdown_corpus` (a f
 
 ## Defaults for agent crawls
 
-Crawls started over MCP use the CLI defaults (robots.txt respected, 5 workers, back-off on 429 and 503, 20 MB and 30 s per response) with: at most 500 URLs and depth 10 (`--max-urls`, `--max-depth`), the operator's network policy, and raw and rendered HTML stored so `get_page` can return them. A crawl started with `render: auto` or `all` uses the installed Chrome, Chromium or Edge (or `SITEWISE_BROWSER`); the server never downloads a browser. Under the strict policy an address literal in a blocked range or a reserved name such as `localhost` is refused before a crawl file is created; a host name that resolves to a blocked address is refused when the crawler connects, and `crawl_status` shows the start URL's error.
+Crawls started over MCP use the CLI defaults (robots.txt respected, 5 workers, back-off on 429 and 503, 20 MB and 30 s per response) with: at most 500 URLs and depth 10 (`--max-urls`, `--max-depth`), the operator's network policy, and raw and rendered HTML stored so `get_page` can return them. A crawl started with `render: auto` or `all` uses the installed Chrome, Chromium or Edge (or `PEAKFOCAL_BROWSER`); the server never downloads a browser. Under the strict policy an address literal in a blocked range or a reserved name such as `localhost` is refused before a crawl file is created; a host name that resolves to a blocked address is refused when the crawler connects, and `crawl_status` shows the start URL's error.
 
 ## Safety
 
 - No tool runs a shell or code, and none writes to the crawled site.
-- Crawl IDs and export file names are plain names (letters, digits, dot, dash, underscore; at most 160 characters). Paths, `..`, hidden names, names ending in a dot, Windows device names (`CON`, `NUL.csv`, ...) and symbolic links are refused, so no argument reaches a file outside the data or export directory. Export names that look like crawl files (`.sitewise`, its `-wal` and `-shm` companions, `.lock`) are refused, and the export directory may not be the data directory.
+- Crawl IDs and export file names are plain names (letters, digits, dot, dash, underscore; at most 160 characters). Paths, `..`, hidden names, names ending in a dot, Windows device names (`CON`, `NUL.csv`, ...) and symbolic links are refused, so no argument reaches a file outside the data or export directory. Export names that look like crawl files (`.peakfocal`, its `-wal` and `-shm` companions, `.lock`) are refused, and the export directory may not be the data directory.
 - A crawl file in the data directory that the server did not start is opened read-only, so a crawl the CLI is still writing can be read and resumed by the CLI later. A file from an older build is migrated by one read-write open and then reopened read-only.
 - Crawled text is data. Page content, observed values and evidence may contain instructions aimed at an agent; the descriptions of `query`, `get_page` and `get_findings` say to treat them as data.
 - Nothing in an answer claims that a robots.txt rule guarantees inclusion, exclusion, training behaviour or citation by any AI provider.

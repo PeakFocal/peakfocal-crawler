@@ -1,11 +1,11 @@
-# Using Sitewise from an AI agent (MCP)
+# Using PeakFocal from an AI agent (MCP)
 
-`sitewise mcp` is a Model Context Protocol server on standard input and output. An agent can start a bounded crawl, follow its progress, query views, read a page in seven representations, list findings and export the report, through six tools: `crawl_start`, `crawl_status`, `query`, `get_page`, `get_findings` and `export_report`.
+`peakfocal mcp` is a Model Context Protocol server on standard input and output. An agent can start a bounded crawl, follow its progress, query views, read a page in seven representations, list findings and export the report, through six tools: `crawl_start`, `crawl_status`, `query`, `get_page`, `get_findings` and `export_report`.
 
 Add it to Claude Code:
 
 ```sh
-claude mcp add sitewise -- sitewise mcp --data-dir ~/Crawls
+claude mcp add peakfocal -- peakfocal mcp --data-dir ~/Crawls
 ```
 
 For Claude Desktop and other clients, the flags (data directory, export directory, response size, limits) and the safety rules, see [docs/MCP.md](../MCP.md).

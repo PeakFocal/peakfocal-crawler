@@ -14,11 +14,11 @@ Measurements of the performance bars in handoff section 14 and PRD section 9, ta
 
 Bar: under 300 ms for a sort or filter on an indexed column at 1,000,000 rows; under 1 second from opening a file to first results.
 
-The file is the Phase 1 generator's: 1,000,000 URL rows and 2,000,000 links, 1.2 GB (`SITEWISE_SCALE=1000000 SITEWISE_SCALE_DIR=<disk dir> SITEWISE_SCALE_KEEP=1 go test -run 'TestScale$' -v ./internal/store`; generation 3 min 35 s, analysis stage 14 s). Every generated URL is internal HTML, so the sections that keep internal HTML pages keep every row: the worst case for a filter that is not selective.
+The file is the Phase 1 generator's: 1,000,000 URL rows and 2,000,000 links, 1.2 GB (`PEAKFOCAL_SCALE=1000000 PEAKFOCAL_SCALE_DIR=<disk dir> PEAKFOCAL_SCALE_KEEP=1 go test -run 'TestScale$' -v ./internal/store`; generation 3 min 35 s, analysis stage 14 s). Every generated URL is internal HTML, so the sections that keep internal HTML pages keep every row: the worst case for a filter that is not selective.
 
 `store.TestScale` (store queries, warm): open to first results 9 ms; sort by url, title, word count or response time 0.6 to 0.9 ms; filters on status 404, indexable false and a URL prefix 0.4 to 1.6 ms; a status filter sorted by URL 88 ms (it includes counting the view once for the plan); a window at offset 500,000 by URL 31 ms; a scan for text in titles (no index) 139 ms.
 
-`desktop.TestGridScale` times the windows the desktop grid asks for, through the real service and `DataAPI` (`SITEWISE_SCALE_FILE=<file> go test -run TestGridScale -v ./internal/desktop`). Each case ran five times; median and slowest:
+`desktop.TestGridScale` times the windows the desktop grid asks for, through the real service and `DataAPI` (`PEAKFOCAL_SCALE_FILE=<file> go test -run TestGridScale -v ./internal/desktop`). Each case ran five times; median and slowest:
 
 | Grid request (100 rows) | Before 5b (median) | After 5b (median / max) |
 | --- | --- | --- |
@@ -54,7 +54,7 @@ Site structure (not a grid window): the root level and the start origin's first 
 
 Bar: 60 frames per second on a 1,000,000-row crawl file.
 
-The desktop app's webview (WebKitGTK) cannot be driven or timed from outside on this Wayland session, so the grid was measured in headless Chromium as a proxy: `frontend/bench` mounts the app's `GridPane` and grid store (the same code) in a 1440x900 page against a fake back end that answers windows of a 1,000,000-row result after a set delay; the chrome-tagged `desktop.TestGridFrameRate` loads it and drives the scroll area from `requestAnimationFrame` (`pnpm bench:build` in `frontend`, then `SITEWISE_GRIDBENCH_DIR=frontend/bench-dist SITEWISE_BROWSER=/usr/bin/chromium go test -tags chrome -run TestGridFrameRate -v ./internal/desktop`). The delays stand for the Go window times above: 1 ms (a fast window), 30 ms (a deep window of a large section) and 120 ms (slower than any measured block except the cross-column jump).
+The desktop app's webview (WebKitGTK) cannot be driven or timed from outside on this Wayland session, so the grid was measured in headless Chromium as a proxy: `frontend/bench` mounts the app's `GridPane` and grid store (the same code) in a 1440x900 page against a fake back end that answers windows of a 1,000,000-row result after a set delay; the chrome-tagged `desktop.TestGridFrameRate` loads it and drives the scroll area from `requestAnimationFrame` (`pnpm bench:build` in `frontend`, then `PEAKFOCAL_GRIDBENCH_DIR=frontend/bench-dist PEAKFOCAL_BROWSER=/usr/bin/chromium go test -tags chrome -run TestGridFrameRate -v ./internal/desktop`). The delays stand for the Go window times above: 1 ms (a fast window), 30 ms (a deep window of a large section) and 120 ms (slower than any measured block except the cross-column jump).
 
 Results after the change that renders body rows as memoised components (frames per second; p95 and p99 frame time; frames over 20 ms; share of frames with placeholder rows on screen):
 
@@ -72,13 +72,13 @@ Not measured: frame rate in WebKitGTK (the real Linux webview), WebView2 (Window
 
 Bar: window visible in under 1.5 seconds.
 
-`bin/sitewise-desktop` (production build, GTK 3, 25 MB) was launched six times with a separate home folder and no crawl file. A small Go program read Hyprland's event socket and took the time from starting the process to the compositor's `openwindow` event for the app's window: 92, 109, 109, 115, 115 and 121 ms (median 112 ms). In four more runs, a script grabbed the window with `grim` until it was no longer a blank background (the start screen drawn): 335 to 372 ms from launch, including up to one grab interval. The binary and its libraries were in the page cache (warm start); a first start after boot was not measured.
+`bin/peakfocal-desktop` (production build, GTK 3, 25 MB) was launched six times with a separate home folder and no crawl file. A small Go program read Hyprland's event socket and took the time from starting the process to the compositor's `openwindow` event for the app's window: 92, 109, 109, 115, 115 and 121 ms (median 112 ms). In four more runs, a script grabbed the window with `grim` until it was no longer a blank background (the start screen drawn): 335 to 372 ms from launch, including up to one grab interval. The binary and its libraries were in the page cache (warm start); a first start after boot was not measured.
 
 ## Crawl memory
 
 Bar: crawler process under 1 GB at 1,000,000 URLs, excluding Chromium.
 
-Resident memory of the CLI (`bin/sitewise crawl`), sampled every 200 ms from `/proc/<pid>/status` (VmRSS, and VmHWM for the peak), rendering off:
+Resident memory of the CLI (`bin/peakfocal crawl`), sampled every 200 ms from `/proc/<pid>/status` (VmRSS, and VmHWM for the peak), rendering off:
 
 | Crawl | URLs | Peak resident | Notes |
 | --- | --- | --- | --- |

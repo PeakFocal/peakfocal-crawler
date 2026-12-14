@@ -2,15 +2,15 @@
 
 ## Supported versions
 
-Security fixes go into the latest release. Sitewise Crawler is at 0.1.0; there are no older supported lines.
+Security fixes go into the latest release. PeakFocal Crawler is at 0.1.0; there are no older supported lines.
 
 ## Reporting a vulnerability
 
-Please do not open a public issue. Report it privately through GitHub's private vulnerability reporting on this repository (the **Security** tab, then **Report a vulnerability**). Include the version (`sitewise version`), the platform, what an attacker can do and how to reproduce it. You should get an answer within a week; fixes are released as soon as they are ready, with credit if you want it.
+Please do not open a public issue. Report it privately through GitHub's private vulnerability reporting on this repository (the **Security** tab, then **Report a vulnerability**). Include the version (`peakfocal version`), the platform, what an attacker can do and how to reproduce it. You should get an answer within a week; fixes are released as soon as they are ready, with credit if you want it.
 
 ## What is in scope
 
-Sitewise fetches untrusted web content, so these matter most:
+PeakFocal fetches untrusted web content, so these matter most:
 
 - Escaping the network policy: making a `strict` crawl, a redirect or a renderer subrequest reach loopback, private, link-local or cloud metadata addresses.
 - Crawled content running in the desktop app's window, or crawled HTML in a report escaping its sandbox.
@@ -23,4 +23,4 @@ Out of scope: attacks that need an already compromised machine or a malicious lo
 
 ## Design notes
 
-Sitewise has no telemetry and makes no network connections except the ones listed in [docs/user/faq.md](docs/user/faq.md). The threat model and safety rules are in docs/HANDOFF.md section 12 and [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
+PeakFocal has no telemetry and makes no network connections except the ones listed in [docs/user/faq.md](docs/user/faq.md). The threat model and safety rules are in docs/HANDOFF.md section 12 and [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).

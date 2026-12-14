@@ -1,6 +1,6 @@
-# Sitewise Crawler
+# PeakFocal Crawler
 
-Sitewise Crawler is an open-source (Apache-2.0) SEO and AI-readiness crawler. It crawls a website, keeps everything in one crawl file on your computer, reports deterministic findings with evidence and a link to the documentation behind each rule, and writes an AI Readiness Audit: a reproducible 0 to 100 score and a report on how well AI agents and AI search can reach, read and understand the site. One Go engine runs behind three interfaces: a command-line tool (`sitewise`), an MCP server for AI agents (`sitewise mcp`) and a desktop app for macOS, Windows and Linux.
+PeakFocal Crawler is an open-source (Apache-2.0) SEO and AI-readiness crawler. It crawls a website, keeps everything in one crawl file on your computer, reports deterministic findings with evidence and a link to the documentation behind each rule, and writes an AI Readiness Audit: a reproducible 0 to 100 score and a report on how well AI agents and AI search can reach, read and understand the site. One Go engine runs behind three interfaces: a command-line tool (`peakfocal`), an MCP server for AI agents (`peakfocal mcp`) and a desktop app for macOS, Windows and Linux.
 
 - **Crawling:** spider, list and sitemap modes; scope by host, subdomains or folder; robots.txt respected by default; polite defaults (5 requests at a time, back-off on 429 and 503); pause, resume and crash recovery; optional JavaScript rendering with an installed Chrome, Chromium or Edge.
 - **Analysis:** status codes, redirects, indexability, titles, descriptions, headings, canonicals, hreflang, images, structured data, duplicates and near duplicates, orphans, sitemap comparison, raw versus rendered differences.
@@ -16,20 +16,20 @@ Download the CLI archive or the desktop installer for your system from the proje
 
 | System | CLI | Desktop app |
 | --- | --- | --- |
-| macOS 12+ (Apple silicon, Intel) | `sitewise_<version>_darwin_<arch>.tar.gz` | `PeakFocal-Crawler_<version>_macos_universal.dmg` |
-| Windows (x64, Arm) | `sitewise_<version>_windows_<arch>.zip` | `PeakFocal-Crawler_<version>_windows_<arch>_setup.exe` (installs WebView2 if missing) |
-| Linux (x86-64, Arm64) | `sitewise_<version>_linux_<arch>.tar.gz` | `.deb` or `.rpm` (need GTK 4 and WebKitGTK 6.0 from your distribution), or the self-contained `.AppImage` |
+| macOS 12+ (Apple silicon, Intel) | `peakfocal_<version>_darwin_<arch>.tar.gz` | `PeakFocal-Crawler_<version>_macos_universal.dmg` |
+| Windows (x64, Arm) | `peakfocal_<version>_windows_<arch>.zip` | `PeakFocal-Crawler_<version>_windows_<arch>_setup.exe` (installs WebView2 if missing) |
+| Linux (x86-64, Arm64) | `peakfocal_<version>_linux_<arch>.tar.gz` | `.deb` or `.rpm` (need GTK 4 and WebKitGTK 6.0 from your distribution), or the self-contained `.AppImage` |
 
-Or build from source with Go 1.27: `make build` writes `bin/sitewise`.
+Or build from source with Go 1.27: `make build` writes `bin/peakfocal`.
 
 ## Quick start
 
 ```sh
-sitewise crawl https://example.com -o example.sitewise   # crawl (Ctrl-C stops; sitewise resume continues)
-sitewise findings example.sitewise                       # findings, most severe first
-sitewise report example.sitewise                         # the AI Readiness Audit as Markdown and HTML
-sitewise export example.sitewise --view urls -o urls.csv # CSV, NDJSON, XLSX or the Markdown corpus
-claude mcp add sitewise -- sitewise mcp --data-dir ~/Crawls   # let an AI agent use it
+peakfocal crawl https://example.com -o example.peakfocal   # crawl (Ctrl-C stops; peakfocal resume continues)
+peakfocal findings example.peakfocal                       # findings, most severe first
+peakfocal report example.peakfocal                         # the AI Readiness Audit as Markdown and HTML
+peakfocal export example.peakfocal --view urls -o urls.csv # CSV, NDJSON, XLSX or the Markdown corpus
+claude mcp add peakfocal -- peakfocal mcp --data-dir ~/Crawls   # let an AI agent use it
 ```
 
 ## Documentation
@@ -60,7 +60,7 @@ The repository started as a documents pack for Claude Code; code was added phase
 | `docs/MCP.md` | The MCP server: flags, client configuration, the six tools, limits and safety. |
 | `docs/adr/` | Architecture decision records: 15 from the settled decisions, 6 added in Phase 0. |
 | `docs/mockups/` | Five desktop-app mockups and a README describing them and what is missing. |
-| `docs/SITEWISE_MODELS.md` | Context: Sitewise brand, how the crawler relates to the Chrome extension and a later hosted service. Not build scope. |
+| `docs/SITEWISE_MODELS.md` | Context (written under the earlier name Sitewise): how the crawler relates to the Chrome extension and a later hosted service. Not build scope. |
 | `docs/COMPETITORS.md` | Comparison with Scrawly, CrawlObserver and SiteOne; use it to keep positioning sharp. Not build scope. |
 
 ## Building and testing
@@ -69,16 +69,16 @@ Requires Go 1.27 (pinned 1.27.4, handoff section 6) and, for linting, golangci-l
 
 | Task | Command |
 | --- | --- |
-| Build the CLI | `make build` (writes `bin/sitewise`) |
+| Build the CLI | `make build` (writes `bin/peakfocal`) |
 | Unit and integration tests | `make test` (`CGO_ENABLED=0 go test ./...`) |
-| Rendering tests | `make test-chrome` (needs Chrome, Chromium or Edge; set `SITEWISE_BROWSER` to a binary path to override discovery) |
+| Rendering tests | `make test-chrome` (needs Chrome, Chromium or Edge; set `PEAKFOCAL_BROWSER` to a binary path to override discovery) |
 | Lint | `make lint` |
 | Vet | `make vet` |
 | Import and licence-header guard | `make archtest` |
 | Regenerate rule and rubric docs | `make rules-doc`, `make rubric-doc` |
 | Cross-compile all six targets | `make cross` |
 | Front end: type-check, lint, test, build | `make frontend` |
-| Desktop app | `make desktop` (writes `bin/sitewise-desktop`; on Linux without WebKitGTK 6.0: `make desktop DESKTOP_TAGS=desktop,gtk3`) |
+| Desktop app | `make desktop` (writes `bin/peakfocal-desktop`; on Linux without WebKitGTK 6.0: `make desktop DESKTOP_TAGS=desktop,gtk3`) |
 | Regenerate the front end's bindings or brand module | `make bindings`, `make brand-ts` |
 | Run the fixture site | `make fixture` (main host on 127.0.0.1:8080, "external" host on 127.0.0.1:8081) |
 | CLI release archives and checksums | `make release-cli` (writes `dist/release`) |
@@ -101,8 +101,7 @@ Handoff section 1 tells Claude Code to write the PRD, `ARCHITECTURE.md`, ADRs, `
 
 ## Open before Phase 0 (owner decisions)
 
-- Where the repository lives and its GitHub org; the Go module path (default `github.com/PeakFocal/peakfocal-crawler`). PRD section 12 question 3 needs an answer first.
-- Register `sitewise.tools`; trademark and name checks are still open.
+- Decided 14 Dec 2026: the repository is `PeakFocal/peakfocal-crawler`, the Go module path is `github.com/PeakFocal/peakfocal-crawler` and the domain is `peakfocal.com` (docs/DECISIONS.md).
 - Approve or reject the PRD's three **Proposed** features (F10, F11, F12), the `diff` command and `--fail-on` placement.
 - Answers to the other PRD section 12 questions can wait for the phase they affect.
 

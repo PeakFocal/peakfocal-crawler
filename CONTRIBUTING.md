@@ -1,4 +1,4 @@
-# Contributing to Sitewise Crawler
+# Contributing to PeakFocal Crawler
 
 Thank you for helping. This file covers the build, the checks a change must pass and how releases are made. The working rules behind them are in [CLAUDE.md](CLAUDE.md) and the design in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) and [docs/adr/](docs/adr/).
 
@@ -24,7 +24,7 @@ Pinned versions are in docs/HANDOFF.md section 6: Go 1.27, golangci-lint v2.15.0
 | --- | --- |
 | Format, vet, lint, test | `make all` |
 | Tests | `make test` (`CGO_ENABLED=0 go test ./...`) |
-| Rendering tests | `make test-chrome` (needs Chrome, Chromium or Edge; `SITEWISE_BROWSER` overrides discovery) |
+| Rendering tests | `make test-chrome` (needs Chrome, Chromium or Edge; `PEAKFOCAL_BROWSER` overrides discovery) |
 | Import and licence-header guard | `make archtest` |
 | Regenerate generated docs | `make rules-doc`, `make rubric-doc`, `go generate ./internal/config` (tests fail when they are stale) |
 | Front end | `make frontend` (type-check, Biome, Vitest, build) |
@@ -41,7 +41,7 @@ CI (`.github/workflows/ci.yml`) runs gofmt, vet for all three target operating s
 
 1. Update `CHANGELOG.md` (move entries into the new version with its date).
 2. Set the version in `build/config.yml` (`info.version`) and `build/linux/nfpm/nfpm.yaml` (`version`), then run `wails3 task common:update:build-assets` and check that it kept the file association and the other edits in `build/` (or edit `build/darwin/Info.plist`, `build/windows/info.json` and `build/windows/nsis/wails_tools.nsh` by hand). The release workflow refuses a tag that does not match.
-3. Commit, then tag and push: `git tag -a v0.1.0 -m "Sitewise v0.1.0" && git push origin v0.1.0`.
+3. Commit, then tag and push: `git tag -a v0.1.0 -m "PeakFocal v0.1.0" && git push origin v0.1.0`.
 
 The release workflow (`.github/workflows/release.yml`) builds the CLI archives, the macOS universal `.dmg`, the Windows NSIS installers (x64 and arm64), the Linux AppImage, `.deb` and `.rpm` (amd64 and arm64), and publishes them with one SHA-256 checksums file. Tags with a pre-release suffix (`v0.2.0-rc1`) make a pre-release. Signing switches on when these repository secrets exist; until then builds are unsigned:
 

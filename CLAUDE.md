@@ -1,4 +1,4 @@
-# CLAUDE.md: Sitewise Crawler
+# CLAUDE.md: PeakFocal Crawler
 
 Open-source, agent-native SEO and AI-readiness crawler in Go: one engine behind a CLI, an MCP server and a Wails v3 desktop app. Read `README.md` first for the order of documents. `docs/HANDOFF.md` is the source of truth and read-only context; where `docs/PRD.md` adds something, it is marked **Proposed** and waits for the owner.
 
@@ -19,7 +19,7 @@ Open-source, agent-native SEO and AI-readiness crawler in Go: one engine behind 
 - **Go conventions.** `gofmt`, `golangci-lint` clean, `context.Context` first, errors wrapped with `%w`, `log/slog`, no global mutable state.
 - **Front end.** TypeScript strict, no `any`, Biome for lint and format.
 - **Commits.** Conventional Commits, one logical change each. Start every source file with `// SPDX-License-Identifier: Apache-2.0`.
-- **Name.** The product is Sitewise (binary `sitewise`). Keep the name in one constants file and out of package paths where practical. The mockups show an old placeholder name; do not use it.
+- **Name.** The product is PeakFocal Crawler (binary `peakfocal`, domain peakfocal.com). It was called Sitewise until 14 Dec 2026, when Amazon's registered SITEWISE trademark ended that name; older documents (handoff, PRD, phase and decision logs) still use it and stay as written. Keep the name in one constants file (`internal/brand`) and out of package paths where practical. The mockups show an older placeholder name; do not use it.
 - **When unsure, ask.** If the handoff is wrong, unclear or contradicts itself, stop and ask with a specific question and a recommended answer. Small gaps (a missing column, an unnamed flag) are yours to fill; list them in the phase summary.
 
 ## Settled decisions

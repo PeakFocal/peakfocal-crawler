@@ -4,7 +4,7 @@ The desktop app runs the same engine as the CLI and reads and writes the same cr
 
 ## Start screen
 
-Type a website and press **Start crawl** to crawl it with the active profile's settings, or **Configure** to open the New crawl screen first. Recent crawls are listed below; **Open crawl file** opens any `.sitewise` file, including ones the CLI wrote. Double-clicking a crawl file in your file manager opens it too.
+Type a website and press **Start crawl** to crawl it with the active profile's settings, or **Configure** to open the New crawl screen first. Recent crawls are listed below; **Open crawl file** opens any `.peakfocal` file, including ones the CLI wrote. Double-clicking a crawl file in your file manager opens it too.
 
 ## New crawl
 
@@ -40,4 +40,4 @@ Crawled content is always shown as text: the app never runs a crawled page's scr
 
 Settings has one switch: **Check for a newer version when the app starts**. It is on by default. A release build asks GitHub's releases API (`api.github.com`) once at start for the latest published release of the project's repository and, when a newer version exists, shows its number and release page as text; it downloads and installs nothing. GitHub sees your IP address and the app's version. Turn the switch off and the app contacts nothing. Builds that do not set a release address (for example a local build) never check, and the dialog says so. The CLI never checks for updates.
 
-App settings (recent crawls, the active profile, the update switch) are in `<user config folder>/sitewise/desktop.json`, for example `~/.config/sitewise/desktop.json` on Linux.
+App settings (recent crawls, the active profile, the update switch) are in `<user config folder>/peakfocal/desktop.json`, for example `~/.config/peakfocal/desktop.json` on Linux.

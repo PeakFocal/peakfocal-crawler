@@ -346,3 +346,11 @@ Phase 4 is split in two: this part builds the rules to about 60, the AI Readines
 
 - **First real CI run.** The first runs on GitHub failed on macOS, Windows and under the race detector. All were test problems, not product bugs: a path comparison that ignored symbolic links and Windows short names, tests that left crawl files open (Windows cannot delete an open file), a 10 s wait and a 200 ms timing check too tight for a loaded runner under the race detector.
 - **Windows throughput bar.** `TestThroughput`'s bar of 100 URLs per second with 10 workers is not enforced on Windows: GitHub's Windows runners measure about 55 URLs/s on the fixture server (macOS about 850). The figure is logged. This is a gap in the quality bar, not a pass: real Windows hardware has not been measured, and the slow part (loopback connections, file writes or the runner) has not been found.
+
+## Rename to PeakFocal Crawler (14 Dec 2026)
+
+- **Why.** Amazon holds a registered SITEWISE trademark (US reg. 7374804), so the name Sitewise was dropped on 2 Dec 2026. The brand is PeakFocal; this tool is PeakFocal Crawler.
+- **What changed.** Display names, then the identifiers: binary `peakfocal` (desktop `peakfocal-desktop`), crawl file extension `.peakfocal` with MIME type `application/x-peakfocal-crawl`, environment variables `PEAKFOCAL_*`, robots.txt token and user agent `PeakFocal`, bot page `https://peakfocal.com/bot`, app identifier `com.peakfocal.crawler`, release artefacts `peakfocal_<version>_...`. The Go module is `github.com/PeakFocal/peakfocal-crawler` and the repository `PeakFocal/peakfocal-crawler` (transferred from a personal account; the old address redirects). The desktop UI follows the PeakFocal brand guideline.
+- **No compatibility shim.** Nothing was released, so there is no fallback for `SITEWISE_*` variables or `.sitewise` files. Crawl files made on development machines keep working if renamed to `.peakfocal`.
+- **Earlier records stay as written.** The handoff, PRD, ADRs, phase reports and earlier entries in this file use the old name and the old paths (`cmd/sitewise`, `github.com/cnu/sitewise`). Read them as history; `docs/SITEWISE_MODELS.md` keeps its file name for the same reason.
+- **Still open.** Signing certificates, a maintainer contact address, the contact line on the bot page, and the app icon (the brand tile is in `build/brand/`).

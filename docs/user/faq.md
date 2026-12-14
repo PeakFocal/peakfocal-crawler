@@ -1,15 +1,15 @@
 # FAQ, limits, safety and privacy
 
-## Does Sitewise send anything about me anywhere?
+## Does PeakFocal send anything about me anywhere?
 
 No telemetry, no analytics, no crash reports and no calls home. These are every outbound connection the code makes, and when:
 
 | Connection | When | Who it reaches |
 | --- | --- | --- |
 | Crawl requests: pages, robots.txt, sitemaps, redirects, external links (status only), image checks if turned on, the Markdown probe and `/llms.txt` | Only during a crawl you start | The sites you crawl, through your proxy if you set one, within the network policy |
-| The rendering browser's requests | Only with rendering on | The crawled sites, filtered by robots.txt and the network policy; images, fonts and media blocked by default. The browser's own background connections (Chrome's update, sign-in and other Google services) go through a local filter in Sitewise that admits only connections the page itself made, so they are refused; a background connection to a host the page already used could still pass. A proxy you configure is not used by the browser |
-| Browser download | Only `sitewise browser install --yes` | Google's Chrome for Testing: the version list at `googlechromelabs.github.io` and the HTTPS download address it names |
-| Inferred assessments | Only `sitewise assess --llm` with your API key | The Anthropic API (`api.anthropic.com`): the main-content Markdown of the sampled pages; `--dry-run` shows exactly what would be sent. Every page sent is recorded in the crawl file |
+| The rendering browser's requests | Only with rendering on | The crawled sites, filtered by robots.txt and the network policy; images, fonts and media blocked by default. The browser's own background connections (Chrome's update, sign-in and other Google services) go through a local filter in PeakFocal that admits only connections the page itself made, so they are refused; a background connection to a host the page already used could still pass. A proxy you configure is not used by the browser |
+| Browser download | Only `peakfocal browser install --yes` | Google's Chrome for Testing: the version list at `googlechromelabs.github.io` and the HTTPS download address it names |
+| Inferred assessments | Only `peakfocal assess --llm` with your API key | The Anthropic API (`api.anthropic.com`): the main-content Markdown of the sampled pages; `--dry-run` shows exactly what would be sent. Every page sent is recorded in the crawl file |
 | Update check | Desktop app only, once at start, when the setting is on and the build has a release address | GitHub's API (`api.github.com`): one request for the latest release; GitHub sees your IP address and the app's version |
 | WebView2 bootstrapper | Windows installer only, when the WebView2 runtime is missing | Microsoft, to download the runtime |
 
@@ -17,7 +17,7 @@ The CLI and the MCP server never check for updates. API keys come from the envir
 
 ## Is it polite to the sites it crawls?
 
-By default it respects robots.txt, makes at most 5 requests at a time (5 per host), backs off on 429 and 503 and honours `Retry-After`, gives up a request after 30 seconds and reads at most 20 MB of one response. You can add a rate cap (`--rate`). Ignoring robots.txt is an explicit setting, and the crawl file and the report record that it was used. The default user agent names the product and version, `Mozilla/5.0 (compatible; Sitewise/<version>; +https://sitewise.tools/bot)`, and robots.txt groups for `Sitewise` apply to it.
+By default it respects robots.txt, makes at most 5 requests at a time (5 per host), backs off on 429 and 503 and honours `Retry-After`, gives up a request after 30 seconds and reads at most 20 MB of one response. You can add a rate cap (`--rate`). Ignoring robots.txt is an explicit setting, and the crawl file and the report record that it was used. The default user agent names the product and version, `Mozilla/5.0 (compatible; PeakFocal/<version>; +https://peakfocal.com/bot)`, and robots.txt groups for `PeakFocal` apply to it.
 
 Only crawl sites you are allowed to crawl.
 
@@ -41,11 +41,11 @@ Version 0.1.0 does not do custom extraction, structured-data validation against 
 
 | What | Where |
 | --- | --- |
-| Crawl files | Where you save them (CLI: `-o`, default `<host>-<timestamp>.sitewise` in the current folder; desktop: `~/Documents/PeakFocal`) |
-| Profiles | `<user config folder>/sitewise/profiles/` |
-| MCP crawl files | `<user config folder>/sitewise/crawls` unless `--data-dir` |
-| Desktop app settings | `<user config folder>/sitewise/desktop.json` |
-| Managed browser | `<user cache folder>/sitewise/browser` |
+| Crawl files | Where you save them (CLI: `-o`, default `<host>-<timestamp>.peakfocal` in the current folder; desktop: `~/Documents/PeakFocal`) |
+| Profiles | `<user config folder>/peakfocal/profiles/` |
+| MCP crawl files | `<user config folder>/peakfocal/crawls` unless `--data-dir` |
+| Desktop app settings | `<user config folder>/peakfocal/desktop.json` |
+| Managed browser | `<user cache folder>/peakfocal/browser` |
 
 The user config folder is `~/.config` on Linux, `~/Library/Application Support` on macOS and `%AppData%` on Windows; the cache folder is `~/.cache`, `~/Library/Caches` and `%LocalAppData%`.
 
