@@ -51,4 +51,4 @@ The release workflow (`.github/workflows/release.yml`) builds the CLI archives, 
 | `APPLE_API_KEY_P8`, `APPLE_API_KEY_ID`, `APPLE_API_ISSUER_ID` | Notarise and staple the disk image with an App Store Connect API key (base64 of the .p8) |
 | `WINDOWS_CERTIFICATE_PFX`, `WINDOWS_CERTIFICATE_PASSWORD` | Sign the Windows app and installers (base64 of the .pfx) |
 
-The release builds set the desktop update check's address to the releases of the repository they run in. Once the public repository exists, set `ReleaseRepo` and `ReleaseRepoConfirmed` in `internal/brand` so local builds check it too.
+The release builds set the desktop update check's address to the releases of the repository they run in. `ReleaseRepo` in `internal/brand` names the repository. Once it is public and has a release, set `ReleaseRepoConfirmed` to true so local builds check it too.

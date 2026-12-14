@@ -24,15 +24,14 @@ const (
 	EnvPrefix = "SITEWISE_"
 	// ReleaseRepo is the GitHub repository ("owner/repo") whose releases
 	// the desktop app's update check reads (GitHub Releases API,
-	// ReleasesLatestURL). PLACEHOLDER: the repository does not exist yet
-	// (handoff section 4, module path default). While
-	// ReleaseRepoConfirmed is false a build that does not set UpdateURL
-	// contacts nothing; the release workflow sets UpdateURL from the
-	// repository it runs in, so a published build checks its own
-	// releases.
-	ReleaseRepo = "cnu/sitewise"
-	// ReleaseRepoConfirmed is false while ReleaseRepo is a placeholder.
-	// Set it to true once the repository exists.
+	// ReleasesLatestURL). The repository exists but is still private, so
+	// ReleaseRepoConfirmed stays false: a build that does not set
+	// UpdateURL contacts nothing. The release workflow sets UpdateURL
+	// from the repository it runs in, so a published build checks its
+	// own releases.
+	ReleaseRepo = "PeakFocal/peakfocal-crawler"
+	// ReleaseRepoConfirmed is false until the repository is public and
+	// has a release; a private repository answers 404 to the check.
 	ReleaseRepoConfirmed = false
 )
 
