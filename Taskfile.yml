@@ -3,6 +3,12 @@ version: '3'
 vars:
   # The desktop binary; the CLI keeps bin/peakfocal (Makefile).
   APP_NAME: "peakfocal-desktop"
+  # The macOS .app bundle and the disk image volume. The executable inside
+  # stays APP_NAME (CFBundleExecutable in build/darwin/Info.plist). The disk
+  # image finds its background by volume name, so a mounted image with the
+  # same name can supply its own background instead; eject old images when
+  # testing a new build.
+  BUNDLE_NAME: "PeakFocal Crawler"
   BIN_DIR: "bin"
   PACKAGE_MANAGER: '{{.PACKAGE_MANAGER | default "pnpm"}}'
   # Every desktop build needs the desktop tag: root main.go and the Wails
