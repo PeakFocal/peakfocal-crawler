@@ -37,6 +37,10 @@ Pinned versions are in docs/HANDOFF.md section 6: Go 1.27, golangci-lint v2.15.0
 
 CI (`.github/workflows/ci.yml`) runs gofmt, vet for all three target operating systems, golangci-lint, the import guard, tests on Linux, macOS and Windows, the race detector, rendering tests, cross-compilation of the six CLI targets, the release archive script, the front end checks and the Linux desktop build and packaging. Please run `make all` and, if you touched the front end, `make frontend` before opening one.
 
+## Icons and the disk image
+
+The app icon comes from `build/brand/peakfocal-mark-tile.svg`. After changing it, rebuild `build/appicon.png` (1024 px, tile at 896 px, transparent margin) and the `.icns` and `.ico` with `wails3 generate icons -input appicon.png -macfilename darwin/icons.icns -windowsfilename windows/icon.ico` in `build/`, copy the png to `build/darwin/dmg-file-icon.png` and make its `.icns` the same way. The disk image background is `build/brand/dmg-background.svg`: run `rsvg-convert dmg-background.svg -o ../darwin/dmg-background.png` in `build/brand/`. `build/darwin/Assets.car` is made on macOS only (the release job does it); do not commit a copy.
+
 ## Releases
 
 1. Update `CHANGELOG.md` (move entries into the new version with its date).
