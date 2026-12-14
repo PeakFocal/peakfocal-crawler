@@ -75,3 +75,141 @@
     color: var(--color-text);
   }
 }
+
+/* The chameleon (components/Mascot.tsx). Motion is small and stops when the
+   system asks for reduced motion. */
+.pfm {
+  display: inline-flex;
+  flex: none;
+  line-height: 0;
+  align-self: center;
+}
+.pfm svg {
+  display: block;
+  overflow: visible;
+}
+
+@keyframes pfm-swivel-near {
+  0%,
+  8% {
+    transform: translate(0, 0);
+  }
+  20%,
+  35% {
+    transform: translate(-4px, 1px);
+  }
+  50%,
+  62% {
+    transform: translate(4px, -3px);
+  }
+  78%,
+  90% {
+    transform: translate(1px, 4px);
+  }
+  100% {
+    transform: translate(0, 0);
+  }
+}
+@keyframes pfm-swivel-far {
+  0%,
+  15% {
+    transform: translate(0, 0);
+  }
+  28%,
+  45% {
+    transform: translate(3px, -3px);
+  }
+  60%,
+  75% {
+    transform: translate(-3px, 2px);
+  }
+  100% {
+    transform: translate(0, 0);
+  }
+}
+@keyframes pfm-blink {
+  0%,
+  90%,
+  100% {
+    transform: scaleY(1);
+  }
+  94% {
+    transform: scaleY(0.1);
+  }
+}
+@keyframes pfm-tail {
+  0%,
+  100% {
+    transform: rotate(0);
+  }
+  50% {
+    transform: rotate(-14deg);
+  }
+}
+@keyframes pfm-sway {
+  0%,
+  100% {
+    transform: translateX(-3px) rotate(-2deg);
+  }
+  50% {
+    transform: translateX(3px) rotate(2deg);
+  }
+}
+
+/* An indeterminate bar for waits with no known length (Splash). */
+.pf-bar {
+  height: 4px;
+  overflow: hidden;
+  border-radius: 2px;
+  background: var(--color-border);
+}
+
+@keyframes pf-bar {
+  0% {
+    transform: translateX(-100%);
+  }
+  100% {
+    transform: translateX(250%);
+  }
+}
+.pf-bar > i {
+  display: block;
+  height: 100%;
+  width: 40%;
+  border-radius: 2px;
+  background: var(--color-text-secondary);
+}
+
+/* Motion plays only when the system has not asked for less. */
+@media (prefers-reduced-motion: no-preference) {
+  .pfm.a-swivel .pN {
+    animation: pfm-swivel-near 5s ease-in-out infinite;
+  }
+  .pfm.a-swivel .pF {
+    animation: pfm-swivel-far 5s ease-in-out infinite;
+  }
+  .pfm.a-blink .eyeN,
+  .pfm.a-blink .eyeF {
+    transform-box: fill-box;
+    transform-origin: center;
+    animation: pfm-blink 4s infinite;
+  }
+  .pfm.a-tail .tail {
+    transform-box: view-box;
+    transform-origin: 50px 82px;
+    animation: pfm-tail 3s ease-in-out infinite;
+  }
+  .pfm.a-sway .all {
+    transform-box: view-box;
+    transform-origin: 80px 106px;
+    animation: pfm-sway 1.6s ease-in-out infinite;
+  }
+  .pf-bar > i {
+    display: block;
+    height: 100%;
+    width: 40%;
+    border-radius: 2px;
+    background: var(--color-text-secondary);
+    animation: pf-bar 1.6s ease-in-out infinite;
+  }
+}

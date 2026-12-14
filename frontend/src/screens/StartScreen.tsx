@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 import { File, FolderOpen, Play, SlidersHorizontal, X } from "lucide-react";
 import { type FormEvent, useState } from "react";
+import { EmptyState } from "../components/EmptyState";
 import { Logo } from "../components/Logo";
 import { Notice } from "../components/Notice";
 import { Button, cx, TextInput } from "../components/ui";
@@ -77,10 +78,10 @@ export function StartScreen() {
             </Button>
           </div>
           {recent.length === 0 ? (
-            <p className="rounded-lg border border-border bg-surface px-5 py-6 text-sm text-muted">
+            <EmptyState mood="calm" title="No crawls yet">
               Crawls you start or open appear here. Crawl files are saved in {info?.data_dir ?? "your documents folder"}
               .
-            </p>
+            </EmptyState>
           ) : (
             <ul className="overflow-hidden rounded-lg border border-border bg-surface">
               {recent.map((r) => (

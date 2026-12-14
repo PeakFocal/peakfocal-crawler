@@ -9,7 +9,9 @@ import { ArrowRight, CircleCheck, FileDown } from "lucide-react";
 import type { ReactNode } from "react";
 import type { Overview, OverviewIssue, ReportPreview, Status } from "../api/types";
 import { ExportFormat } from "../api/types";
+import { EmptyState } from "../components/EmptyState";
 import { Pending, useLoad } from "../components/load";
+import { Mascot } from "../components/Mascot";
 import { Button, cx } from "../components/ui";
 import { count, elapsed, megabytes, when } from "../lib/format";
 import { useApi, useApp, useGrid } from "../store/context";
@@ -50,16 +52,20 @@ export function OverviewScreen() {
       <div className="min-h-0 flex-1 overflow-y-auto p-5">
         <div className="mx-auto max-w-5xl space-y-6">
           {working ? (
-            <p role="status" className="rounded-lg border border-border bg-surface px-4 py-2.5 text-sm text-muted">
-              The crawl is still running. These figures update as it goes; the score appears when it finishes.
-            </p>
+            <div role="status" className="flex items-center gap-5 rounded-lg border border-border bg-surface px-5 py-3">
+              <Mascot mood="crawling" width={88} motion={["swivel", "sway"]} />
+              <p className="text-sm text-text-secondary">
+                The crawl is still running, on this computer. These figures update as it goes; the score appears when it
+                finishes.
+              </p>
+            </div>
           ) : null}
           <Pending d={overview}>
             {(o) => (
               <>
                 <Cards o={o} report={report} working={working} />
                 <div className="grid gap-6 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
-                  <TopIssues o={o} report={report} />
+                  <TopIssues o={o} report={report} working={working} />
                   <div className="space-y-6">
                     <SiteHealth o={o} />
                     <Pending d={report}>{(r) => <Categories r={r} />}</Pending>
@@ -191,7 +197,7 @@ function Cards({ o, report, working }: { o: Overview; report: Loaded<ReportPrevi
   );
 }
 
-function TopIssues({ o, report }: { o: Overview; report: Loaded<ReportPreview> }) {
+function TopIssues({ o, report, working }: { o: Overview; report: Loaded<ReportPreview>; working: boolean }) {
   const open = useGrid((s) => s.open);
   const focusFinding = useGrid((s) => s.focusFinding);
   const go = (id: number | null) => {
@@ -204,9 +210,15 @@ function TopIssues({ o, report }: { o: Overview; report: Loaded<ReportPreview> }
     <section>
       <Heading>Fix first</Heading>
       {top.length === 0 ? (
-        <p className="flex items-center gap-2 rounded-lg border border-border bg-surface p-4 text-sm">
-          <CircleCheck className="size-4 text-accent" aria-hidden /> No issues were found in this crawl.
-        </p>
+        working ? (
+          <p className="flex items-center gap-2 rounded-lg border border-border bg-surface p-4 text-sm">
+            <CircleCheck className="size-4 text-muted" aria-hidden /> No issues so far.
+          </p>
+        ) : (
+          <EmptyState mood="happy" title="No issues were found in this crawl">
+            The rules flagged nothing on the pages they checked.
+          </EmptyState>
+        )
       ) : (
         <div className="rounded-lg border border-border bg-surface">
           <p className="border-b border-border px-4 py-2.5 text-sm text-muted">

@@ -2,6 +2,7 @@
 import { useEffect } from "react";
 import { Dialogs } from "./components/Dialogs";
 import { Jobs } from "./components/Jobs";
+import { Splash } from "./components/Splash";
 import { SettingsScreen } from "./screens/SettingsScreen";
 import { StartScreen } from "./screens/StartScreen";
 import { useApi, useApp, useAppStore, useGridStore } from "./store/context";
@@ -79,7 +80,7 @@ export function App() {
   const ready = useApp((s) => s.ready);
   const screen = useApp((s) => s.screen);
   useMenu();
-  if (!ready) return null;
+  if (!ready) return <Splash />;
   return (
     <>
       {screen === "start" ? <StartScreen /> : screen === "settings" ? <SettingsScreen /> : <Workspace />}

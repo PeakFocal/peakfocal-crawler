@@ -7,6 +7,7 @@
 import { ArrowRight, Download, ExternalLink } from "lucide-react";
 import { useEffect, useState } from "react";
 import type { FindingDetail, FindingRow, FindingsList, FindingURL, Window } from "../api/types";
+import { EmptyState } from "../components/EmptyState";
 import { Pending, useLoad } from "../components/load";
 import { Button, cx } from "../components/ui";
 import { count } from "../lib/format";
@@ -84,7 +85,13 @@ export function FindingsScreen() {
             {(l) =>
               (l.items ?? []).length === 0 ? (
                 <div className="p-5">
-                  <Empty>No findings {severity ? `of this severity` : ""} in this crawl.</Empty>
+                  {severity ? (
+                    <Empty>No findings of this severity in this crawl.</Empty>
+                  ) : (
+                    <EmptyState mood="happy" title="No findings in this crawl">
+                      The rules flagged nothing on the pages they checked.
+                    </EmptyState>
+                  )}
                 </div>
               ) : (
                 <table className="w-full table-fixed text-sm">
