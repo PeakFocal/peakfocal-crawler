@@ -14,8 +14,8 @@
     ProcessorArchitecture="x64" />
   
   <Properties>
-    <DisplayName>Sitewise</DisplayName>
-    <PublisherDisplayName>Sitewise</PublisherDisplayName>
+    <DisplayName>PeakFocal Crawler</DisplayName>
+    <PublisherDisplayName>PeakFocal</PublisherDisplayName>
     <Description>SEO and AI-readiness crawler</Description>
     <Logo>Assets\StoreLogo.png</Logo>
   </Properties>
@@ -31,7 +31,7 @@
   <Applications>
     <Application Id="tools.sitewise.desktop" Executable="sitewise" EntryPoint="Windows.FullTrustApplication">
       <uap:VisualElements
-        DisplayName="Sitewise"
+        DisplayName="PeakFocal Crawler"
         Description="SEO and AI-readiness crawler"
         BackgroundColor="transparent"
         Square150x150Logo="Assets\Square150x150Logo.png"

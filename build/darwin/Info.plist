@@ -14,7 +14,7 @@
 				<key>CFBundleTypeMimeType</key>
 				<string>application/x-sitewise-crawl</string>
 				<key>CFBundleTypeName</key>
-				<string>Sitewise crawl</string>
+				<string>PeakFocal crawl</string>
 				<key>CFBundleTypeRole</key>
 				<string>Editor</string>
 			</dict>
@@ -30,7 +30,7 @@
 		<key>CFBundleIdentifier</key>
 		<string>tools.sitewise.desktop</string>
 		<key>CFBundleName</key>
-		<string>Sitewise</string>
+		<string>PeakFocal Crawler</string>
 		<key>CFBundlePackageType</key>
 		<string>APPL</string>
 		<key>CFBundleShortVersionString</key>

@@ -14,9 +14,9 @@
     </Installer>
     <PackageInformation
         PackageName="Sitewise"
-        PackageDisplayName="Sitewise"
+        PackageDisplayName="PeakFocal Crawler"
         PublisherName="CN=Sitewise"
-        PublisherDisplayName="Sitewise"
+        PublisherDisplayName="PeakFocal"
         Version="0.1.0.0"
         PackageDescription="SEO and AI-readiness crawler">
         <Capabilities>
@@ -27,7 +27,7 @@
             <Application
                 Id="tools.sitewise.desktop"
                 Description="SEO and AI-readiness crawler"
-                DisplayName="Sitewise"
+                DisplayName="PeakFocal Crawler"
                 ExecutableName="sitewise"
                 EntryPoint="Windows.FullTrustApplication">
                 
@@ -41,8 +41,8 @@
         </Dependencies>
         <Properties>
             <Framework>false</Framework>
-            <DisplayName>Sitewise</DisplayName>
-            <PublisherDisplayName>Sitewise</PublisherDisplayName>
+            <DisplayName>PeakFocal Crawler</DisplayName>
+            <PublisherDisplayName>PeakFocal</PublisherDisplayName>
             <Description>SEO and AI-readiness crawler</Description>
             <Logo>Assets\AppIcon.png</Logo>
         </Properties>

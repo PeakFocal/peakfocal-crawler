@@ -105,7 +105,7 @@ func TestCheckUpdateGitHub(t *testing.T) {
 	assert.Equal(t, "v1.4.0", info.Latest)
 	assert.Equal(t, "https://github.com/o/r/releases/tag/v1.4.0", info.URL)
 	assert.Contains(t, info.Notes, "Faster.")
-	assert.Equal(t, "Sitewise-desktop/v1.2.0", gotUA, "names the product and version only")
+	assert.Equal(t, "PeakFocal-desktop/v1.2.0", gotUA, "names the product and version only")
 	assert.Contains(t, gotAccept, "application/vnd.github+json")
 
 	// Long notes are cut.

@@ -22,7 +22,7 @@ func runCLI(t *testing.T, args ...string) (int, string, string) {
 func TestVersionText(t *testing.T) {
 	code, out, _ := runCLI(t, "version")
 	require.Equal(t, exitOK, code)
-	require.Contains(t, out, "Sitewise Crawler dev")
+	require.Contains(t, out, "PeakFocal Crawler dev")
 }
 
 func TestVersionJSON(t *testing.T) {

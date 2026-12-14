@@ -12,7 +12,7 @@ priority: "extra"
 # Set by the release workflow (PACKAGE_MAINTAINER); see docs/DECISIONS.md.
 maintainer: ${PACKAGE_MAINTAINER}
 description: "SEO and AI-readiness crawler"
-vendor: "Sitewise"
+vendor: "PeakFocal"
 homepage: "https://sitewise.tools"
 license: "Apache-2.0"
 release: "1"

@@ -5,7 +5,7 @@
      postinstall.sh runs update-mime-database. -->
 <mime-info xmlns="http://www.freedesktop.org/standards/shared-mime-info">
   <mime-type type="application/x-sitewise-crawl">
-    <comment>Sitewise crawl file</comment>
+    <comment>PeakFocal crawl file</comment>
     <sub-class-of type="application/vnd.sqlite3"/>
     <glob pattern="*.sitewise"/>
   </mime-type>

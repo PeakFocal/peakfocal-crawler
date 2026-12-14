@@ -7,10 +7,10 @@
 		"0409": {
 			"FileVersion": "0.1.0",
 			"ProductVersion": "0.1.0",
-			"CompanyName": "Sitewise",
+			"CompanyName": "PeakFocal",
 			"FileDescription": "SEO and AI-readiness crawler",
 			"LegalCopyright": "Apache-2.0",
-			"ProductName": "Sitewise",
+			"ProductName": "PeakFocal Crawler",
 			"Comments": "Everything stays on this computer"
 		}
 	}

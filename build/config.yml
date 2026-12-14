@@ -7,8 +7,8 @@ version: '3'
 info:
   # Packaging metadata needs the product name; the code takes it from
   # internal/brand. A rename changes internal/brand and this block.
-  companyName: "Sitewise" # The name of the company
-  productName: "Sitewise" # The name of the application
+  companyName: "PeakFocal" # The name of the company
+  productName: "PeakFocal Crawler" # The name of the application
   productIdentifier: "tools.sitewise.desktop" # The unique product identifier
   description: "SEO and AI-readiness crawler" # The application description
   copyright: "Apache-2.0" # Copyright text
@@ -76,8 +76,8 @@ fileAssociations:
   # packaging metadata cannot read Go constants). main.go passes the same
   # extension to application.Options.FileAssociations.
   - ext: sitewise
-    name: Sitewise crawl
-    description: Sitewise crawl file
+    name: PeakFocal crawl
+    description: PeakFocal crawl file
     iconName: appicon
     role: Editor
     mimeType: application/x-sitewise-crawl

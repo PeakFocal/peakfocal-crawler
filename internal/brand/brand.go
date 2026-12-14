@@ -6,9 +6,9 @@ package brand
 
 const (
 	// Name is the product name.
-	Name = "Sitewise"
+	Name = "PeakFocal"
 	// ProductName is the name of this open-source tool.
-	ProductName = "Sitewise Crawler"
+	ProductName = "PeakFocal Crawler"
 	// Binary is the CLI binary name.
 	Binary = "sitewise"
 	// FileExt is the crawl file extension, including the dot.
