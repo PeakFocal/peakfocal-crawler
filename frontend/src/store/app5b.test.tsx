@@ -90,7 +90,7 @@ describe("the resume credentials dialog", () => {
     const grid = createGridStore(api);
     render(
       <StoresProvider stores={{ api, app, grid }}>
-        <App />
+        <App minSplashMs={0} />
       </StoresProvider>,
     );
     await act(() => app.getState().init());
@@ -155,7 +155,7 @@ describe("the application menu", () => {
     const grid = createGridStore(api);
     render(
       <StoresProvider stores={{ api, app, grid }}>
-        <App />
+        <App minSplashMs={0} />
       </StoresProvider>,
     );
     await act(() => app.getState().init());
@@ -181,7 +181,7 @@ describe("the application menu", () => {
     const grid = createGridStore(api);
     render(
       <StoresProvider stores={{ api, app, grid }}>
-        <App />
+        <App minSplashMs={0} />
       </StoresProvider>,
     );
     await act(() => app.getState().init());

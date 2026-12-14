@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { Dialogs } from "./components/Dialogs";
 import { Jobs } from "./components/Jobs";
 import { Splash } from "./components/Splash";
@@ -76,11 +76,21 @@ function useMenu() {
   );
 }
 
-export function App() {
+/** How long the opening splash stays at least, so the window does not flash. */
+export const splashMs = 1500;
+
+export function App({ minSplashMs = splashMs }: { minSplashMs?: number }) {
   const ready = useApp((s) => s.ready);
   const screen = useApp((s) => s.screen);
+  // The splash stays for a minimum time even when the app is ready sooner.
+  const [held, setHeld] = useState(minSplashMs > 0);
+  useEffect(() => {
+    if (minSplashMs <= 0) return;
+    const t = setTimeout(() => setHeld(false), minSplashMs);
+    return () => clearTimeout(t);
+  }, [minSplashMs]);
   useMenu();
-  if (!ready) return <Splash />;
+  if (!ready || held) return <Splash />;
   return (
     <>
       {screen === "start" ? <StartScreen /> : screen === "settings" ? <SettingsScreen /> : <Workspace />}

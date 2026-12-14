@@ -2,9 +2,14 @@
 
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { render, screen } from "@testing-library/react";
-import { describe, expect, it } from "vitest";
+import { act, render, screen } from "@testing-library/react";
+import { describe, expect, it, vi } from "vitest";
+import { App } from "../App";
 import { brand } from "../generated/brand";
+import { createAppStore } from "../store/app";
+import { StoresProvider } from "../store/context";
+import { createGridStore } from "../store/grid";
+import { FakeApi } from "../test/fakeApi";
 import { colors } from "../theme/tokens";
 import { EmptyState } from "./EmptyState";
 import { Mascot, type Mood } from "./Mascot";
@@ -94,5 +99,29 @@ describe("EmptyState and Splash", () => {
     render(<Splash />);
     expect(screen.getByRole("status").textContent).toBe(`${brand.productName}OpeningEverything stays on this computer`);
     expect(screen.queryByRole("progressbar")).toBeNull();
+  });
+});
+
+describe("App splash", () => {
+  it("stays for the minimum time even when the app is ready at once", async () => {
+    vi.useFakeTimers();
+    const api = new FakeApi();
+    const app = createAppStore(api);
+    app.setState({ ready: true, screen: "start" });
+    render(
+      <StoresProvider stores={{ api, app, grid: createGridStore(api) }}>
+        <App minSplashMs={1500} />
+      </StoresProvider>,
+    );
+    expect(screen.getByRole("status").textContent).toContain("Opening");
+    await act(async () => {
+      vi.advanceTimersByTime(1499);
+    });
+    expect(screen.queryByRole("status")?.textContent).toContain("Opening");
+    await act(async () => {
+      vi.advanceTimersByTime(2);
+    });
+    expect(screen.queryByText("Opening")).toBeNull();
+    vi.useRealTimers();
   });
 });
