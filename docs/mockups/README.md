@@ -2,7 +2,7 @@
 
 Five static dark-theme mockups of the desktop app (Phase 5), exported 20 Nov 2026 from the design canvas linked in `docs/HANDOFF.md` section 11.
 
-**Naming warning.** The mockups use an earlier placeholder product name, "Silanthi", with the file extension `.silanthi`. The product is **Sitewise**; use `Sitewise` in the UI and `.sitewise` as the crawl-file extension. The name stays in one constants file. The sample site `fernhollow.example` and its URLs are fake data.
+**Naming warning.** The mockups use an earlier placeholder product name, "Silanthi", with the file extension `.silanthi`. The product is **PeakFocal Crawler**; use `PeakFocal` in the UI and `.peakfocal` as the crawl-file extension. The name stays in one constants file. The sample site `fernhollow.example` and its URLs are fake data.
 
 **Design rules** (handoff section 11): dark theme by default; Inter for UI, Space Grotesk for headings, JetBrains Mono for URLs and code, all bundled locally; one lime accent on dark slate. The layout is original: do not copy the layout, icons or wording of any commercial crawler. The webview loads only bundled assets, and crawled HTML is shown as escaped text.
 
