@@ -58,6 +58,15 @@ const (
 
 func ptr[T any](v T) *T { return &v }
 
+// headRefused reports whether a status answer to a HEAD status check says
+// the server does not take HEAD, not that the URL is unavailable: 405 and
+// 501 name the method, and many servers and bot filters answer HEAD with
+// 403 while serving the same URL to GET. Such a check is repeated with GET
+// (body not read) so the reported status is the one a browser sees.
+func headRefused(status int) bool {
+	return status == http.StatusMethodNotAllowed || status == http.StatusNotImplemented || status == http.StatusForbidden
+}
+
 func strPtr(s string) *string {
 	if s == "" {
 		return nil
@@ -121,7 +130,7 @@ func (e *Engine) process(ctx context.Context, cl store.Claimed) (store.Op, store
 		req.Method, req.NoBody = http.MethodHead, true
 	}
 	resp, err := e.client.Do(ctx, req)
-	if err == nil && statusOnly && (resp.StatusCode == http.StatusMethodNotAllowed || resp.StatusCode == http.StatusNotImplemented) {
+	if err == nil && statusOnly && headRefused(resp.StatusCode) {
 		if e.limiter != nil {
 			if err := e.limiter.Wait(ctx); err != nil {
 				return nil, "", nil
