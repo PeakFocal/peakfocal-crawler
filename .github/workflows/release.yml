@@ -309,7 +309,12 @@ jobs:
         run: |
           wails3 generate webview2bootstrapper -dir .
           flag=AMD64; [ "$ARCH" = arm64 ] && flag=ARM64
-          makensis -DARG_WAILS_${flag}_BINARY="${GITHUB_WORKSPACE}/bin/peakfocal-desktop.exe" project.nsi
+          # makensis is a Windows program: give it a Windows path (the
+          # Taskfile does the same with backslashes). A mixed path such as
+          # D:\a\repo/bin/x.exe made its File command find nothing.
+          exe="$(cygpath -w "${GITHUB_WORKSPACE}/bin/peakfocal-desktop.exe")"
+          ls -l "${GITHUB_WORKSPACE}/bin"
+          makensis -DARG_WAILS_${flag}_BINARY="${exe}" project.nsi
       - name: Sign the installer
         if: env.WINDOWS_CERTIFICATE_PFX != ''
         run: |
