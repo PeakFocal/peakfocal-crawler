@@ -4,8 +4,8 @@
 export const brand = {
   name: "PeakFocal",
   productName: "PeakFocal Crawler",
-  binary: "sitewise",
-  fileExt: ".sitewise",
-  domain: "sitewise.tools",
+  binary: "peakfocal",
+  fileExt: ".peakfocal",
+  domain: "peakfocal.com",
   licence: "Apache-2.0",
 } as const;

@@ -31,7 +31,7 @@ func chromeHarness(t *testing.T, c config.CrawlConfig, n netpolicy.Options) *har
 		t.Fatalf("rendering tests need a browser: %v (set %s)", err, render.EnvBrowser)
 	}
 	c.Render.NoSandbox = os.Getenv(render.EnvNoSandbox) == "1"
-	path := filepath.Join(t.TempDir(), "crawl.sitewise")
+	path := filepath.Join(t.TempDir(), "crawl.peakfocal")
 	st, err := store.Create(context.Background(), path, store.Options{})
 	require.NoError(t, err)
 	w, err := st.NewWriter(store.WriterOptions{})

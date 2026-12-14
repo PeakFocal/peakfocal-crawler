@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 
-// Command sitewise is the CLI and MCP entry point. It is a thin interface:
+// Command peakfocal is the CLI and MCP entry point. It is a thin interface:
 // every command calls internal/service and nothing below it (ADR 0008).
 package main
 

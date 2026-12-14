@@ -40,7 +40,7 @@ func crawlFixture(t *testing.T, mutate func(*config.CrawlConfig)) (*crawled, *fi
 	if mutate != nil {
 		mutate(&c)
 	}
-	st, err := store.Create(context.Background(), filepath.Join(t.TempDir(), "c.sitewise"), store.Options{})
+	st, err := store.Create(context.Background(), filepath.Join(t.TempDir(), "c.peakfocal"), store.Options{})
 	require.NoError(t, err)
 	w, err := st.NewWriter(store.WriterOptions{})
 	require.NoError(t, err)

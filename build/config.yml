@@ -9,7 +9,7 @@ info:
   # internal/brand. A rename changes internal/brand and this block.
   companyName: "PeakFocal" # The name of the company
   productName: "PeakFocal Crawler" # The name of the application
-  productIdentifier: "tools.sitewise.desktop" # The unique product identifier
+  productIdentifier: "com.peakfocal.crawler" # The unique product identifier
   description: "SEO and AI-readiness crawler" # The application description
   copyright: "Apache-2.0" # Copyright text
   comments: "Everything stays on this computer" # Comments
@@ -75,12 +75,12 @@ fileAssociations:
   # Crawl files (brand.FileExt; the extension is spelled here because
   # packaging metadata cannot read Go constants). main.go passes the same
   # extension to application.Options.FileAssociations.
-  - ext: sitewise
+  - ext: peakfocal
     name: PeakFocal crawl
     description: PeakFocal crawl file
     iconName: appicon
     role: Editor
-    mimeType: application/x-sitewise-crawl
+    mimeType: application/x-peakfocal-crawl
 #  - ext: wails
 #    name: Wails
 #    description: Wails Application File

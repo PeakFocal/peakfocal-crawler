@@ -53,7 +53,7 @@ func diffCrawls(t *testing.T) (before, after string, site *fixturesite.Site) {
 		if mutate != nil {
 			mutate(&cfg)
 		}
-		path := filepath.Join(dir, name+".sitewise")
+		path := filepath.Join(dir, name+".peakfocal")
 		id, err := l.Start(t.Context(), StartRequest{Config: cfg, Path: path})
 		require.NoError(t, err)
 		st := waitDone(t, l, id)
@@ -157,7 +157,7 @@ func TestDiffErrors(t *testing.T) {
 	l := newLocal(t)
 	_, err := l.Diff(t.Context(), DiffRequest{Before: "", After: "x"})
 	require.ErrorIs(t, err, ErrInvalid)
-	_, err = l.Diff(t.Context(), DiffRequest{Before: filepath.Join(t.TempDir(), "missing.sitewise"), After: "x"})
+	_, err = l.Diff(t.Context(), DiffRequest{Before: filepath.Join(t.TempDir(), "missing.peakfocal"), After: "x"})
 	require.ErrorIs(t, err, ErrNotFound)
 	assert.False(t, strings.Contains(err.Error(), "panic"))
 }

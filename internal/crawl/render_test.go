@@ -58,7 +58,7 @@ func (f *fakeRenderer) Close() error { f.closed.Store(true); return nil }
 
 func newRenderHarness(t testing.TB, cfg config.CrawlConfig, fr *fakeRenderer) *harness {
 	t.Helper()
-	path := filepath.Join(t.TempDir(), "crawl.sitewise")
+	path := filepath.Join(t.TempDir(), "crawl.peakfocal")
 	st, err := store.Create(context.Background(), path, store.Options{})
 	require.NoError(t, err)
 	w, err := st.NewWriter(store.WriterOptions{})
@@ -277,7 +277,7 @@ func TestRendererStartFailureEndsTheRun(t *testing.T) {
 	site := fastSite(t, 0)
 	c := fixtureConfig(site)
 	c.Render.Mode = config.RenderAll
-	path := filepath.Join(t.TempDir(), "crawl.sitewise")
+	path := filepath.Join(t.TempDir(), "crawl.peakfocal")
 	st, err := store.Create(context.Background(), path, store.Options{})
 	require.NoError(t, err)
 	w, err := st.NewWriter(store.WriterOptions{})

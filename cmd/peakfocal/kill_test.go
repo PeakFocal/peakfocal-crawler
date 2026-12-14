@@ -47,7 +47,7 @@ func TestKillAndResume(t *testing.T) {
 		t.Skip("builds and runs the binaries")
 	}
 	bin := t.TempDir()
-	cli := buildBinary(t, bin, "github.com/PeakFocal/peakfocal-crawler/cmd/peakfocal", "sitewise")
+	cli := buildBinary(t, bin, "github.com/PeakFocal/peakfocal-crawler/cmd/peakfocal", "peakfocal")
 	fix := buildBinary(t, bin, "github.com/PeakFocal/peakfocal-crawler/cmd/fixture", "fixture")
 	const pages = 3000
 	const rate = 300.0
@@ -62,7 +62,7 @@ func TestKillAndResume(t *testing.T) {
 	require.NoError(t, err)
 	base := strings.TrimPrefix(strings.Fields(line)[0], "main=")
 
-	file := filepath.Join(t.TempDir(), "killed.sitewise")
+	file := filepath.Join(t.TempDir(), "killed.peakfocal")
 	crawl := exec.CommandContext(ctx, cli, "crawl", base+"/gen/0", "-o", file, "--include", "/gen/", "--no-external",
 		"--workers", "10", "--per-host", "10", "--rate", strconv.Itoa(int(rate)))
 	stderr, err := crawl.StderrPipe()

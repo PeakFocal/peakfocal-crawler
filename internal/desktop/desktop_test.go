@@ -173,7 +173,7 @@ func TestFailedOpenLeavesNothingOpen(t *testing.T) {
 	svc := newFake()
 	svc.watchErr = errors.New("watch failed")
 	a, _ := newTestApp(t, svc)
-	_, err := NewCrawlAPI(a).Open(t.Context(), "/tmp/c1.sitewise")
+	_, err := NewCrawlAPI(a).Open(t.Context(), "/tmp/c1.peakfocal")
 	require.ErrorContains(t, err, "watch failed")
 	assert.Equal(t, []service.CrawlID{"c1"}, svc.closed, "the file is closed again")
 	r, err := NewSettingsAPI(a).Recent()
@@ -332,14 +332,14 @@ func TestOpenFallsBackToReadOnly(t *testing.T) {
 	svc := newFake()
 	svc.openErr[service.OpenReadWrite] = errors.New("database is locked")
 	a, _ := newTestApp(t, svc)
-	_, err := NewCrawlAPI(a).Open(t.Context(), "/tmp/c1.sitewise")
+	_, err := NewCrawlAPI(a).Open(t.Context(), "/tmp/c1.peakfocal")
 	require.NoError(t, err)
 	assert.Equal(t, []service.OpenMode{service.OpenReadWrite, service.OpenReadOnly}, svc.opened)
 
 	svc = newFake()
 	svc.openErr[service.OpenReadWrite] = service.ErrNotFound
 	a, _ = newTestApp(t, svc)
-	_, err = NewCrawlAPI(a).Open(t.Context(), "/tmp/missing.sitewise")
+	_, err = NewCrawlAPI(a).Open(t.Context(), "/tmp/missing.peakfocal")
 	assert.ErrorIs(t, err, service.ErrNotFound, "a missing file is not retried read-only")
 	assert.Len(t, svc.opened, 1)
 

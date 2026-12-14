@@ -4,9 +4,9 @@
      shared-mime-info). The desktop file declares the app opens it;
      postinstall.sh runs update-mime-database. -->
 <mime-info xmlns="http://www.freedesktop.org/standards/shared-mime-info">
-  <mime-type type="application/x-sitewise-crawl">
+  <mime-type type="application/x-peakfocal-crawl">
     <comment>PeakFocal crawl file</comment>
     <sub-class-of type="application/vnd.sqlite3"/>
-    <glob pattern="*.sitewise"/>
+    <glob pattern="*.peakfocal"/>
   </mime-type>
 </mime-info>

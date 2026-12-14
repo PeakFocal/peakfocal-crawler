@@ -34,7 +34,7 @@ type harness struct {
 
 func newHarnessNet(t testing.TB, cfg config.CrawlConfig, n netpolicy.Options) *harness {
 	t.Helper()
-	path := filepath.Join(t.TempDir(), "crawl.sitewise")
+	path := filepath.Join(t.TempDir(), "crawl.peakfocal")
 	st, err := store.Create(context.Background(), path, store.Options{})
 	require.NoError(t, err)
 	w, err := st.NewWriter(store.WriterOptions{})

@@ -155,7 +155,7 @@ func TestLifecycle(t *testing.T) {
 	c.StartURL = site.URL + "/gen/0"
 	c.Filters.Include = []string{"/gen/"}
 	c.Speed.MaxURLsPerSecond = 300
-	path := filepath.Join(t.TempDir(), "life.sitewise")
+	path := filepath.Join(t.TempDir(), "life.peakfocal")
 	id, err := l.Start(ctx, StartRequest{Config: c, Path: path})
 	require.NoError(t, err)
 	assert.Equal(t, CrawlID("life"), id)
@@ -226,7 +226,7 @@ watch:
 	_, err = l.Rows(ctx, id, query.Request{View: "nope"})
 	assert.ErrorIs(t, err, ErrInvalid)
 	require.NoError(t, l.Close(ctx, id))
-	_, err = l.Open(ctx, filepath.Join(t.TempDir(), "missing.sitewise"), OpenReadOnly)
+	_, err = l.Open(ctx, filepath.Join(t.TempDir(), "missing.peakfocal"), OpenReadOnly)
 	assert.ErrorIs(t, err, ErrNotFound)
 }
 
@@ -333,9 +333,9 @@ func TestStartValidatesAndNamesFiles(t *testing.T) {
 	c := config.Default()
 	c.StartURL = "https://Example.COM:8443/a"
 	at := time.Date(2026, 11, 22, 9, 5, 7, 0, time.UTC)
-	assert.Equal(t, "example.com-8443-20261122-090507.sitewise", DefaultFileName(c, at))
+	assert.Equal(t, "example.com-8443-20261122-090507.peakfocal", DefaultFileName(c, at))
 	c.Mode, c.URLs = config.ModeList, []string{"http://[::1]:80/"}
-	assert.Equal(t, "1-80-20261122-090507.sitewise", DefaultFileName(c, at))
+	assert.Equal(t, "1-80-20261122-090507.peakfocal", DefaultFileName(c, at))
 }
 
 func TestProfiles(t *testing.T) {

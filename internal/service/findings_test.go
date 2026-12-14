@@ -18,7 +18,7 @@ func TestFindings(t *testing.T) {
 	site := fixtureSite(t)
 	l := newLocal(t)
 	ctx := t.Context()
-	path := filepath.Join(t.TempDir(), "f.sitewise")
+	path := filepath.Join(t.TempDir(), "f.peakfocal")
 	id, err := l.Start(ctx, StartRequest{Config: goldenConfig(site), Path: path})
 	require.NoError(t, err)
 	st := waitDone(t, l, id)

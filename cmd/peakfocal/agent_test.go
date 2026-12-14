@@ -22,7 +22,7 @@ import (
 func TestAgentCommands(t *testing.T) {
 	site := fixturesite.NewServer(t, &fixturesite.Options{SlowDelay: 50 * time.Millisecond, OversizeBytes: 300 << 10, GeneratedPages: 5})
 	dir := t.TempDir()
-	file := filepath.Join(dir, "site.sitewise")
+	file := filepath.Join(dir, "site.peakfocal")
 	code, _, errOut := runCLI(t, "crawl", site.URL+"/", "-o", file, "--max-depth", "2", "--max-response-bytes", "300000",
 		"--max-backoff", "100ms", "--quiet")
 	require.Equal(t, exitOK, code, errOut)
@@ -92,7 +92,7 @@ func TestCleanRemovesControlCharacters(t *testing.T) {
 
 func TestCrawlAgentFlags(t *testing.T) {
 	site := fixturesite.NewServer(t, &fixturesite.Options{SlowDelay: 50 * time.Millisecond, OversizeBytes: 300 << 10})
-	file := filepath.Join(t.TempDir(), "off.sitewise")
+	file := filepath.Join(t.TempDir(), "off.peakfocal")
 	code, _, errOut := runCLI(t, "crawl", site.URL+"/markdown/negotiated", "-o", file, "--max-depth", "1", "--quiet",
 		"--no-markdown", "--no-markdown-probe", "--no-llms-txt")
 	require.Equal(t, exitOK, code, errOut)

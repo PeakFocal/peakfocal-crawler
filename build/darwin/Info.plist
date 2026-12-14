@@ -7,12 +7,12 @@
 			<dict>
 				<key>CFBundleTypeExtensions</key>
 				<array>
-					<string>sitewise</string>
+					<string>peakfocal</string>
 				</array>
 				<key>CFBundleTypeIconFile</key>
 				<string>appicon</string>
 				<key>CFBundleTypeMimeType</key>
-				<string>application/x-sitewise-crawl</string>
+				<string>application/x-peakfocal-crawl</string>
 				<key>CFBundleTypeName</key>
 				<string>PeakFocal crawl</string>
 				<key>CFBundleTypeRole</key>
@@ -20,7 +20,7 @@
 			</dict>
 		</array>
 		<key>CFBundleExecutable</key>
-		<string>sitewise-desktop</string>
+		<string>peakfocal-desktop</string>
 		<key>CFBundleGetInfoString</key>
 		<string>Everything stays on this computer</string>
 		<key>CFBundleIconFile</key>
@@ -28,7 +28,7 @@
 		<key>CFBundleIconName</key>
 		<string>appicon</string>
 		<key>CFBundleIdentifier</key>
-		<string>tools.sitewise.desktop</string>
+		<string>com.peakfocal.crawler</string>
 		<key>CFBundleName</key>
 		<string>PeakFocal Crawler</string>
 		<key>CFBundlePackageType</key>

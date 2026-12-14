@@ -22,7 +22,7 @@ import (
 func newStore(t *testing.T) *store.Store {
 	t.Helper()
 	ctx := context.Background()
-	st, err := store.Create(ctx, filepath.Join(t.TempDir(), "x.sitewise"), store.Options{})
+	st, err := store.Create(ctx, filepath.Join(t.TempDir(), "x.peakfocal"), store.Options{})
 	require.NoError(t, err)
 	w, err := st.NewWriter(store.WriterOptions{})
 	require.NoError(t, err)

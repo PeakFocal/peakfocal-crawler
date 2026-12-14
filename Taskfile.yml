@@ -1,8 +1,8 @@
 version: '3'
 
 vars:
-  # The desktop binary; the CLI keeps bin/sitewise (Makefile).
-  APP_NAME: "sitewise-desktop"
+  # The desktop binary; the CLI keeps bin/peakfocal (Makefile).
+  APP_NAME: "peakfocal-desktop"
   BIN_DIR: "bin"
   PACKAGE_MANAGER: '{{.PACKAGE_MANAGER | default "pnpm"}}'
   # Every desktop build needs the desktop tag: root main.go and the Wails

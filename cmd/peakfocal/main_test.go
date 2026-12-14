@@ -42,7 +42,7 @@ func TestUsageErrors(t *testing.T) {
 	} {
 		code, _, errOut := runCLI(t, args...)
 		require.Equal(t, exitUsage, code, "args %v: %s", args, errOut)
-		require.True(t, strings.HasPrefix(errOut, "sitewise: "), errOut)
+		require.True(t, strings.HasPrefix(errOut, "peakfocal: "), errOut)
 	}
 }
 

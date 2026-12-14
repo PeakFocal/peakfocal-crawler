@@ -64,7 +64,7 @@ func TestAssessCommand(t *testing.T) {
 	t.Setenv("ANTHROPIC_API_KEY", "")
 	site := fixturesite.NewServer(t, &fixturesite.Options{SlowDelay: 50 * time.Millisecond, OversizeBytes: 300 << 10, GeneratedPages: 5})
 	dir := t.TempDir()
-	file := filepath.Join(dir, "site.sitewise")
+	file := filepath.Join(dir, "site.peakfocal")
 	crawlFixture(t, site, file)
 	srv := llmtest.New(t, modelAnswer)
 	withKey := service.Options{LLM: service.LLMOptions{BaseURL: srv.URL,
@@ -157,7 +157,7 @@ func TestDiffCommand(t *testing.T) {
 			})
 		}})
 	dir := t.TempDir()
-	before, after := filepath.Join(dir, "before.sitewise"), filepath.Join(dir, "after.sitewise")
+	before, after := filepath.Join(dir, "before.peakfocal"), filepath.Join(dir, "after.peakfocal")
 	crawlFixture(t, site, before)
 	changed.Store(true)
 	crawlFixture(t, site, after)
@@ -187,7 +187,7 @@ func TestDiffCommand(t *testing.T) {
 	code, _, _ = runCLI(t, "diff", before, before, "--fail-on-new", "notice")
 	assert.Equal(t, exitOK, code, "no new findings against itself")
 	for _, args := range [][]string{{"diff", before}, {"diff", before, after, "--fail-on-new", "fatal"}, {"diff", before, after, "--format", "csv"},
-		{"diff", before, filepath.Join(dir, "missing.sitewise")}} {
+		{"diff", before, filepath.Join(dir, "missing.peakfocal")}} {
 		code, _, _ := runCLI(t, args...)
 		assert.Equal(t, exitUsage, code, args)
 	}

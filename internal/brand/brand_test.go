@@ -9,13 +9,13 @@ import (
 
 func TestUserAgent(t *testing.T) {
 	ua := UserAgent("v1.0.0")
-	if !strings.Contains(ua, "Sitewise/v1.0.0") {
+	if !strings.Contains(ua, "PeakFocal/v1.0.0") {
 		t.Fatalf("user agent %q lacks product token and version", ua)
 	}
 	if !strings.Contains(ua, BotInfoURL) {
 		t.Fatalf("user agent %q lacks the bot info URL", ua)
 	}
-	if got := UserAgent(""); !strings.Contains(got, "Sitewise/dev") {
+	if got := UserAgent(""); !strings.Contains(got, "PeakFocal/dev") {
 		t.Fatalf("empty version should fall back to dev, got %q", got)
 	}
 }

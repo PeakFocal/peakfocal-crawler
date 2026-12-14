@@ -94,8 +94,8 @@ jobs:
       - name: The Linux amd64 binary reports the tag
         run: |
           mkdir -p "${RUNNER_TEMP}/x"
-          tar -xzf "dist/release/sitewise_${VERSION}_linux_amd64.tar.gz" -C "${RUNNER_TEMP}/x"
-          "${RUNNER_TEMP}"/x/*/sitewise version | tee /dev/stderr | grep -F "${GITHUB_REF_NAME}"
+          tar -xzf "dist/release/peakfocal_${VERSION}_linux_amd64.tar.gz" -C "${RUNNER_TEMP}/x"
+          "${RUNNER_TEMP}"/x/*/peakfocal version | tee /dev/stderr | grep -F "${GITHUB_REF_NAME}"
       - uses: actions/upload-artifact@v7
         with:
           name: cli
@@ -150,9 +150,9 @@ jobs:
         run: |
           v="$VERSION"
           mkdir -p out
-          mv bin/sitewise-desktop-*.AppImage "out/PeakFocal-Crawler_${v}_linux_${GOARCH}.AppImage"
-          mv bin/sitewise-desktop.deb "out/PeakFocal-Crawler_${v}_linux_${GOARCH}.deb"
-          mv bin/sitewise-desktop.rpm "out/PeakFocal-Crawler_${v}_linux_${GOARCH}.rpm"
+          mv bin/peakfocal-desktop-*.AppImage "out/PeakFocal-Crawler_${v}_linux_${GOARCH}.AppImage"
+          mv bin/peakfocal-desktop.deb "out/PeakFocal-Crawler_${v}_linux_${GOARCH}.deb"
+          mv bin/peakfocal-desktop.rpm "out/PeakFocal-Crawler_${v}_linux_${GOARCH}.rpm"
           ls -l out
       - name: Installer sizes against the 40 MB bar (reported, not enforced)
         run: |
@@ -221,7 +221,7 @@ jobs:
           rm -f "${RUNNER_TEMP}/cert.p12"
       - name: Sign the .app (Developer ID, hardened runtime)
         if: env.MACOS_CERTIFICATE_P12 != ''
-        run: wails3 tool sign -input bin/sitewise-desktop.app -identity "$MACOS_SIGNING_IDENTITY" -hardened-runtime
+        run: wails3 tool sign -input bin/peakfocal-desktop.app -identity "$MACOS_SIGNING_IDENTITY" -hardened-runtime
       - name: Disk image
         run: wails3 task darwin:create:dmg
       - name: Sign the disk image
@@ -289,14 +289,14 @@ jobs:
               echo "/c/Program Files (x86)/NSIS" >> "$GITHUB_PATH"
             fi
           fi
-      - name: Build sitewise-desktop.exe
+      - name: Build peakfocal-desktop.exe
         run: wails3 task windows:build ARCH="$ARCH" EXTRA_TAGS=desktop LDFLAGS_X="$LDFLAGS_X"
       - name: Write the signing certificate
         if: env.WINDOWS_CERTIFICATE_PFX != ''
         run: echo "$WINDOWS_CERTIFICATE_PFX" | base64 --decode > "${RUNNER_TEMP}/cert.pfx"
       - name: Sign the application
         if: env.WINDOWS_CERTIFICATE_PFX != ''
-        run: wails3 tool sign -input bin/sitewise-desktop.exe -certificate "${RUNNER_TEMP}/cert.pfx" -password "$WINDOWS_CERTIFICATE_PASSWORD" -timestamp http://timestamp.digicert.com
+        run: wails3 tool sign -input bin/peakfocal-desktop.exe -certificate "${RUNNER_TEMP}/cert.pfx" -password "$WINDOWS_CERTIFICATE_PASSWORD" -timestamp http://timestamp.digicert.com
       # The same commands as the Taskfile's create:nsis:installer, run
       # directly so the signed executable is not rebuilt. The WebView2
       # bootstrapper is embedded in the Wails CLI (no download here); the
@@ -306,7 +306,7 @@ jobs:
         run: |
           wails3 generate webview2bootstrapper -dir .
           flag=AMD64; [ "$ARCH" = arm64 ] && flag=ARM64
-          makensis -DARG_WAILS_${flag}_BINARY="${GITHUB_WORKSPACE}/bin/sitewise-desktop.exe" project.nsi
+          makensis -DARG_WAILS_${flag}_BINARY="${GITHUB_WORKSPACE}/bin/peakfocal-desktop.exe" project.nsi
       - name: Sign the installer
         if: env.WINDOWS_CERTIFICATE_PFX != ''
         run: |
@@ -342,8 +342,8 @@ jobs:
       - name: One SHA-256 checksums file for every file
         run: |
           cd release
-          sha256sum -- * > "sitewise_${VERSION}_checksums.txt"
-          cat "sitewise_${VERSION}_checksums.txt"
+          sha256sum -- * > "peakfocal_${VERSION}_checksums.txt"
+          cat "peakfocal_${VERSION}_checksums.txt"
       - uses: softprops/action-gh-release@v3
         with:
           name: PeakFocal Crawler ${{ github.ref_name }}
@@ -351,6 +351,6 @@ jobs:
           prerelease: ${{ needs.prepare.outputs.prerelease == 'true' }}
           body: |
             See [CHANGELOG.md](https://github.com/${{ github.repository }}/blob/${{ github.ref_name }}/CHANGELOG.md) and the install guide in docs/user/install.md.
-            Verify downloads with the checksums file: `sha256sum -c --ignore-missing sitewise_${{ needs.prepare.outputs.version }}_checksums.txt`.
+            Verify downloads with the checksums file: `sha256sum -c --ignore-missing peakfocal_${{ needs.prepare.outputs.version }}_checksums.txt`.
           files: release/*
           fail_on_unmatched_files: true

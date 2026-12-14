@@ -28,7 +28,7 @@ import * as $models from "./models.js";
  * AIAccess returns the site-level AI access audit.
  */
 export function AIAccess(id: service$0.CrawlID): $CancellablePromise<service$0.AIAccessReport> {
-    return $Call.ByID(2042469887, id);
+    return $Call.ByID(1492062739, id);
 }
 
 /**
@@ -38,7 +38,7 @@ export function AIAccess(id: service$0.CrawlID): $CancellablePromise<service$0.A
  * accessibility checks.
  */
 export function AgentRecord(id: service$0.CrawlID, pageURL: string): $CancellablePromise<service$0.PageRecord | null> {
-    return $Call.ByID(3022512121, id, pageURL);
+    return $Call.ByID(773555749, id, pageURL);
 }
 
 /**
@@ -46,42 +46,42 @@ export function AgentRecord(id: service$0.CrawlID, pageURL: string): $Cancellabl
  * file holds, for the report screen's inferred-assessments switch.
  */
 export function AssessmentStatus(id: service$0.CrawlID): $CancellablePromise<service$0.AssessmentStatus> {
-    return $Call.ByID(3827911991, id);
+    return $Call.ByID(151030131, id);
 }
 
 /**
  * Compare returns the comparison of one page.
  */
 export function Compare(id: service$0.CrawlID, pageURL: string): $CancellablePromise<$models.Comparison> {
-    return $Call.ByID(1092869958, id, pageURL);
+    return $Call.ByID(2417939922, id, pageURL);
 }
 
 /**
  * CompareSources returns the side-by-side comparison of one page.
  */
 export function CompareSources(id: service$0.CrawlID, pageURL: string): $CancellablePromise<$models.SourceComparison> {
-    return $Call.ByID(1088633352, id, pageURL);
+    return $Call.ByID(784244, id, pageURL);
 }
 
 /**
  * Depths counts the internal HTML pages per click depth, in one pass.
  */
 export function Depths(id: service$0.CrawlID): $CancellablePromise<$models.DepthCount[] | null> {
-    return $Call.ByID(1744766553, id);
+    return $Call.ByID(4174760157, id);
 }
 
 /**
  * DraftLLMsTxt returns a draft llms.txt from the crawl's indexable pages.
  */
 export function DraftLLMsTxt(id: service$0.CrawlID, maxLinks: number): $CancellablePromise<service$0.LLMsTxtDraft> {
-    return $Call.ByID(292810774, id, maxLinks);
+    return $Call.ByID(3169668146, id, maxLinks);
 }
 
 /**
  * DuplicateMembers returns a window of the URLs of one duplicate group.
  */
 export function DuplicateMembers(id: service$0.CrawlID, groupID: number, offset: number, limit: number): $CancellablePromise<query$0.Window<string>> {
-    return $Call.ByID(2961463883, id, groupID, offset, limit);
+    return $Call.ByID(2475191087, id, groupID, offset, limit);
 }
 
 /**
@@ -89,21 +89,21 @@ export function DuplicateMembers(id: service$0.CrawlID, groupID: number, offset:
  * kind, with the number of groups per kind.
  */
 export function Duplicates(id: service$0.CrawlID, kind: string, offset: number, limit: number): $CancellablePromise<$models.DuplicateGroups> {
-    return $Call.ByID(929527457, id, kind, offset, limit);
+    return $Call.ByID(2172540389, id, kind, offset, limit);
 }
 
 /**
  * Finding returns one finding with its first example URLs.
  */
 export function Finding(id: service$0.CrawlID, findingID: number): $CancellablePromise<$models.FindingDetail> {
-    return $Call.ByID(940214748, id, findingID);
+    return $Call.ByID(2379198136, id, findingID);
 }
 
 /**
  * FindingURLs returns a window of a finding's URLs with their evidence.
  */
 export function FindingURLs(id: service$0.CrawlID, findingID: number, offset: number, limit: number): $CancellablePromise<query$0.Window<service$0.FindingURL>> {
-    return $Call.ByID(649754002, id, findingID, offset, limit);
+    return $Call.ByID(3733476014, id, findingID, offset, limit);
 }
 
 /**
@@ -111,7 +111,7 @@ export function FindingURLs(id: service$0.CrawlID, findingID: number, offset: nu
  * first and then by the number of URLs, optionally of one severity.
  */
 export function Findings(id: service$0.CrawlID, severity: string, offset: number, limit: number): $CancellablePromise<$models.FindingsList> {
-    return $Call.ByID(3885416061, id, severity, offset, limit);
+    return $Call.ByID(149957009, id, severity, offset, limit);
 }
 
 /**
@@ -119,7 +119,7 @@ export function Findings(id: service$0.CrawlID, severity: string, offset: number
  * exported crawl report. It names the issues the Overview lists first.
  */
 export function FixPrompt(id: service$0.CrawlID): $CancellablePromise<string> {
-    return $Call.ByID(3860059072, id);
+    return $Call.ByID(10071588, id);
 }
 
 /**
@@ -127,7 +127,7 @@ export function FixPrompt(id: service$0.CrawlID): $CancellablePromise<string> {
  * section of the report, so the screen and the exported file agree.
  */
 export function Overview(id: service$0.CrawlID): $CancellablePromise<service$0.Overview> {
-    return $Call.ByID(1586423248, id);
+    return $Call.ByID(851183404, id);
 }
 
 /**
@@ -136,7 +136,7 @@ export function Overview(id: service$0.CrawlID): $CancellablePromise<service$0.O
  * (it never calls a provider).
  */
 export function Report(id: service$0.CrawlID, includeAssessments: boolean): $CancellablePromise<$models.ReportPreview> {
-    return $Call.ByID(2908899753, id, includeAssessments);
+    return $Call.ByID(1254040909, id, includeAssessments);
 }
 
 /**
@@ -144,7 +144,7 @@ export function Report(id: service$0.CrawlID, includeAssessments: boolean): $Can
  * interface never sends file contents to write, only a choice of file).
  */
 export function SaveLLMsTxt(id: service$0.CrawlID, maxLinks: number, path: string): $CancellablePromise<string> {
-    return $Call.ByID(1337527398, id, maxLinks, path);
+    return $Call.ByID(1987553058, id, maxLinks, path);
 }
 
 /**
@@ -153,12 +153,12 @@ export function SaveLLMsTxt(id: service$0.CrawlID, maxLinks: number, path: strin
  * a number is added to the new names.
  */
 export function SaveSources(id: service$0.CrawlID, pageURL: string, dir: string): $CancellablePromise<string[] | null> {
-    return $Call.ByID(4157253860, id, pageURL, dir);
+    return $Call.ByID(2701978640, id, pageURL, dir);
 }
 
 /**
  * Structure returns one level of the site-structure tree.
  */
 export function Structure(id: service$0.CrawlID, prefix: string, offset: number, limit: number): $CancellablePromise<query$0.Window<service$0.FolderNode>> {
-    return $Call.ByID(2685500380, id, prefix, offset, limit);
+    return $Call.ByID(1114266920, id, prefix, offset, limit);
 }

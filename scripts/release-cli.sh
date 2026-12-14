@@ -21,7 +21,7 @@ export TZ=UTC
 cd "$(dirname "$0")/.."
 
 PKG=github.com/PeakFocal/peakfocal-crawler
-BIN=sitewise
+BIN=peakfocal
 VERSION="${1:-$(git describe --tags --always --dirty 2>/dev/null || echo dev)}"
 OUT="${2:-dist/release}"
 COMMIT="$(git rev-parse --short HEAD 2>/dev/null || echo unknown)"

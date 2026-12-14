@@ -8,8 +8,8 @@
   IgnorableNamespaces="uap3">
   
   <Identity 
-    Name="tools.sitewise.desktop"
-    Publisher="CN=Sitewise"
+    Name="com.peakfocal.crawler"
+    Publisher="CN=PeakFocal"
     Version="0.1.0.0"
     ProcessorArchitecture="x64" />
   
@@ -29,7 +29,7 @@
   </Resources>
   
   <Applications>
-    <Application Id="tools.sitewise.desktop" Executable="sitewise" EntryPoint="Windows.FullTrustApplication">
+    <Application Id="com.peakfocal.crawler" Executable="peakfocal" EntryPoint="Windows.FullTrustApplication">
       <uap:VisualElements
         DisplayName="PeakFocal Crawler"
         Description="SEO and AI-readiness crawler"
@@ -41,7 +41,7 @@
       </uap:VisualElements>
       
       <Extensions>
-        <desktop:Extension Category="windows.fullTrustProcess" Executable="sitewise" />
+        <desktop:Extension Category="windows.fullTrustProcess" Executable="peakfocal" />
         
         
       </Extensions>

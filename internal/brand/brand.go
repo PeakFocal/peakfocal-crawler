@@ -10,18 +10,18 @@ const (
 	// ProductName is the name of this open-source tool.
 	ProductName = "PeakFocal Crawler"
 	// Binary is the CLI binary name.
-	Binary = "sitewise"
+	Binary = "peakfocal"
 	// FileExt is the crawl file extension, including the dot.
-	FileExt = ".sitewise"
+	FileExt = ".peakfocal"
 	// Domain is the product domain.
-	Domain = "sitewise.tools"
+	Domain = "peakfocal.com"
 	// BotInfoURL explains the crawler to site owners; it is part of the
 	// default user agent (handoff section 12).
-	BotInfoURL = "https://sitewise.tools/bot"
+	BotInfoURL = "https://peakfocal.com/bot"
 	// UserAgentToken is the product token robots.txt groups can address.
-	UserAgentToken = "Sitewise"
+	UserAgentToken = "PeakFocal"
 	// EnvPrefix prefixes every environment variable the tool reads.
-	EnvPrefix = "SITEWISE_"
+	EnvPrefix = "PEAKFOCAL_"
 	// ReleaseRepo is the GitHub repository ("owner/repo") whose releases
 	// the desktop app's update check reads (GitHub Releases API,
 	// ReleasesLatestURL). The repository exists but is still private, so

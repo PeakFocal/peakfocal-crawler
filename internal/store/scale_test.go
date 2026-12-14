@@ -17,26 +17,26 @@ import (
 )
 
 // TestScale is the on-demand scale benchmark of handoff section 14: it
-// generates a crawl file with SITEWISE_SCALE URL rows (for example
-// 1000000) in SITEWISE_SCALE_DIR (default a temporary directory; use a
+// generates a crawl file with PEAKFOCAL_SCALE URL rows (for example
+// 1000000) in PEAKFOCAL_SCALE_DIR (default a temporary directory; use a
 // disk-backed directory, since the file is large) and times opening it
 // and windowed queries on indexed columns, the quality bars being under
 // 1 s to first results and under 300 ms per window. Results are logged;
 // docs/PHASES.md records a run.
 func TestScale(t *testing.T) {
-	n, _ := strconv.Atoi(os.Getenv("SITEWISE_SCALE"))
+	n, _ := strconv.Atoi(os.Getenv("PEAKFOCAL_SCALE"))
 	if n <= 0 {
-		t.Skip("set SITEWISE_SCALE to the number of rows to generate")
+		t.Skip("set PEAKFOCAL_SCALE to the number of rows to generate")
 	}
-	dir := os.Getenv("SITEWISE_SCALE_DIR")
+	dir := os.Getenv("PEAKFOCAL_SCALE_DIR")
 	if dir == "" {
 		dir = t.TempDir()
 	}
-	path := filepath.Join(dir, "scale-"+strconv.Itoa(n)+".sitewise")
-	// SITEWISE_SCALE_KEEP keeps the file for other benchmarks (the
+	path := filepath.Join(dir, "scale-"+strconv.Itoa(n)+".peakfocal")
+	// PEAKFOCAL_SCALE_KEEP keeps the file for other benchmarks (the
 	// desktop grid benchmark opens it) and reuses one left by an
 	// earlier run instead of generating it again.
-	keep := os.Getenv("SITEWISE_SCALE_KEEP") != ""
+	keep := os.Getenv("PEAKFOCAL_SCALE_KEEP") != ""
 	ctx := context.Background()
 	if _, err := os.Stat(path); err != nil || !keep {
 		generateScale(ctx, t, path, n)

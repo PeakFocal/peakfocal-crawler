@@ -3,18 +3,18 @@
 # Build output
 /bin/
 /dist/
-/sitewise
-/sitewise.exe
+/peakfocal
+/peakfocal.exe
 *.test
 *.out
 coverage.*
 
 # Crawl files and local data
-*.sitewise
-*.sitewise-wal
-*.sitewise-shm
-*.sitewise-journal
-*.sitewise.lock
+*.peakfocal
+*.peakfocal-wal
+*.peakfocal-shm
+*.peakfocal-journal
+*.peakfocal.lock
 
 # Editors and OS
 .idea/
@@ -25,8 +25,8 @@ coverage.*
 /.wails/
 /build/linux/*.desktop
 /build/linux/appimage/build/
-/build/linux/appimage/sitewise-desktop
-/build/linux/appimage/sitewise-desktop.png
+/build/linux/appimage/peakfocal-desktop
+/build/linux/appimage/peakfocal-desktop.png
 /build/windows/nsis/MicrosoftEdgeWebview2Setup.exe
 /wails_windows_*.syso
 /frontend/bench-dist/

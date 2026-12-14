@@ -30,42 +30,42 @@ import * as $models from "./models.js";
  * events, not per scroll.
  */
 export function Counts(id: service$0.CrawlID): $CancellablePromise<$models.SectionCount[] | null> {
-    return $Call.ByID(3940586817, id);
+    return $Call.ByID(666333, id);
 }
 
 /**
  * Details returns the inspector's facts about one URL.
  */
 export function Details(id: service$0.CrawlID, url: string): $CancellablePromise<$models.PageDetails> {
-    return $Call.ByID(3064676873, id, url);
+    return $Call.ByID(3438316013, id, url);
 }
 
 /**
  * Fields returns the field catalogue of a view, for the column chooser.
  */
 export function Fields(view: query$0.View): $CancellablePromise<query$0.Field[] | null> {
-    return $Call.ByID(2462497784, view);
+    return $Call.ByID(4017860308, view);
 }
 
 /**
  * Links returns a window of a page's outgoing or incoming links.
  */
 export function Links(id: service$0.CrawlID, url: string, dir: service$0.LinkDirection, offset: number, limit: number): $CancellablePromise<query$0.Window<service$0.Link>> {
-    return $Call.ByID(91178018, id, url, dir, offset, limit);
+    return $Call.ByID(22481942, id, url, dir, offset, limit);
 }
 
 /**
  * Rows returns one window of a section.
  */
 export function Rows(r: $models.GridRequest): $CancellablePromise<$models.GridWindow> {
-    return $Call.ByID(1472734292, r);
+    return $Call.ByID(854831840, r);
 }
 
 /**
  * Sections returns the navigation entries.
  */
 export function Sections(): $CancellablePromise<$models.Section[] | null> {
-    return $Call.ByID(2417118073);
+    return $Call.ByID(1884264597);
 }
 
 /**
@@ -73,12 +73,12 @@ export function Sections(): $CancellablePromise<$models.Section[] | null> {
  * Markdown or the accessibility tree of a page, from offset.
  */
 export function Source(id: service$0.CrawlID, url: string, rep: service$0.Representation, offset: number): $CancellablePromise<$models.SourceView> {
-    return $Call.ByID(186793964, id, url, rep, offset);
+    return $Call.ByID(1809632288, id, url, rep, offset);
 }
 
 /**
  * TypeFilters returns the content-type chips.
  */
 export function TypeFilters(): $CancellablePromise<$models.TypeFilter[] | null> {
-    return $Call.ByID(3196237224);
+    return $Call.ByID(348187260);
 }

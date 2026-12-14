@@ -96,7 +96,7 @@ type fakeService struct {
 func newFake() *fakeService {
 	return &fakeService{watch: make(chan service.Status, 100), openErr: map[service.OpenMode]error{},
 		profiles: map[string]config.CrawlConfig{},
-		status:   service.Status{ID: "c1", Path: "/tmp/c1.sitewise", State: service.StateRunning, StartURL: "https://example.test/"}}
+		status:   service.Status{ID: "c1", Path: "/tmp/c1.peakfocal", State: service.StateRunning, StartURL: "https://example.test/"}}
 }
 
 func (f *fakeService) Rows(_ context.Context, _ service.CrawlID, q query.Request) (query.Result, error) {

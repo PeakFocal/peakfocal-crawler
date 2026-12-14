@@ -26,28 +26,28 @@ import * as $models from "./models.js";
  * ActiveProfile returns the active profile and its settings.
  */
 export function ActiveProfile(): $CancellablePromise<$models.ActiveProfile> {
-    return $Call.ByID(2709345047);
+    return $Call.ByID(444386827);
 }
 
 /**
  * AppInfo returns the product name, version and data directory.
  */
 export function AppInfo(): $CancellablePromise<$models.AppInfo> {
-    return $Call.ByID(682055039);
+    return $Call.ByID(3372268819);
 }
 
 /**
  * Browser returns the browser rendering would use, without downloading.
  */
 export function Browser(): $CancellablePromise<service$0.BrowserInfo> {
-    return $Call.ByID(4066723512);
+    return $Call.ByID(2020536908);
 }
 
 /**
  * CancelJob cancels a running export or download.
  */
 export function CancelJob(id: string): $CancellablePromise<void> {
-    return $Call.ByID(3770369709, id);
+    return $Call.ByID(3170886953, id);
 }
 
 /**
@@ -55,14 +55,14 @@ export function CancelJob(id: string): $CancellablePromise<void> {
  * the setting off it contacts nothing and says so.
  */
 export function CheckForUpdate(): $CancellablePromise<service$0.UpdateInfo> {
-    return $Call.ByID(4216408870);
+    return $Call.ByID(3346896290);
 }
 
 /**
  * DefaultConfig returns the default crawl settings.
  */
 export function DefaultConfig(): $CancellablePromise<config$0.CrawlConfig> {
-    return $Call.ByID(1175283199);
+    return $Call.ByID(719629355);
 }
 
 /**
@@ -70,14 +70,14 @@ export function DefaultConfig(): $CancellablePromise<config$0.CrawlConfig> {
  * defaults become active.
  */
 export function DeleteProfile(name: string): $CancellablePromise<void> {
-    return $Call.ByID(3775847572, name);
+    return $Call.ByID(823133920, name);
 }
 
 /**
  * ForgetRecent removes a file from the recent list (not from disk).
  */
 export function ForgetRecent(path: string): $CancellablePromise<void> {
-    return $Call.ByID(798581890, path);
+    return $Call.ByID(3505862062, path);
 }
 
 /**
@@ -86,21 +86,21 @@ export function ForgetRecent(path: string): $CancellablePromise<void> {
  * download button. Progress arrives as job events; it returns the job id.
  */
 export function InstallBrowser(): $CancellablePromise<string> {
-    return $Call.ByID(2735478521);
+    return $Call.ByID(2405769733);
 }
 
 /**
  * LoadProfile returns a saved profile.
  */
 export function LoadProfile(name: string): $CancellablePromise<config$0.CrawlConfig> {
-    return $Call.ByID(462214969, name);
+    return $Call.ByID(430094125, name);
 }
 
 /**
  * Profiles returns the saved profile names.
  */
 export function Profiles(): $CancellablePromise<string[] | null> {
-    return $Call.ByID(1277554002);
+    return $Call.ByID(4050940262);
 }
 
 /**
@@ -108,14 +108,14 @@ export function Profiles(): $CancellablePromise<string[] | null> {
  * longer exist.
  */
 export function Recent(): $CancellablePromise<$models.Recent[] | null> {
-    return $Call.ByID(1233547515);
+    return $Call.ByID(3332290799);
 }
 
 /**
  * RenameProfile renames a saved profile, keeping it active if it was.
  */
 export function RenameProfile($from: string, to: string): $CancellablePromise<void> {
-    return $Call.ByID(854112783, $from, to);
+    return $Call.ByID(1054665323, $from, to);
 }
 
 /**
@@ -124,7 +124,7 @@ export function RenameProfile($from: string, to: string): $CancellablePromise<vo
  * left out, so loading a profile never replaces the URL being crawled.
  */
 export function SaveProfile(name: string, c: config$0.CrawlConfig): $CancellablePromise<void> {
-    return $Call.ByID(3341664182, name, c);
+    return $Call.ByID(3637264914, name, c);
 }
 
 /**
@@ -132,33 +132,33 @@ export function SaveProfile(name: string, c: config$0.CrawlConfig): $Cancellable
  * defaults) the active one.
  */
 export function SetActiveProfile(name: string): $CancellablePromise<void> {
-    return $Call.ByID(3258518407, name);
+    return $Call.ByID(2922338083, name);
 }
 
 /**
  * SetUpdateCheck turns the update check on or off.
  */
 export function SetUpdateCheck(enabled: boolean): $CancellablePromise<void> {
-    return $Call.ByID(1167450499, enabled);
+    return $Call.ByID(320075231, enabled);
 }
 
 /**
  * UpdateSettings returns the update-check setting.
  */
 export function UpdateSettings(): $CancellablePromise<$models.UpdateSettings> {
-    return $Call.ByID(678938172);
+    return $Call.ByID(2543807464);
 }
 
 /**
  * UserAgents returns the user-agent presets in display order.
  */
 export function UserAgents(): $CancellablePromise<config$0.UserAgentPreset[] | null> {
-    return $Call.ByID(1259871689);
+    return $Call.ByID(2689316493);
 }
 
 /**
  * ValidateConfig checks a configuration for a crawl.
  */
 export function ValidateConfig(c: config$0.CrawlConfig): $CancellablePromise<void> {
-    return $Call.ByID(457732512, c);
+    return $Call.ByID(3415346412, c);
 }

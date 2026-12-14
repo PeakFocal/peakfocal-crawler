@@ -20,7 +20,7 @@ import (
 // content, and closing the client leaves no browser process, also while a
 // rendering crawl is running.
 func TestMCPRenderedRepresentations(t *testing.T) {
-	bin := buildBinary(t, t.TempDir(), "github.com/PeakFocal/peakfocal-crawler/cmd/peakfocal", "sitewise")
+	bin := buildBinary(t, t.TempDir(), "github.com/PeakFocal/peakfocal-crawler/cmd/peakfocal", "peakfocal")
 	site := fixturesite.NewServer(t, &fixturesite.Options{GeneratedPages: 200})
 	tmp := t.TempDir()
 	c := startMCP(t, bin, []string{"TMPDIR=" + tmp}, "--data-dir", t.TempDir(), "--network-policy", "local")

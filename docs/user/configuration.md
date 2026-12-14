@@ -2,7 +2,7 @@
 
 # Configuration and profiles reference
 
-Every crawl setting of PeakFocal Crawler, as written in a TOML profile. The CLI (`--config file.toml` or `--profile name`; flags override the file), the MCP server and the desktop app read the same profiles. Saved profiles live in `<user config folder>/sitewise/profiles/<name>.toml` (on Linux `~/.config/sitewise/profiles`). Unknown keys are errors, so a typo never falls back to a default silently. Keys left out take the default shown.
+Every crawl setting of PeakFocal Crawler, as written in a TOML profile. The CLI (`--config file.toml` or `--profile name`; flags override the file), the MCP server and the desktop app read the same profiles. Saved profiles live in `<user config folder>/peakfocal/profiles/<name>.toml` (on Linux `~/.config/peakfocal/profiles`). Unknown keys are errors, so a typo never falls back to a default silently. Keys left out take the default shown.
 
 Durations are written as text such as `"30s"` or `"500ms"`. Defaults are the CLI and desktop defaults; crawls an agent starts over MCP use the differences listed at the end.
 

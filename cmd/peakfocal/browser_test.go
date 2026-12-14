@@ -46,17 +46,17 @@ func TestBrowserCommands(t *testing.T) {
 func TestRenderFlags(t *testing.T) {
 	site := fixturesite.NewServer(t, &fixturesite.Options{GeneratedPages: 2})
 	dir := t.TempDir()
-	code, _, errOut := runCLI(t, "crawl", site.URL+"/", "-o", filepath.Join(dir, "a.sitewise"), "--render", "sometimes")
+	code, _, errOut := runCLI(t, "crawl", site.URL+"/", "-o", filepath.Join(dir, "a.peakfocal"), "--render", "sometimes")
 	assert.Equal(t, exitUsage, code, errOut)
-	code, _, errOut = runCLI(t, "crawl", site.URL+"/", "-o", filepath.Join(dir, "b.sitewise"), "--render", "all", "--viewport", "tablet")
+	code, _, errOut = runCLI(t, "crawl", site.URL+"/", "-o", filepath.Join(dir, "b.peakfocal"), "--render", "all", "--viewport", "tablet")
 	assert.Equal(t, exitUsage, code, errOut)
-	code, _, errOut = runCLI(t, "crawl", site.URL+"/", "-o", filepath.Join(dir, "c.sitewise"), "--render", "all", "--render-tabs", "0")
+	code, _, errOut = runCLI(t, "crawl", site.URL+"/", "-o", filepath.Join(dir, "c.peakfocal"), "--render", "all", "--render-tabs", "0")
 	assert.Equal(t, exitUsage, code, errOut)
 
 	// Rendering with a browser that does not exist fails the run with a
 	// clear message instead of crawling without rendering.
 	t.Setenv(service.EnvBrowser, filepath.Join(t.TempDir(), "no-such-browser"))
-	code, _, errOut = runCLI(t, "crawl", site.URL+"/", "-q", "-o", filepath.Join(dir, "d.sitewise"), "--render", "all", "--max-urls", "2")
+	code, _, errOut = runCLI(t, "crawl", site.URL+"/", "-q", "-o", filepath.Join(dir, "d.peakfocal"), "--render", "all", "--max-urls", "2")
 	assert.Equal(t, exitRuntime, code, errOut)
 	assert.Contains(t, errOut, "rendering")
 	assert.Contains(t, errOut, "no-such-browser")

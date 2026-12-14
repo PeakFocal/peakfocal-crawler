@@ -20,21 +20,21 @@ import (
 
 // TestGridFrameRate measures how smoothly the virtualised grid scrolls
 // over a 1,000,000-row result. It loads the harness of frontend/bench
-// (pnpm bench:build writes frontend/bench-dist; SITEWISE_GRIDBENCH_DIR
-// names it) in headless Chromium (SITEWISE_BROWSER, or chromedp's
+// (pnpm bench:build writes frontend/bench-dist; PEAKFOCAL_GRIDBENCH_DIR
+// names it) in headless Chromium (PEAKFOCAL_BROWSER, or chromedp's
 // discovery) and runs it with the back end answering after several
 // delays. It is a proxy for the desktop app's webview (WebKitGTK on
 // Linux): the grid code is the same, the engine is not. Results are
 // logged; docs/BENCHMARKS.md records a run.
 func TestGridFrameRate(t *testing.T) {
-	dir := os.Getenv("SITEWISE_GRIDBENCH_DIR")
+	dir := os.Getenv("PEAKFOCAL_GRIDBENCH_DIR")
 	if dir == "" {
-		t.Skip("set SITEWISE_GRIDBENCH_DIR to frontend/bench-dist")
+		t.Skip("set PEAKFOCAL_GRIDBENCH_DIR to frontend/bench-dist")
 	}
 	srv := httptest.NewServer(http.FileServer(http.Dir(dir)))
 	defer srv.Close()
 	opts := append(chromedp.DefaultExecAllocatorOptions[:], chromedp.WindowSize(1440, 900))
-	if b := os.Getenv("SITEWISE_BROWSER"); b != "" {
+	if b := os.Getenv("PEAKFOCAL_BROWSER"); b != "" {
 		opts = append(opts, chromedp.ExecPath(b))
 	}
 	actx, cancelA := chromedp.NewExecAllocator(context.Background(), opts...)

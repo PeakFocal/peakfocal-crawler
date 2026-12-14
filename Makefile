@@ -22,12 +22,12 @@ export GOFLAGS
 all: fmt vet lint test
 
 build:
-	CGO_ENABLED=0 $(GO) build -trimpath -ldflags '$(LDFLAGS)' -o bin/sitewise ./cmd/peakfocal
+	CGO_ENABLED=0 $(GO) build -trimpath -ldflags '$(LDFLAGS)' -o bin/peakfocal ./cmd/peakfocal
 
 test:
 	CGO_ENABLED=0 $(GO) test ./...
 
-# Rendering tests need a Chrome, Chromium or Edge binary (SITEWISE_BROWSER
+# Rendering tests need a Chrome, Chromium or Edge binary (PEAKFOCAL_BROWSER
 # overrides discovery).
 test-chrome:
 	CGO_ENABLED=0 $(GO) test -tags chrome -count=1 -p=1 ./internal/render/... ./internal/crawl/... ./cmd/peakfocal/...
@@ -59,7 +59,7 @@ cross:
 	@for t in $(TARGETS); do \
 		os=$${t%/*}; arch=$${t#*/}; ext=; [ $$os = windows ] && ext=.exe; \
 		echo "build $$os/$$arch"; \
-		CGO_ENABLED=0 GOOS=$$os GOARCH=$$arch $(GO) build -trimpath -ldflags '$(LDFLAGS)' -o dist/sitewise-$$os-$$arch$$ext ./cmd/peakfocal || exit 1; \
+		CGO_ENABLED=0 GOOS=$$os GOARCH=$$arch $(GO) build -trimpath -ldflags '$(LDFLAGS)' -o dist/peakfocal-$$os-$$arch$$ext ./cmd/peakfocal || exit 1; \
 		CGO_ENABLED=0 GOOS=$$os GOARCH=$$arch $(GO) build ./... || exit 1; \
 	done
 
@@ -83,7 +83,7 @@ brand-ts:
 bindings:
 	wails3 generate bindings -f '-tags $(DESKTOP_TAGS)' -clean=true -ts -i
 
-# The desktop app (bin/sitewise-desktop) through the Wails task runner.
+# The desktop app (bin/peakfocal-desktop) through the Wails task runner.
 desktop:
 	wails3 build EXTRA_TAGS=$(DESKTOP_TAGS) LDFLAGS_X="$(BRAND_X)"
 
@@ -91,7 +91,7 @@ desktop:
 # runner (Linux: AppImage, .deb, .rpm and an Arch package in bin/; macOS:
 # use the release workflow's universal .dmg steps; Windows: NSIS).
 # PACKAGE_MAINTAINER names the Linux packages' maintainer.
-PACKAGE_MAINTAINER ?= Sitewise maintainers <noreply@localhost>
+PACKAGE_MAINTAINER ?= PeakFocal maintainers <noreply@localhost>
 # nfpm takes the packages' architecture from GOARCH.
 package-desktop:
 	GOARCH=$$($(GO) env GOARCH) PACKAGE_MAINTAINER="$(PACKAGE_MAINTAINER)" wails3 task package EXTRA_TAGS=$(DESKTOP_TAGS) LDFLAGS_X="$(BRAND_X)"

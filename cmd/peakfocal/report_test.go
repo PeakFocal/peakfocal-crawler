@@ -19,7 +19,7 @@ import (
 func TestReportCommand(t *testing.T) {
 	site := fixturesite.NewServer(t, &fixturesite.Options{SlowDelay: 50 * time.Millisecond, OversizeBytes: 300 << 10, GeneratedPages: 5})
 	dir := t.TempDir()
-	file := filepath.Join(dir, "site.sitewise")
+	file := filepath.Join(dir, "site.peakfocal")
 	code, _, errOut := runCLI(t, "crawl", site.URL+"/", "-o", file, "--max-depth", "2", "--max-response-bytes", "300000",
 		"--max-backoff", "100ms", "--quiet")
 	require.Equal(t, exitOK, code, errOut)
@@ -67,7 +67,7 @@ func TestReportCommand(t *testing.T) {
 		code, _, _ := runCLI(t, args...)
 		assert.NotEqual(t, exitOK, code, args)
 	}
-	code, _, _ = runCLI(t, "report", filepath.Join(dir, "missing.sitewise"))
+	code, _, _ = runCLI(t, "report", filepath.Join(dir, "missing.peakfocal"))
 	assert.NotEqual(t, exitOK, code)
 
 	// The report never replaces the crawl file, even with --overwrite.
@@ -79,12 +79,12 @@ func TestReportCommand(t *testing.T) {
 
 func TestReportPaths(t *testing.T) {
 	for _, c := range []struct{ format, out, file, md, html string }{
-		{"both", "", "/c/site.sitewise", "/c/site-report.md", "/c/site-report.html"},
+		{"both", "", "/c/site.peakfocal", "/c/site-report.md", "/c/site-report.html"},
 		{"both", "", "/c/crawl.db", "/c/crawl-report.md", "/c/crawl-report.html"},
-		{"both", "/r/audit.HTML", "/c/s.sitewise", "/r/audit.md", "/r/audit.html"},
-		{"both", "/r/audit", "/c/s.sitewise", "/r/audit.md", "/r/audit.html"},
-		{"md", "", "/c/s.sitewise", "/c/s-report.md", ""},
-		{"html", "/r/x.htm", "/c/s.sitewise", "", "/r/x.htm"},
+		{"both", "/r/audit.HTML", "/c/s.peakfocal", "/r/audit.md", "/r/audit.html"},
+		{"both", "/r/audit", "/c/s.peakfocal", "/r/audit.md", "/r/audit.html"},
+		{"md", "", "/c/s.peakfocal", "/c/s-report.md", ""},
+		{"html", "/r/x.htm", "/c/s.peakfocal", "", "/r/x.htm"},
 	} {
 		f := reportFlags{format: c.format, out: c.out}
 		md, html, err := f.paths(c.file)
@@ -92,6 +92,6 @@ func TestReportPaths(t *testing.T) {
 		assert.Equal(t, filepath.FromSlash(c.md), filepath.FromSlash(md), c)
 		assert.Equal(t, filepath.FromSlash(c.html), filepath.FromSlash(html), c)
 	}
-	_, _, err := (&reportFlags{format: "pdf"}).paths("/c/s.sitewise")
+	_, _, err := (&reportFlags{format: "pdf"}).paths("/c/s.peakfocal")
 	require.Error(t, err)
 }

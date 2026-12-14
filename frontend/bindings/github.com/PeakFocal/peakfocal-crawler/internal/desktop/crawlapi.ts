@@ -27,14 +27,14 @@ import * as $models from "./models.js";
  * records its final URL count in the recent list.
  */
 export function Close(id: service$0.CrawlID): $CancellablePromise<void> {
-    return $Call.ByID(3814657156, id);
+    return $Call.ByID(3948948680, id);
 }
 
 /**
  * List returns the open crawls.
  */
 export function List(): $CancellablePromise<service$0.Status[] | null> {
-    return $Call.ByID(2009024328);
+    return $Call.ByID(1674203612);
 }
 
 /**
@@ -45,14 +45,14 @@ export function List(): $CancellablePromise<service$0.Status[] | null> {
  * read-write once first; that error is passed on.
  */
 export function Open(path: string): $CancellablePromise<service$0.Status> {
-    return $Call.ByID(3549750632, path);
+    return $Call.ByID(31874900, path);
 }
 
 /**
  * Pause stops taking new URLs; in-flight requests finish.
  */
 export function Pause(id: service$0.CrawlID): $CancellablePromise<void> {
-    return $Call.ByID(1053941842, id);
+    return $Call.ByID(144810942, id);
 }
 
 /**
@@ -61,7 +61,7 @@ export function Pause(id: service$0.CrawlID): $CancellablePromise<void> {
  * each EventOpenFile.
  */
 export function PendingOpens(): $CancellablePromise<string[] | null> {
-    return $Call.ByID(1852854476);
+    return $Call.ByID(3122500624);
 }
 
 /**
@@ -69,7 +69,7 @@ export function PendingOpens(): $CancellablePromise<string[] | null> {
  * raised limits) and restarts its events.
  */
 export function Resume(id: service$0.CrawlID): $CancellablePromise<void> {
-    return $Call.ByID(3299683891, id);
+    return $Call.ByID(932897767, id);
 }
 
 /**
@@ -77,7 +77,7 @@ export function Resume(id: service$0.CrawlID): $CancellablePromise<void> {
  * stored) and resumes it.
  */
 export function ResumeWith(id: service$0.CrawlID, s: $models.Secrets): $CancellablePromise<void> {
-    return $Call.ByID(130543387, id, s);
+    return $Call.ByID(220585647, id, s);
 }
 
 /**
@@ -85,7 +85,7 @@ export function ResumeWith(id: service$0.CrawlID, s: $models.Secrets): $Cancella
  * starts crawling. Events for the crawl start at once.
  */
 export function Start(cfg: config$0.CrawlConfig): $CancellablePromise<service$0.Status> {
-    return $Call.ByID(3821642364, cfg);
+    return $Call.ByID(3004607256, cfg);
 }
 
 /**
@@ -93,14 +93,14 @@ export function Start(cfg: config$0.CrawlConfig): $CancellablePromise<service$0.
  * settings in memory.
  */
 export function StartWith(cfg: config$0.CrawlConfig, s: $models.Secrets): $CancellablePromise<service$0.Status> {
-    return $Call.ByID(83189972, cfg, s);
+    return $Call.ByID(1724487984, cfg, s);
 }
 
 /**
  * Status returns the current status of an open crawl.
  */
 export function Status(id: service$0.CrawlID): $CancellablePromise<service$0.Status> {
-    return $Call.ByID(589580322, id);
+    return $Call.ByID(2122548318, id);
 }
 
 /**
@@ -110,5 +110,5 @@ export function Status(id: service$0.CrawlID): $CancellablePromise<service$0.Sta
  * A second Stop while the first one's job runs is refused.
  */
 export function Stop(id: service$0.CrawlID): $CancellablePromise<string> {
-    return $Call.ByID(936567960, id);
+    return $Call.ByID(2900724924, id);
 }

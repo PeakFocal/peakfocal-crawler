@@ -8,14 +8,14 @@
         AllowPromptForPassword="false">
     </Settings>
     <Installer
-        Path="sitewise"
+        Path="peakfocal"
         Arguments=""
-        InstallLocation="C:\Program Files\Sitewise\Sitewise">
+        InstallLocation="C:\Program Files\PeakFocal\PeakFocal">
     </Installer>
     <PackageInformation
-        PackageName="Sitewise"
+        PackageName="PeakFocal"
         PackageDisplayName="PeakFocal Crawler"
-        PublisherName="CN=Sitewise"
+        PublisherName="CN=PeakFocal"
         PublisherDisplayName="PeakFocal"
         Version="0.1.0.0"
         PackageDescription="SEO and AI-readiness crawler">
@@ -25,10 +25,10 @@
         </Capabilities>
         <Applications>
             <Application
-                Id="tools.sitewise.desktop"
+                Id="com.peakfocal.crawler"
                 Description="SEO and AI-readiness crawler"
                 DisplayName="PeakFocal Crawler"
-                ExecutableName="sitewise"
+                ExecutableName="peakfocal"
                 EntryPoint="Windows.FullTrustApplication">
                 
             </Application>
@@ -47,7 +47,7 @@
             <Logo>Assets\AppIcon.png</Logo>
         </Properties>
     </PackageInformation>
-    <SaveLocation PackagePath="sitewise.msix" />
+    <SaveLocation PackagePath="peakfocal.msix" />
     <PackageIntegrity>
         <CertificatePath></CertificatePath>
     </PackageIntegrity>

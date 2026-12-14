@@ -106,7 +106,7 @@ func waitGone(t *testing.T, marker string, within time.Duration) {
 // and an interrupt (Ctrl-C) closes the browser too.
 func TestNoBrowserSurvivesTheCLI(t *testing.T) {
 	bin := t.TempDir()
-	cli := buildBinary(t, bin, "github.com/PeakFocal/peakfocal-crawler/cmd/peakfocal", "sitewise")
+	cli := buildBinary(t, bin, "github.com/PeakFocal/peakfocal-crawler/cmd/peakfocal", "peakfocal")
 	fix := buildBinary(t, bin, "github.com/PeakFocal/peakfocal-crawler/cmd/fixture", "fixture")
 	fixCmd := exec.CommandContext(t.Context(), fix, "-addr", "127.0.0.1:0", "-external-addr", "127.0.0.1:0", "-generated", "40")
 	fixOut, err := fixCmd.StdoutPipe()
@@ -119,7 +119,7 @@ func TestNoBrowserSurvivesTheCLI(t *testing.T) {
 
 	t.Run("SIGKILL", func(t *testing.T) {
 		tmp := t.TempDir()
-		file := filepath.Join(t.TempDir(), "killed.sitewise")
+		file := filepath.Join(t.TempDir(), "killed.peakfocal")
 		crawl, procs := startRenderingCrawl(t, cli, base, file, tmp)
 		t.Logf("%d browser processes before the kill", len(procs))
 		require.NoError(t, crawl.Process.Signal(syscall.SIGKILL))
@@ -138,7 +138,7 @@ func TestNoBrowserSurvivesTheCLI(t *testing.T) {
 
 	t.Run("interrupt", func(t *testing.T) {
 		tmp := t.TempDir()
-		file := filepath.Join(t.TempDir(), "stopped.sitewise")
+		file := filepath.Join(t.TempDir(), "stopped.peakfocal")
 		crawl, _ := startRenderingCrawl(t, cli, base, file, tmp)
 		require.NoError(t, crawl.Process.Signal(os.Interrupt))
 		done := make(chan error, 1)

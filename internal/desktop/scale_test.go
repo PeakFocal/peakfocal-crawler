@@ -16,14 +16,14 @@ import (
 )
 
 // TestGridScale times the windows the desktop grid asks for, through the
-// real service, on a large crawl file: SITEWISE_SCALE_FILE names it (for
-// example the file store.TestScale keeps with SITEWISE_SCALE_KEEP=1).
+// real service, on a large crawl file: PEAKFOCAL_SCALE_FILE names it (for
+// example the file store.TestScale keeps with PEAKFOCAL_SCALE_KEEP=1).
 // Each case runs five times; the log shows the median and the slowest.
 // docs/BENCHMARKS.md records a run.
 func TestGridScale(t *testing.T) {
-	path := os.Getenv("SITEWISE_SCALE_FILE")
+	path := os.Getenv("PEAKFOCAL_SCALE_FILE")
 	if path == "" {
-		t.Skip("set SITEWISE_SCALE_FILE to a large crawl file")
+		t.Skip("set PEAKFOCAL_SCALE_FILE to a large crawl file")
 	}
 	ctx := context.Background()
 	svc := service.New(service.Options{DataDir: t.TempDir()})

@@ -28,7 +28,7 @@ func TestMixedContent(t *testing.T) {
 	c := config.Default()
 	c.StartURL = secure.URL + "/"
 	c.Limits.RequestTimeout = config.Duration(5 * time.Second)
-	st, err := store.Create(context.Background(), filepath.Join(t.TempDir(), "tls.sitewise"), store.Options{})
+	st, err := store.Create(context.Background(), filepath.Join(t.TempDir(), "tls.peakfocal"), store.Options{})
 	require.NoError(t, err)
 	w, err := st.NewWriter(store.WriterOptions{})
 	require.NoError(t, err)
@@ -77,7 +77,7 @@ func TestMixedContentNeedsTrust(t *testing.T) {
 	c := config.Default()
 	c.StartURL = secure.URL + "/"
 	c.Limits.RequestTimeout = config.Duration(5 * time.Second)
-	st, err := store.Create(context.Background(), filepath.Join(t.TempDir(), "tls.sitewise"), store.Options{})
+	st, err := store.Create(context.Background(), filepath.Join(t.TempDir(), "tls.peakfocal"), store.Options{})
 	require.NoError(t, err)
 	w, err := st.NewWriter(store.WriterOptions{})
 	require.NoError(t, err)

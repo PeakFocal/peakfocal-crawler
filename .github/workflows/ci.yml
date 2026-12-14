@@ -139,12 +139,12 @@ jobs:
         run: |
           ext=""
           if [ "$GOOS" = windows ]; then ext=".exe"; fi
-          go build -trimpath -o "dist/sitewise-$GOOS-$GOARCH$ext" ./cmd/peakfocal
+          go build -trimpath -o "dist/peakfocal-$GOOS-$GOARCH$ext" ./cmd/peakfocal
       - name: Build every core package with CGO disabled
         run: go build ./...
       - uses: actions/upload-artifact@v7
         with:
-          name: sitewise-${{ matrix.goos }}-${{ matrix.goarch }}
+          name: peakfocal-${{ matrix.goos }}-${{ matrix.goarch }}
           path: dist/
           retention-days: 7
 

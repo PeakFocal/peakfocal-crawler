@@ -21,7 +21,7 @@ import (
 
 func TestFindingsCommand(t *testing.T) {
 	site := fixturesite.NewServer(t, &fixturesite.Options{SlowDelay: 50 * time.Millisecond, OversizeBytes: 300 << 10, GeneratedPages: 5})
-	file := filepath.Join(t.TempDir(), "site.sitewise")
+	file := filepath.Join(t.TempDir(), "site.peakfocal")
 	code, _, errOut := runCLI(t, "crawl", site.URL+"/", "-o", file, "--max-depth", "2", "--max-response-bytes", "300000",
 		"--max-backoff", "100ms", "--quiet", "--fail-on", "error")
 	require.Equal(t, exitFindings, code, "crawl --fail-on error: the fixture has broken links and 404s: %s", errOut)
@@ -73,7 +73,7 @@ func TestFindingsCommand(t *testing.T) {
 	assert.Contains(t, out, "CLIENT_ERROR_4XX")
 	code, out, _ = runCLI(t, "findings", file, "--format", "md", "--rule", "CLIENT_ERROR_4XX")
 	require.Equal(t, exitOK, code)
-	assert.True(t, strings.HasPrefix(out, "# Findings: site.sitewise"), out)
+	assert.True(t, strings.HasPrefix(out, "# Findings: site.peakfocal"), out)
 	assert.Contains(t, out, "## CLIENT_ERROR_4XX: Internal URL answers with a 4xx client error")
 	assert.Contains(t, out, "**Fix:**")
 	assert.Contains(t, out, "](https://developers.google.com/crawling/docs/troubleshooting/http-status-codes)")
@@ -138,7 +138,7 @@ func TestFindingsCommand(t *testing.T) {
 		{"findings", file, "--rerun", "--disable", "NOPE"},
 		{"findings", file, "--category", "speed"},
 		{"findings", file, "--limit", "5000"},
-		{"findings", filepath.Join(t.TempDir(), "missing.sitewise")},
+		{"findings", filepath.Join(t.TempDir(), "missing.peakfocal")},
 		{"findings"},
 	} {
 		code, _, errOut := runCLI(t, args...)
@@ -150,7 +150,7 @@ func TestFindingsCommand(t *testing.T) {
 func TestResumeFailOn(t *testing.T) {
 	site := fixturesite.NewServer(t, &fixturesite.Options{GeneratedPages: 3})
 	dir := t.TempDir()
-	file := filepath.Join(dir, "r.sitewise")
+	file := filepath.Join(dir, "r.peakfocal")
 	list := func(name, u string) string {
 		p := filepath.Join(dir, name)
 		require.NoError(t, os.WriteFile(p, []byte(u+"\n"), 0o600))
@@ -160,7 +160,7 @@ func TestResumeFailOn(t *testing.T) {
 	require.Equal(t, exitFindings, code, errOut)
 	code, _, errOut = runCLI(t, "resume", file, "--quiet", "--fail-on", "error")
 	assert.Equal(t, exitFindings, code, errOut)
-	code, _, errOut = runCLI(t, "crawl", "--list", list("ok.txt", site.URL+"/about"), "-o", filepath.Join(dir, "ok.sitewise"), "--quiet",
+	code, _, errOut = runCLI(t, "crawl", "--list", list("ok.txt", site.URL+"/about"), "-o", filepath.Join(dir, "ok.peakfocal"), "--quiet",
 		"--fail-on", "error")
 	assert.Equal(t, exitOK, code, "a page with only notices passes --fail-on error: %s", errOut)
 }

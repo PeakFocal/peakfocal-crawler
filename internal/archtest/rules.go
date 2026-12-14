@@ -96,7 +96,7 @@ func Check(f File) []string {
 			// desktop's brand generator imports internal/desktop).
 			own := f.Dir != "." && (under(rel, f.Dir) || under(rel, interfaceRoot(f.Dir)))
 			fixture := f.isTest() && (under(rel, "internal/fixturesite") || under(rel, "internal/llm/llmtest"))
-			// The CLI starts the MCP server ("sitewise mcp"), and the
+			// The CLI starts the MCP server ("peakfocal mcp"), and the
 			// desktop main starts the Wails services.
 			wiring := (under(f.Dir, "cmd/peakfocal") && under(rel, "internal/mcp")) ||
 				(f.Dir == "." && under(rel, "internal/desktop"))
@@ -119,7 +119,7 @@ func Check(f File) []string {
 	if !f.isTest() && !under(f.Dir, "internal/brand") && !under(f.Dir, "internal/archtest") {
 		for _, s := range f.Strings {
 			s2 := strings.ReplaceAll(strings.ReplaceAll(s, Module, ""), "cmd/peakfocal", "")
-			if strings.Contains(strings.ToLower(s2), "sitewise") {
+			if strings.Contains(strings.ToLower(s2), "peakfocal") {
 				bad("string literal %q names the product; use internal/brand", s)
 			}
 		}

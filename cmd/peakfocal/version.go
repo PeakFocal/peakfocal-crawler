@@ -12,7 +12,7 @@ import (
 	"github.com/PeakFocal/peakfocal-crawler/internal/brand"
 )
 
-// versionInfo is the JSON shape of "sitewise version --json".
+// versionInfo is the JSON shape of "peakfocal version --json".
 type versionInfo struct {
 	Name    string `json:"name"`
 	Version string `json:"version"`

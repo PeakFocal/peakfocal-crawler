@@ -146,10 +146,10 @@ func TestCheckRules(t *testing.T) {
 		{"core imports mcp", ok("internal/report", "r.go", Module+"/internal/mcp"), "only interfaces may call"},
 		{"service imports cli", ok("internal/service", "s.go", Module+"/cmd/peakfocal"), "service layer imports interface"},
 		{"service imports store", ok("internal/service", "s.go", Module+"/internal/store"), ""},
-		{"product name literal", File{Dir: "internal/crawl", Name: "c.go", FirstLine: SPDXHeader, Strings: []string{"Sitewise bot"}}, "names the product"},
+		{"product name literal", File{Dir: "internal/crawl", Name: "c.go", FirstLine: SPDXHeader, Strings: []string{"PeakFocal bot"}}, "names the product"},
 		{"module path literal", File{Dir: "internal/crawl", Name: "c.go", FirstLine: SPDXHeader, Strings: []string{Module + "/internal/brand.Version"}}, ""},
-		{"product name in test", File{Dir: "internal/crawl", Name: "c_test.go", FirstLine: SPDXHeader, Strings: []string{"sitewise"}}, ""},
-		{"product name in brand", File{Dir: "internal/brand", Name: "brand.go", FirstLine: SPDXHeader, Strings: []string{"Sitewise"}}, ""},
+		{"product name in test", File{Dir: "internal/crawl", Name: "c_test.go", FirstLine: SPDXHeader, Strings: []string{"peakfocal"}}, ""},
+		{"product name in brand", File{Dir: "internal/brand", Name: "brand.go", FirstLine: SPDXHeader, Strings: []string{"PeakFocal"}}, ""},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {

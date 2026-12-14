@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 
-import mark from "../assets/peakfocal-mark-dark.svg";
+import mark from "../assets/mark-dark.svg";
 import { brand } from "../generated/brand";
 
 /**

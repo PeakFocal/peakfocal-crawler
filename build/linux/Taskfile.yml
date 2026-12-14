@@ -176,7 +176,7 @@ tasks:
       # %F passes the crawl files opened from a file manager (file
       # association: build/config.yml, build/linux/mime).
       EXEC: '{{.APP_NAME}} %F'
-      MIMETYPE: 'application/x-sitewise-crawl;'
+      MIMETYPE: 'application/x-peakfocal-crawl;'
       ICON: '{{.APP_NAME}}'
       CATEGORIES: 'Development;'
       OUTPUTFILE: '{{.ROOT_DIR}}/build/linux/{{.APP_NAME}}.desktop'

@@ -3,7 +3,7 @@
 #
 # The lines below are called `modelines`. See `:help modeline`
 
-name: "sitewise-desktop"
+name: "peakfocal-desktop"
 arch: ${GOARCH}
 platform: "linux"
 version: "0.1.0"
@@ -13,20 +13,20 @@ priority: "extra"
 maintainer: ${PACKAGE_MAINTAINER}
 description: "SEO and AI-readiness crawler"
 vendor: "PeakFocal"
-homepage: "https://sitewise.tools"
+homepage: "https://peakfocal.com"
 license: "Apache-2.0"
 release: "1"
 
 contents:
-  - src: "./bin/sitewise-desktop"
-    dst: "/usr/bin/sitewise-desktop"
+  - src: "./bin/peakfocal-desktop"
+    dst: "/usr/bin/peakfocal-desktop"
   - src: "./build/appicon.png"
-    dst: "/usr/share/icons/hicolor/128x128/apps/sitewise-desktop.png"
-  - src: "./build/linux/sitewise-desktop.desktop"
-    dst: "/usr/share/applications/sitewise-desktop.desktop"
+    dst: "/usr/share/icons/hicolor/128x128/apps/peakfocal-desktop.png"
+  - src: "./build/linux/peakfocal-desktop.desktop"
+    dst: "/usr/share/applications/peakfocal-desktop.desktop"
   # The crawl-file type (file association).
-  - src: "./build/linux/mime/sitewise-desktop.xml"
-    dst: "/usr/share/mime/packages/sitewise-desktop.xml"
+  - src: "./build/linux/mime/peakfocal-desktop.xml"
+    dst: "/usr/share/mime/packages/peakfocal-desktop.xml"
 
 # Default dependencies for the GTK4 + WebKitGTK 6.0 stack (Ubuntu 24.04+ / Debian 13+)
 depends:

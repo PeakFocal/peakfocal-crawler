@@ -24,7 +24,7 @@ func TestMarkdownEscapesCrawledText(t *testing.T) {
 	f.Evidence = []service.Evidence{{URL: "http://h.test/a|b", Source: "raw", Field: "meta_robots", Value: "noindex | googlebot: none"}}
 	w := query.Window[service.StoredFinding]{Items: []service.StoredFinding{f}, Total: 1, Limit: 100}
 	var b bytes.Buffer
-	require.NoError(t, writeFindingsMarkdown(&b, w, service.FindingFilter{}, "c.sitewise"))
+	require.NoError(t, writeFindingsMarkdown(&b, w, service.FindingFilter{}, "c.peakfocal"))
 	out := b.String()
 	for _, line := range strings.Split(out, "\n") {
 		if strings.HasPrefix(line, "| `http") {
@@ -39,7 +39,7 @@ func TestMarkdownEscapesCrawledText(t *testing.T) {
 
 	empty := query.Window[service.StoredFinding]{Items: nil, Total: 5, Offset: 100, Limit: 100}
 	b.Reset()
-	require.NoError(t, writeFindingsMarkdown(&b, empty, service.FindingFilter{}, "c.sitewise"))
+	require.NoError(t, writeFindingsMarkdown(&b, empty, service.FindingFilter{}, "c.peakfocal"))
 	assert.Contains(t, b.String(), "none at offset 100")
 	assert.NotContains(t, b.String(), "101 to 100")
 }

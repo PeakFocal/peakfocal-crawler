@@ -48,13 +48,21 @@ export type {
   UpdateSettings,
   URLFinding,
 } from "../../bindings/github.com/PeakFocal/peakfocal-crawler/internal/desktop/models";
-export type { Column, Field, Sort, Window } from "../../bindings/github.com/PeakFocal/peakfocal-crawler/internal/query/models";
+export type {
+  Column,
+  Field,
+  Sort,
+  Window,
+} from "../../bindings/github.com/PeakFocal/peakfocal-crawler/internal/query/models";
 export type {
   DepthCount as OverviewDepth,
   Issue as OverviewIssue,
 } from "../../bindings/github.com/PeakFocal/peakfocal-crawler/internal/report/models";
 export type { Evidence } from "../../bindings/github.com/PeakFocal/peakfocal-crawler/internal/rules/models";
-export type { CategoryResult, CheckResult } from "../../bindings/github.com/PeakFocal/peakfocal-crawler/internal/score/models";
+export type {
+  CategoryResult,
+  CheckResult,
+} from "../../bindings/github.com/PeakFocal/peakfocal-crawler/internal/score/models";
 export type {
   AIAccessFlag,
   AIAccessReport,

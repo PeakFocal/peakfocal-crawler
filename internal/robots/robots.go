@@ -243,7 +243,7 @@ func (f *File) rulesFor(token string) ([]Rule, string) {
 		for _, a := range g.Agents {
 			name := strings.ToLower(a)
 			if j := strings.IndexByte(name, '/'); j >= 0 {
-				name = name[:j] // "Sitewise/1.0" names the product token
+				name = name[:j] // "PeakFocal/1.0" names the product token
 			}
 			name = strings.TrimSpace(name)
 			switch {

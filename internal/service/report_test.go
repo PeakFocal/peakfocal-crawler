@@ -47,7 +47,7 @@ func crawlForReport(t *testing.T, mutate func(*config.CrawlConfig)) (*Local, Cra
 	if mutate != nil {
 		mutate(&cfg)
 	}
-	id, err := l.Start(t.Context(), StartRequest{Config: cfg, Path: filepath.Join(t.TempDir(), "fixture.sitewise")})
+	id, err := l.Start(t.Context(), StartRequest{Config: cfg, Path: filepath.Join(t.TempDir(), "fixture.peakfocal")})
 	require.NoError(t, err)
 	st := waitDone(t, l, id)
 	require.Equal(t, StateComplete, st.State, st.Error)
@@ -205,7 +205,7 @@ func TestReportHTTPS(t *testing.T) {
 	l := New(Options{DataDir: t.TempDir(), ProfileDir: t.TempDir(), TLSRootCAs: secure.CertPool()})
 	cfg := config.Default()
 	cfg.StartURL = "HTTPS" + strings.TrimPrefix(secure.URL, "https") + "/"
-	id, err := l.Start(t.Context(), StartRequest{Config: cfg, Path: filepath.Join(t.TempDir(), "tls.sitewise")})
+	id, err := l.Start(t.Context(), StartRequest{Config: cfg, Path: filepath.Join(t.TempDir(), "tls.peakfocal")})
 	require.NoError(t, err)
 	st := waitDone(t, l, id)
 	require.Equal(t, StateComplete, st.State, st.Error)
