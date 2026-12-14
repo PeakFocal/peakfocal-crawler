@@ -16,8 +16,9 @@ import (
 )
 
 // TestUpdateCheckSetting checks the update check: on by default, the
-// placeholder endpoint shown as not configured, and with the setting off
-// the service is never asked (so nothing is contacted).
+// build's endpoint shown as configured, and with the setting off the
+// service is never asked (so nothing is contacted). The service here is a
+// fake, so the check reaches no server.
 func TestUpdateCheckSetting(t *testing.T) {
 	svc := newFake()
 	a, _ := newTestApp(t, svc)
@@ -26,7 +27,7 @@ func TestUpdateCheckSetting(t *testing.T) {
 	require.NoError(t, err)
 	assert.True(t, u.Enabled, "on by default (PRD question 9)")
 	assert.Equal(t, brand.UpdateEndpoint(), u.Endpoint)
-	assert.False(t, u.Configured, "this build has a placeholder endpoint")
+	assert.True(t, u.Configured, "this build checks the project's releases")
 
 	require.NoError(t, s.SetUpdateCheck(false))
 	info, err := s.CheckForUpdate(t.Context())
