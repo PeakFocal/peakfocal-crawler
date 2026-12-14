@@ -19,9 +19,9 @@ export function Button({
     <button
       type="button"
       className={cx(
-        "inline-flex h-9 items-center justify-center gap-2 rounded-md px-4 text-sm font-medium whitespace-nowrap transition-colors disabled:cursor-not-allowed disabled:opacity-50",
-        variant === "primary" && "bg-accent text-on-accent hover:brightness-105",
-        variant === "secondary" && "border border-border bg-raised text-text hover:bg-selected",
+        "inline-flex h-9 items-center justify-center gap-2 rounded-md px-4 text-sm font-semibold whitespace-nowrap transition-colors disabled:cursor-not-allowed disabled:opacity-50",
+        variant === "primary" && "bg-accent text-accent-ink hover:bg-accent-hover",
+        variant === "secondary" && "border border-line-strong bg-transparent text-text hover:border-accent",
         variant === "ghost" && "text-text hover:bg-raised",
         className,
       )}

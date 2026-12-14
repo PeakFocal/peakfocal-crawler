@@ -127,7 +127,7 @@ function ScoreSummary({ r }: { r: ReportPreview }) {
   const proposed = s.rubric_status.toLowerCase().includes("proposed");
   return (
     <>
-      <p className="text-xs font-semibold tracking-wider text-muted uppercase">Score</p>
+      <p className="text-xs font-semibold text-muted">Score</p>
       <p className="mt-1 font-heading text-5xl font-semibold">
         {s.score != null ? Math.round(s.score) : "–"}
         <span className="text-xl text-muted"> / 100</span>

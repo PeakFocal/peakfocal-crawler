@@ -14,7 +14,7 @@ export function Notice({ className }: { className?: string }) {
       role={notice.tone === "error" ? "alert" : "status"}
       className={cx(
         "mt-6 flex items-start gap-3 rounded-md border px-4 py-3 text-sm",
-        notice.tone === "error" ? "border-error/40 bg-error/10 text-text" : "border-border bg-surface text-text",
+        notice.tone === "error" ? "border-error/40 bg-error-soft text-text" : "border-border bg-surface text-text",
         className,
       )}
     >

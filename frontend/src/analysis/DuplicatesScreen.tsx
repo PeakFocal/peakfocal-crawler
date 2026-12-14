@@ -73,7 +73,7 @@ export function DuplicatesScreen() {
                 </div>
               ) : (
                 <table className="w-full table-fixed text-sm">
-                  <thead className="sticky top-0 bg-bg text-left text-xs tracking-wider text-muted uppercase">
+                  <thead className="sticky top-0 bg-bg text-left text-xs text-muted">
                     <tr className="border-b border-border">
                       <th className="w-40 px-5 py-2 font-semibold">Kind</th>
                       <th className="px-3 py-2 font-semibold">Shared value</th>
@@ -144,7 +144,7 @@ function Members({ crawlId, group }: { crawlId: string; group: DuplicateGroup })
   );
   return (
     <>
-      <p className="text-xs font-semibold tracking-wider text-muted uppercase">{kindLabel[group.kind] ?? group.kind}</p>
+      <p className="text-xs font-semibold text-muted">{kindLabel[group.kind] ?? group.kind}</p>
       <p data-selectable className="mt-1 text-sm break-words">
         {group.value || "These pages share their main content."}
       </p>

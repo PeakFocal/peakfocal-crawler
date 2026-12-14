@@ -39,7 +39,7 @@ export function Inspector() {
   return (
     <div className="flex h-full min-h-0 flex-col bg-surface">
       <div className="px-5 pt-4">
-        <h2 className="text-xs font-semibold tracking-wider text-muted uppercase">Selected URL</h2>
+        <h2 className="text-xs font-semibold text-muted">Selected URL</h2>
         <div className="mt-1 flex items-start gap-2">
           <p data-selectable className="min-w-0 flex-1 font-mono text-sm break-all">
             {url}
@@ -171,7 +171,7 @@ function DetailsTab({ d }: { d: Loadable<PageDetails> | null }) {
                 </Row>
               ) : null}
             </dl>
-            <h3 className="mt-6 mb-2 text-xs font-semibold tracking-wider text-muted uppercase">Issues on this URL</h3>
+            <h3 className="mt-6 mb-2 text-xs font-semibold text-muted">Issues on this URL</h3>
             {p.findings && p.findings.length > 0 ? (
               <ul className="space-y-2 text-sm">
                 {p.findings.map((f) => {
@@ -194,9 +194,7 @@ function DetailsTab({ d }: { d: Loadable<PageDetails> | null }) {
             )}
             {p.provenance && p.provenance.length > 0 ? (
               <>
-                <h3 className="mt-6 mb-2 text-xs font-semibold tracking-wider text-muted uppercase">
-                  Raw and rendered
-                </h3>
+                <h3 className="mt-6 mb-2 text-xs font-semibold text-muted">Raw and rendered</h3>
                 <dl>
                   {p.provenance.map((f) => (
                     <Row key={f.field} label={f.field}>

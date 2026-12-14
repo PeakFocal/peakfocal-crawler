@@ -227,7 +227,7 @@ export function DataGrid() {
       >
         <thead className="sticky top-0 z-10 grid bg-surface">
           <tr
-            className="flex border-b border-border text-xs font-medium tracking-wide text-muted uppercase"
+            className="flex border-b border-border text-xs font-medium text-muted"
             style={{ height: geometry.headerHeight }}
           >
             {headers.map((h) => {
@@ -245,7 +245,7 @@ export function DataGrid() {
                     disabled={!canSort}
                     title={canSort ? "Sort the whole list" : "This column cannot be sorted"}
                     className={cx(
-                      "flex w-full items-center gap-1 px-3 uppercase",
+                      "flex w-full items-center gap-1 px-3",
                       isNumeric(typeOf(h.column.id)) && "justify-end",
                       canSort && "hover:text-text",
                     )}

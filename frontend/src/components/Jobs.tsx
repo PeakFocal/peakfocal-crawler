@@ -19,10 +19,7 @@ export function Jobs() {
   return (
     <div className="fixed right-4 bottom-12 z-30 w-96 space-y-2" aria-live="polite">
       {list.map((j) => (
-        <div
-          key={j.job_id}
-          className="flex items-start gap-3 rounded-lg border border-border bg-surface p-3 text-sm shadow-xl"
-        >
+        <div key={j.job_id} className="flex items-start gap-3 rounded-lg border border-border bg-surface p-3 text-sm">
           {j.stage === "running" ? (
             <LoaderCircle className="mt-0.5 size-4 shrink-0 animate-spin text-accent" aria-hidden />
           ) : j.stage === "done" ? (

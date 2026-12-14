@@ -77,7 +77,7 @@ export function GridPane() {
         </div>
       </div>
       {error ? (
-        <p role="alert" className="border-b border-border bg-error/10 px-4 py-2 text-xs text-error">
+        <p role="alert" className="border-b border-border bg-error-soft px-4 py-2 text-xs text-error">
           {error}
         </p>
       ) : null}
@@ -114,7 +114,7 @@ function ColumnChooser() {
         <Popover.Content
           align="end"
           sideOffset={6}
-          className="z-50 max-h-[60vh] w-72 overflow-y-auto rounded-lg border border-border bg-surface p-2 shadow-xl"
+          className="z-50 max-h-[60vh] w-72 overflow-y-auto rounded-lg border border-border bg-surface p-2"
         >
           <p className="px-2 pt-1 pb-2 text-xs text-muted">Columns of “{sec.label}”</p>
           {fields.map((f) => (

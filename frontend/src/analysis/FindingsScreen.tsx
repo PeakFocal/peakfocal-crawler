@@ -75,7 +75,7 @@ export function FindingsScreen() {
           </div>
         </ScreenHeader>
         {list?.state === "ready" && list.value.incomplete ? (
-          <p role="status" className="border-b border-border bg-warn/10 px-5 py-2 text-xs text-warn">
+          <p role="status" className="border-b border-border bg-warn-soft px-5 py-2 text-xs text-warn">
             A re-run of the rules was interrupted: these findings are partial until one finishes.
           </p>
         ) : null}
@@ -88,7 +88,7 @@ export function FindingsScreen() {
                 </div>
               ) : (
                 <table className="w-full table-fixed text-sm">
-                  <thead className="sticky top-0 bg-bg text-left text-xs tracking-wider text-muted uppercase">
+                  <thead className="sticky top-0 bg-bg text-left text-xs text-muted">
                     <tr className="border-b border-border">
                       <th className="w-32 px-5 py-2 font-semibold">Severity</th>
                       <th className="px-3 py-2 font-semibold">Issue</th>

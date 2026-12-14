@@ -105,7 +105,7 @@ function FieldTable({ c }: { c: Comparison }) {
   return (
     <>
       <table className="w-full overflow-hidden rounded-lg border border-border text-sm">
-        <thead className="bg-surface text-left text-xs tracking-wider text-muted uppercase">
+        <thead className="bg-surface text-left text-xs text-muted">
           <tr>
             <th className="px-4 py-2 font-semibold">Element</th>
             <th className="px-4 py-2 font-semibold">Raw HTML</th>
@@ -232,7 +232,7 @@ function Pane({
 function PaneLine({ row, side }: { row: PaneRow; side: "raw" | "rendered" }) {
   if (row.kind === "gap") {
     return (
-      <div className="flex h-5 items-center px-3 font-mono text-[11px] text-muted">
+      <div className="flex h-5 items-center px-3 font-mono text-xs text-muted">
         ⋯ {count(row.hidden)} unchanged {row.hidden === 1 ? "line" : "lines"}
       </div>
     );
@@ -244,8 +244,8 @@ function PaneLine({ row, side }: { row: PaneRow; side: "raw" | "rendered" }) {
       data-changed={l.changed ? "true" : undefined}
       className={cx(
         "flex h-5 items-center font-mono text-xs leading-5 whitespace-pre",
-        l.changed && side === "raw" && "bg-error/15 text-error",
-        l.changed && side === "rendered" && "bg-ok/15 text-ok",
+        l.changed && side === "raw" && "bg-error-soft text-error",
+        l.changed && side === "rendered" && "bg-ok-soft text-ok",
       )}
     >
       <span className="w-12 shrink-0 pr-2 text-right text-muted select-none">{l.no}</span>

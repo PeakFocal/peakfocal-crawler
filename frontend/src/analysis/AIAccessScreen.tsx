@@ -107,7 +107,7 @@ function OriginMatrix({ o }: { o: OriginAccess }) {
         <div
           key={`${f.kind}|${(f.tokens ?? []).join(",")}`}
           role="note"
-          className="mt-3 flex gap-2 rounded-md border border-warn/40 bg-warn/10 px-3 py-2 text-sm"
+          className="mt-3 flex gap-2 rounded-md border border-warn/40 bg-warn-soft px-3 py-2 text-sm"
         >
           <TriangleAlert className="mt-0.5 size-4 shrink-0 text-warn" aria-hidden />
           <div>
@@ -125,7 +125,7 @@ function OriginMatrix({ o }: { o: OriginAccess }) {
         if (group.length === 0) return null;
         return (
           <div key={p} className="mt-4">
-            <h4 className="mb-1.5 text-xs font-semibold tracking-wider text-muted uppercase">{label}</h4>
+            <h4 className="mb-1.5 text-xs font-semibold text-muted">{label}</h4>
             <table className="w-full text-sm">
               <thead className="text-left text-xs text-muted">
                 <tr className="border-b border-border">

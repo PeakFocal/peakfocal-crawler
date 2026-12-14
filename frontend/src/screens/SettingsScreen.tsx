@@ -67,7 +67,7 @@ export function SettingsScreen() {
   return (
     <main className="h-full overflow-y-auto py-10">
       <form
-        className="mx-auto max-w-[1000px] rounded-xl border border-border bg-surface px-8 py-8"
+        className="mx-auto max-w-[1000px] rounded-lg border border-border bg-surface px-8 py-8"
         onSubmit={(e) => {
           e.preventDefault();
           void startDraft();

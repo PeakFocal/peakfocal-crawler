@@ -74,7 +74,7 @@ export function ScreenHeader({
 }
 
 export function Heading({ children }: { children: ReactNode }) {
-  return <h3 className="mt-6 mb-2 text-xs font-semibold tracking-wider text-muted uppercase first:mt-0">{children}</h3>;
+  return <h3 className="mt-6 mb-2 text-xs font-semibold text-muted first:mt-0">{children}</h3>;
 }
 
 export function Chip({ pressed, onClick, children }: { pressed: boolean; onClick: () => void; children: ReactNode }) {

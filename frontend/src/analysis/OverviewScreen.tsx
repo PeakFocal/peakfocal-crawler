@@ -133,7 +133,7 @@ function Card({
       onClick={onClick}
       className="rounded-lg border border-border bg-surface p-4 text-left transition-colors hover:bg-raised"
     >
-      <p className="text-xs font-semibold tracking-wider text-muted uppercase">{label}</p>
+      <p className="text-xs font-semibold text-muted">{label}</p>
       <p
         className={cx(
           "mt-1 font-heading text-3xl font-semibold",

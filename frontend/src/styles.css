@@ -9,18 +9,36 @@
   --color-selected: #262b35;
   --color-border: #2b303a;
   --color-text: #e6e8eb;
-  --color-muted: #808893;
+  --color-text-secondary: #b4bac3;
+  --color-muted: #8a929d;
+  --color-inactive: #4a505b;
+  --color-line-strong: #4a505b;
   --color-accent: #c8f169;
-  --color-on-accent: #0e1013;
+  --color-accent-hover: #d9f78f;
+  --color-accent-ink: #0e1013;
+  --color-accent-text: #c8f169;
   --color-accent-soft: #222b14;
   --color-ok: #6fd39a;
+  --color-ok-soft: #17261c;
   --color-info: #82a8f5;
+  --color-info-soft: #1a2440;
   --color-warn: #f0a85a;
+  --color-warn-soft: #3a2c14;
   --color-error: #f07a7a;
+  --color-error-soft: #3a1c1c;
 
   --font-sans: "Inter Variable", system-ui, sans-serif;
   --font-heading: "Space Grotesk Variable", "Inter Variable", system-ui, sans-serif;
   --font-mono: "JetBrains Mono Variable", ui-monospace, monospace;
+
+  /* Brand radii: 4px controls, 12px cards and dialogs, pill chips. */
+  --radius-md: 4px;
+  --radius-lg: 12px;
+  --radius-xl: 12px;
+
+  /* The brand type scale has nothing below 13px. */
+  --text-xs: 0.8125rem;
+  --text-xs--line-height: 1.4;
 }
 
 @layer base {
@@ -50,7 +68,7 @@
   }
   :focus-visible {
     outline: 2px solid var(--color-accent);
-    outline-offset: 1px;
+    outline-offset: 2px;
   }
   ::selection {
     background: color-mix(in srgb, var(--color-accent) 45%, transparent);

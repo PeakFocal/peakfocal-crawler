@@ -33,7 +33,7 @@ function Shell({
         <Dialog.Overlay className="fixed inset-0 z-40 bg-black/50" />
         <Dialog.Content
           className={cx(
-            "fixed top-1/2 left-1/2 z-50 max-h-[85vh] -translate-x-1/2 -translate-y-1/2 overflow-y-auto rounded-xl border border-border bg-surface p-6 shadow-2xl",
+            "fixed top-1/2 left-1/2 z-50 max-h-[85vh] -translate-x-1/2 -translate-y-1/2 overflow-y-auto rounded-lg border border-border bg-surface p-6",
             wide ? "w-[720px]" : "w-[480px]",
           )}
         >
@@ -272,7 +272,7 @@ function PreferencesDialog({ open, onOpenChange }: { open: boolean; onOpenChange
           Version {update.latest} is available{update.url ? ` at ${update.url}` : ""}.
         </p>
       ) : null}
-      <h3 className="mt-6 text-xs font-semibold tracking-wider text-muted uppercase">Credentials</h3>
+      <h3 className="mt-6 text-xs font-semibold text-muted">Credentials</h3>
       <p className="mt-1 text-xs text-muted">
         Passwords, proxy credentials and secret-looking headers entered on the New crawl screen are held in memory for
         this session only. They are never written to a crawl file, a profile or this app's settings; a reopened crawl

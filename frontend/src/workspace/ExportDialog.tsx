@@ -58,7 +58,7 @@ export function ExportDialog({ open, onOpenChange }: { open: boolean; onOpenChan
     <Dialog.Root open={open} onOpenChange={onOpenChange}>
       <Dialog.Portal>
         <Dialog.Overlay className="fixed inset-0 z-40 bg-black/50" />
-        <Dialog.Content className="fixed top-1/2 left-1/2 z-50 w-[480px] -translate-x-1/2 -translate-y-1/2 rounded-xl border border-border bg-surface p-6 shadow-2xl">
+        <Dialog.Content className="fixed top-1/2 left-1/2 z-50 w-[480px] -translate-x-1/2 -translate-y-1/2 rounded-lg border border-border bg-surface p-6">
           <div className="flex items-start justify-between">
             <Dialog.Title className="font-heading text-lg font-semibold">Export</Dialog.Title>
             <Dialog.Close className="text-muted hover:text-text" aria-label="Close">
