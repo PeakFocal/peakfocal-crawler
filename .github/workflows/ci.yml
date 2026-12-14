@@ -2,6 +2,9 @@
 # built by release.yml when a v* tag is pushed; the archive script and the
 # Linux packaging also run here so they break on a pull request, not at
 # release time.
+# Linux jobs run on the Hetzner VPS runners (labels self-hosted, Linux, X64,
+# hetzner). The rendering job and macOS/Windows stay on GitHub-hosted runners:
+# the VPS has no Chrome and the job changes an AppArmor setting host-wide.
 # Versions pinned per handoff section 6: checkout v7, setup-go v7,
 # setup-node v7, pnpm/action-setup v6, upload-artifact v7,
 # golangci-lint-action v9 running golangci-lint v2.15.0. Node 26.13.1 and
@@ -30,7 +33,7 @@ env:
 jobs:
   lint:
     name: lint
-    runs-on: ubuntu-latest
+    runs-on: [self-hosted, Linux, X64, hetzner]
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-go@v7
@@ -52,7 +55,7 @@ jobs:
 
   import-guard:
     name: import guard
-    runs-on: ubuntu-latest
+    runs-on: [self-hosted, Linux, X64, hetzner]
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-go@v7
@@ -66,8 +69,11 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, macos-latest, windows-latest]
-    runs-on: ${{ matrix.os }}
+        include:
+          - { os: ubuntu-latest, runner: '["self-hosted","Linux","X64","hetzner"]' }
+          - { os: macos-latest, runner: '"macos-latest"' }
+          - { os: windows-latest, runner: '"windows-latest"' }
+    runs-on: ${{ fromJSON(matrix.runner) }}
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-go@v7
@@ -78,7 +84,7 @@ jobs:
 
   race:
     name: race detector
-    runs-on: ubuntu-latest
+    runs-on: [self-hosted, Linux, X64, hetzner]
     env:
       CGO_ENABLED: "1" # the race detector needs cgo; release builds do not
     steps:
@@ -125,7 +131,7 @@ jobs:
           - { goos: linux, goarch: arm64 }
           - { goos: windows, goarch: amd64 }
           - { goos: windows, goarch: arm64 }
-    runs-on: ubuntu-latest
+    runs-on: [self-hosted, Linux, X64, hetzner]
     env:
       GOOS: ${{ matrix.goos }}
       GOARCH: ${{ matrix.goarch }}
@@ -150,7 +156,7 @@ jobs:
 
   release-archives:
     name: CLI release archives (dry run)
-    runs-on: ubuntu-latest
+    runs-on: [self-hosted, Linux, X64, hetzner]
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-go@v7
@@ -163,7 +169,7 @@ jobs:
 
   frontend:
     name: front end
-    runs-on: ubuntu-latest
+    runs-on: [self-hosted, Linux, X64, hetzner]
     defaults:
       run:
         working-directory: frontend
@@ -189,7 +195,7 @@ jobs:
 
   desktop:
     name: desktop build (linux)
-    runs-on: ubuntu-latest
+    runs-on: [self-hosted, Linux, X64, hetzner]
     env:
       CGO_ENABLED: "1" # the Wails webview needs cgo on Linux; nothing else does
     steps:
