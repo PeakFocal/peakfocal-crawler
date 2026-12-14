@@ -5,9 +5,9 @@ Each release on the project's GitHub Releases page has the command-line tool for
 | File | What it is |
 | --- | --- |
 | `sitewise_<version>_<os>_<arch>.tar.gz` or `.zip` | The CLI (`sitewise`) for macOS (`darwin`), Linux and Windows on `amd64` and `arm64`, with the licence, README and changelog |
-| `Sitewise_<version>_macos_universal.dmg` | The desktop app for Macs with Apple silicon or Intel (macOS 12 or later) |
-| `Sitewise_<version>_windows_amd64_setup.exe`, `..._arm64_setup.exe` | The desktop app's installer for Windows on x64 or Arm |
-| `Sitewise_<version>_linux_<arch>.AppImage`, `.deb`, `.rpm` | The desktop app for Linux |
+| `PeakFocal-Crawler_<version>_macos_universal.dmg` | The desktop app for Macs with Apple silicon or Intel (macOS 12 or later) |
+| `PeakFocal-Crawler_<version>_windows_amd64_setup.exe`, `..._arm64_setup.exe` | The desktop app's installer for Windows on x64 or Arm |
+| `PeakFocal-Crawler_<version>_linux_<arch>.AppImage`, `.deb`, `.rpm` | The desktop app for Linux |
 | `sitewise_<version>_checksums.txt` | SHA-256 checksums of every file above |
 
 ## Check the download
@@ -54,8 +54,8 @@ The desktop app is built with Wails v3.1.0 on GTK 4 and WebKitGTK 6.0, so the `.
 | Arch Linux | `gtk4`, `webkitgtk-6.0` |
 
 ```sh
-sudo apt install ./Sitewise_<version>_linux_amd64.deb    # Debian, Ubuntu
-sudo dnf install ./Sitewise_<version>_linux_amd64.rpm    # Fedora
+sudo apt install ./PeakFocal-Crawler_<version>_linux_amd64.deb    # Debian, Ubuntu
+sudo dnf install ./PeakFocal-Crawler_<version>_linux_amd64.rpm    # Fedora
 ```
 
 The packages install `/usr/bin/sitewise-desktop`, a menu entry, an icon and the crawl-file type, so `.sitewise` files open in the app.
