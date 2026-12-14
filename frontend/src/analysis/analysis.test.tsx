@@ -434,6 +434,62 @@ describe("sections", () => {
   });
 });
 
+const mascots = (c: HTMLElement) => [...c.querySelectorAll(".pfm")].map((e) => e.getAttribute("data-mood"));
+
+describe("empty states", () => {
+  const none = (api: FakeApi) => {
+    api.findingsList = { ...api.findingsList, items: [], total: 0, counts: [] };
+    api.overviewData = { ...api.overviewData, top: [], errors: 0, warnings: 0, notices: 0 };
+  };
+
+  it("shows the green chameleon only when a finished crawl found nothing", async () => {
+    const api = new FakeApi();
+    none(api);
+    const { container } = await mount(api, <FindingsScreen />);
+    expect(screen.getByRole("heading", { name: "No findings in this crawl" })).toBeTruthy();
+    expect(mascots(container)).toEqual(["happy"]);
+  });
+
+  it("does not claim nothing was found while the crawl runs, is paused or the rules were interrupted", async () => {
+    for (const state of [State.StateRunning, State.StatePaused, State.StateIdle]) {
+      const api = new FakeApi();
+      none(api);
+      const { container, app, unmount } = await mount(api, <FindingsScreen />);
+      app.setState({ crawl: makeStatus({ state }) });
+      await tick();
+      expect(mascots(container), state).toEqual([]);
+      expect(screen.getByText(/have not finished/), state).toBeTruthy();
+      unmount();
+    }
+    const api = new FakeApi();
+    none(api);
+    api.findingsList = { ...api.findingsList, incomplete: true };
+    const { container } = await mount(api, <FindingsScreen />);
+    expect(mascots(container)).toEqual([]);
+  });
+
+  it("keeps the overview to one chameleon: blue while crawling, green only when finished and clean", async () => {
+    const api = new FakeApi();
+    none(api);
+    const done = await mount(api, <OverviewScreen />);
+    expect(mascots(done.container)).toEqual(["happy"]);
+    done.unmount();
+
+    for (const state of [State.StateRunning, State.StatePaused]) {
+      const a = new FakeApi();
+      none(a);
+      const m = await mount(a, <OverviewScreen />);
+      m.app.setState({ crawl: makeStatus({ state }) });
+      await tick();
+      const moods = mascots(m.container);
+      expect(moods.includes("happy"), state).toBe(false);
+      expect(moods.length, state).toBeLessThanOrEqual(1);
+      expect(moods, state).toEqual(state === State.StateRunning ? ["crawling"] : []);
+      m.unmount();
+    }
+  });
+});
+
 describe("overview", () => {
   it("shows the score, the top issues and the health counts, and links to the screens that list them", async () => {
     const api = new FakeApi();

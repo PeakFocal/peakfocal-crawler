@@ -22,6 +22,7 @@ export function FindingsScreen() {
   const api = useApi();
   const crawlId = useApp((s) => s.crawl?.id ?? null);
   const crawlState = useApp((s) => s.crawl?.state ?? "");
+  const finished = crawlState === "complete";
   const [severity, setSeverity] = useState("");
   const [offset, setOffset] = useState(0);
   // An issue linked from the Overview opens selected.
@@ -85,8 +86,11 @@ export function FindingsScreen() {
             {(l) =>
               (l.items ?? []).length === 0 ? (
                 <div className="p-5">
-                  {severity ? (
-                    <Empty>No findings of this severity in this crawl.</Empty>
+                  {severity || !finished || l.incomplete ? (
+                    <Empty>
+                      No findings {severity ? "of this severity " : ""}
+                      {finished && !l.incomplete ? "in this crawl." : "yet: the crawl or the rules have not finished."}
+                    </Empty>
                   ) : (
                     <EmptyState mood="happy" title="No findings in this crawl">
                       The rules flagged nothing on the pages they checked.

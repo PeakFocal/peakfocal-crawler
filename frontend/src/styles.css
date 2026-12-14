@@ -117,11 +117,11 @@
   }
   28%,
   45% {
-    transform: translate(3px, -3px);
+    transform: translate(1px, -1px);
   }
   60%,
   75% {
-    transform: translate(-3px, 2px);
+    transform: translate(-1px, 1px);
   }
   100% {
     transform: translate(0, 0);
@@ -156,7 +156,9 @@
   }
 }
 
-/* An indeterminate bar for waits with no known length (Splash). */
+/* An indeterminate bar for waits with no known length (Splash). Its moving
+   fill is drawn only when motion is allowed: a still, part-full bar would read
+   as progress. */
 .pf-bar {
   height: 4px;
   overflow: hidden;
@@ -172,14 +174,6 @@
     transform: translateX(250%);
   }
 }
-.pf-bar > i {
-  display: block;
-  height: 100%;
-  width: 40%;
-  border-radius: 2px;
-  background: var(--color-text-secondary);
-}
-
 /* Motion plays only when the system has not asked for less. */
 @media (prefers-reduced-motion: no-preference) {
   .pfm.a-swivel .pN {

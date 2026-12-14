@@ -13,7 +13,7 @@ export function EmptyState({
   title,
   children,
   action,
-  motion = ["blink"],
+  motion = [],
   className,
 }: {
   mood: Mood;

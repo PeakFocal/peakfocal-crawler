@@ -64,7 +64,7 @@ function Face({ mood, t }: { mood: Mood; t: Tone }) {
     </>
   );
   const nostril = <circle cx={150} cy={66} r={1.6} fill={ink} />;
-  const mouth = (d: string, extra?: object) => <path d={d} {...stroke} strokeWidth={2.6} {...extra} />;
+  const mouth = (d: string) => <path d={d} {...stroke} strokeWidth={2.6} />;
 
   if (mood === "happy")
     return (
@@ -185,8 +185,8 @@ export function Mascot({
   return (
     <span aria-hidden className={cx("pfm", ...motion.map((m) => `a-${m}`), className)} data-mood={mood}>
       <svg aria-hidden="true" width={width} height={Math.round((width * 108) / 168)} viewBox="2 14 168 108">
+        <path d="M4 106 H166" stroke={colors.lineStrong} strokeWidth={5} strokeLinecap="round" fill="none" />
         <g className="all">
-          <path d="M4 106 H166" stroke="#4a4f58" strokeWidth={5} strokeLinecap="round" fill="none" />
           <g className="tail">
             <path
               className="skS"

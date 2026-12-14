@@ -4,7 +4,6 @@
 
 import { type ReactNode, useEffect, useState } from "react";
 import { errorText } from "../store/app";
-import { Mascot } from "./Mascot";
 
 export type Loadable<T> = { state: "loading" } | { state: "error"; error: string } | { state: "ready"; value: T };
 
@@ -34,12 +33,9 @@ export function Pending<T>({ d, children }: { d: Loadable<T> | null; children: (
   if (!d || d.state === "loading") return <p className="text-sm text-muted">Loading…</p>;
   if (d.state === "error")
     return (
-      <div role="alert" className="flex items-center gap-4 rounded-lg border border-error/40 bg-error-soft px-4 py-3">
-        <Mascot mood="error" width={72} />
-        <p data-selectable className="min-w-0 flex-1 text-sm text-text break-words">
-          {d.error}
-        </p>
-      </div>
+      <p role="alert" className="text-sm text-error">
+        {d.error}
+      </p>
     );
   return <>{children(d.value)}</>;
 }

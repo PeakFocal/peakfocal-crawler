@@ -206,18 +206,21 @@ function TopIssues({ o, report, working }: { o: Overview; report: Loaded<ReportP
   };
   const r = report?.state === "ready" ? report.value : null;
   const top = o.top ?? [];
+  // Only a finished crawl can say that nothing was found.
+  const finished = useApp((s) => s.crawl?.state === "complete");
   return (
     <section>
       <Heading>Fix first</Heading>
       {top.length === 0 ? (
-        working ? (
-          <p className="flex items-center gap-2 rounded-lg border border-border bg-surface p-4 text-sm">
-            <CircleCheck className="size-4 text-muted" aria-hidden /> No issues so far.
-          </p>
-        ) : (
+        finished && !working ? (
           <EmptyState mood="happy" title="No issues were found in this crawl">
             The rules flagged nothing on the pages they checked.
           </EmptyState>
+        ) : (
+          <p className="flex items-center gap-2 rounded-lg border border-border bg-surface p-4 text-sm">
+            <CircleCheck className="size-4 text-muted" aria-hidden />{" "}
+            {working ? "No issues so far." : "No issues in what was crawled. The crawl did not finish."}
+          </p>
         )
       ) : (
         <div className="rounded-lg border border-border bg-surface">
