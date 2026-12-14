@@ -3,11 +3,15 @@
 package crawl
 
 import (
+	"net/http"
+	"sync"
 	"testing"
+	"time"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
+	"github.com/PeakFocal/peakfocal-crawler/internal/fixturesite"
 	"github.com/PeakFocal/peakfocal-crawler/internal/query"
 )
 
@@ -60,4 +64,62 @@ func TestImageChecks(t *testing.T) {
 	assert.Nil(t, row.Title, "an image is not parsed")
 	n := h.count(t, query.Request{View: query.ViewURLs, Filter: where("is_internal=true", "state=done", "discovered_via!=image")})
 	assert.Equal(t, int64(2), n, "max_urls counted pages only")
+}
+
+// TestHeadForbiddenFallsBackToGet covers status checks against servers and
+// bot filters that answer HEAD with 403 while serving the URL to GET: the
+// check is repeated with GET, so the stored status is the one a browser
+// sees. A URL that is also forbidden (or missing) to GET keeps that status.
+func TestHeadForbiddenFallsBackToGet(t *testing.T) {
+	heads, gets := map[string]int{}, map[string]int{}
+	var mu sync.Mutex
+	site := fixturesite.NewServer(t, &fixturesite.Options{SlowDelay: 100 * time.Millisecond, OversizeBytes: 300 << 10,
+		Wrap: func(next http.Handler) http.Handler {
+			return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				mu.Lock()
+				if r.Method == http.MethodHead {
+					heads[r.URL.Path]++
+				} else {
+					gets[r.URL.Path]++
+				}
+				mu.Unlock()
+				switch {
+				case r.Method == http.MethodHead && (r.URL.Path == "/static/img/logo.png" || r.URL.Path == "/static/img/missing.png"):
+					http.Error(w, "forbidden", http.StatusForbidden)
+				case r.URL.Path == "/static/img/large.png":
+					http.Error(w, "forbidden", http.StatusForbidden)
+				default:
+					next.ServeHTTP(w, r)
+				}
+			})
+		}})
+	gallery := site.URL + "/images/gallery"
+	c := fixtureConfig(site)
+	c.StartURL = gallery
+	c.Limits.MaxDepth = 1
+	c.Filters.CheckImages = true
+	h := newHarness(t, c)
+	require.Equal(t, Completed, h.run(t, t.Context()))
+
+	status := func(path string) int64 {
+		row := h.url(t, site.URL+path)
+		require.NotNil(t, row.StatusCode, path)
+		return int64(*row.StatusCode)
+	}
+	assert.Equal(t, int64(200), status("/static/img/logo.png"), "HEAD 403 then GET 200 reports 200")
+	assert.Equal(t, int64(404), status("/static/img/missing.png"), "HEAD 403 then GET 404 reports the GET status")
+	assert.Equal(t, int64(403), status("/static/img/large.png"), "403 to GET as well stays 403")
+	mu.Lock()
+	defer mu.Unlock()
+	assert.Equal(t, 1, gets["/static/img/logo.png"], "the fallback used GET")
+	assert.Zero(t, heads["/images/gallery"], "pages are fetched with GET, never HEAD")
+}
+
+func TestHeadRefused(t *testing.T) {
+	for _, s := range []int{http.StatusMethodNotAllowed, http.StatusNotImplemented, http.StatusForbidden} {
+		assert.True(t, headRefused(s), s)
+	}
+	for _, s := range []int{http.StatusOK, http.StatusMovedPermanently, http.StatusUnauthorized, http.StatusNotFound, http.StatusTooManyRequests, http.StatusInternalServerError, http.StatusServiceUnavailable} {
+		assert.False(t, headRefused(s), s)
+	}
 }
