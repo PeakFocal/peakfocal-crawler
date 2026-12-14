@@ -15,8 +15,6 @@ import (
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
-
-	"github.com/PeakFocal/peakfocal-crawler/internal/brand"
 )
 
 func TestCheckUpdate(t *testing.T) {
@@ -30,9 +28,10 @@ func TestCheckUpdate(t *testing.T) {
 	l := New(Options{UpdateClient: srv.Client()})
 	ctx := context.Background()
 
-	// The placeholder and an empty endpoint are not configured: nothing
-	// is contacted.
-	for _, ep := range []string{brand.UpdateEndpoint(), "", "https://releases.invalid/x.json"} {
+	// An empty endpoint and the reserved .invalid name are not
+	// configured: nothing is contacted. (The build's own endpoint is not
+	// listed: it is the real releases address, which a test must not use.)
+	for _, ep := range []string{"", "https://releases.invalid/x.json"} {
 		info, err := l.CheckUpdate(ctx, UpdateRequest{Endpoint: ep, Current: "v1.0.0"})
 		require.NoError(t, err, ep)
 		assert.False(t, info.Configured, ep)
