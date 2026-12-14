@@ -224,7 +224,7 @@ jobs:
           rm -f "${RUNNER_TEMP}/cert.p12"
       - name: Sign the .app (Developer ID, hardened runtime)
         if: env.MACOS_CERTIFICATE_P12 != ''
-        run: wails3 tool sign -input bin/peakfocal-desktop.app -identity "$MACOS_SIGNING_IDENTITY" -hardened-runtime
+        run: wails3 tool sign -input "bin/PeakFocal Crawler.app" -identity "$MACOS_SIGNING_IDENTITY" -hardened-runtime
       - name: Disk image
         run: wails3 task darwin:create:dmg
       - name: Sign the disk image

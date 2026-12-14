@@ -37,7 +37,7 @@ JavaScript rendering is optional and needs a browser: an installed Chrome, Chrom
 
 ### macOS
 
-Open the `.dmg` and drag the app to Applications. Until the project has an Apple Developer ID, builds are not signed or notarised, so macOS refuses to open the app. After checking the checksum, remove the quarantine flag: `xattr -dr com.apple.quarantine /Applications/peakfocal-desktop.app`. (Older macOS versions also offer Control-click, Open in Finder; recent versions may instead need Open Anyway in System Settings, Privacy & Security. Neither path has been tested yet.) Signed and notarised builds will open normally once certificates exist; the release workflow already has the steps.
+Open the `.dmg` and drag the app to Applications. Until the project has an Apple Developer ID, builds are not signed or notarised, so macOS refuses to open the app. After checking the checksum, remove the quarantine flag: `xattr -dr com.apple.quarantine /Applications/PeakFocal\ Crawler.app`. (Older macOS versions also offer Control-click, Open in Finder; recent versions may instead need Open Anyway in System Settings, Privacy & Security. Neither path has been tested yet.) Signed and notarised builds will open normally once certificates exist; the release workflow already has the steps.
 
 ### Windows
 
