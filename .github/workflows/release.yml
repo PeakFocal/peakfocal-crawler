@@ -122,7 +122,7 @@ jobs:
       LDFLAGS_X: ${{ needs.prepare.outputs.ldflags }}
       # linuxdeploy is itself an AppImage; runners have no FUSE.
       APPIMAGE_EXTRACT_AND_RUN: "1"
-      PACKAGE_MAINTAINER: "Sitewise maintainers <${{ github.repository_owner }}@users.noreply.github.com>"
+      PACKAGE_MAINTAINER: "PeakFocal maintainers <${{ github.repository_owner }}@users.noreply.github.com>"
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-go@v7
@@ -150,9 +150,9 @@ jobs:
         run: |
           v="$VERSION"
           mkdir -p out
-          mv bin/sitewise-desktop-*.AppImage "out/Sitewise_${v}_linux_${GOARCH}.AppImage"
-          mv bin/sitewise-desktop.deb "out/Sitewise_${v}_linux_${GOARCH}.deb"
-          mv bin/sitewise-desktop.rpm "out/Sitewise_${v}_linux_${GOARCH}.rpm"
+          mv bin/sitewise-desktop-*.AppImage "out/PeakFocal-Crawler_${v}_linux_${GOARCH}.AppImage"
+          mv bin/sitewise-desktop.deb "out/PeakFocal-Crawler_${v}_linux_${GOARCH}.deb"
+          mv bin/sitewise-desktop.rpm "out/PeakFocal-Crawler_${v}_linux_${GOARCH}.rpm"
           ls -l out
       - name: Installer sizes against the 40 MB bar (reported, not enforced)
         run: |
@@ -237,7 +237,7 @@ jobs:
       - name: Name the disk image and report its size
         run: |
           mkdir -p out
-          mv bin/*.dmg "out/Sitewise_${VERSION}_macos_universal.dmg"
+          mv bin/*.dmg "out/PeakFocal-Crawler_${VERSION}_macos_universal.dmg"
           ls -l out
       - uses: actions/upload-artifact@v7
         with:
@@ -317,7 +317,7 @@ jobs:
       - name: Name the installer and report its size
         run: |
           mkdir -p out
-          mv bin/*-installer.exe "out/Sitewise_${VERSION}_windows_${ARCH}_setup.exe"
+          mv bin/*-installer.exe "out/PeakFocal-Crawler_${VERSION}_windows_${ARCH}_setup.exe"
           ls -l out
       - uses: actions/upload-artifact@v7
         with:
@@ -346,7 +346,7 @@ jobs:
           cat "sitewise_${VERSION}_checksums.txt"
       - uses: softprops/action-gh-release@v3
         with:
-          name: Sitewise ${{ github.ref_name }}
+          name: PeakFocal Crawler ${{ github.ref_name }}
           draft: false
           prerelease: ${{ needs.prepare.outputs.prerelease == 'true' }}
           body: |

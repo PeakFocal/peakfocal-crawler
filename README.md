@@ -16,8 +16,8 @@ Download the CLI archive or the desktop installer for your system from the proje
 
 | System | CLI | Desktop app |
 | --- | --- | --- |
-| macOS 12+ (Apple silicon, Intel) | `sitewise_<version>_darwin_<arch>.tar.gz` | `Sitewise_<version>_macos_universal.dmg` |
-| Windows (x64, Arm) | `sitewise_<version>_windows_<arch>.zip` | `Sitewise_<version>_windows_<arch>_setup.exe` (installs WebView2 if missing) |
+| macOS 12+ (Apple silicon, Intel) | `sitewise_<version>_darwin_<arch>.tar.gz` | `PeakFocal-Crawler_<version>_macos_universal.dmg` |
+| Windows (x64, Arm) | `sitewise_<version>_windows_<arch>.zip` | `PeakFocal-Crawler_<version>_windows_<arch>_setup.exe` (installs WebView2 if missing) |
 | Linux (x86-64, Arm64) | `sitewise_<version>_linux_<arch>.tar.gz` | `.deb` or `.rpm` (need GTK 4 and WebKitGTK 6.0 from your distribution), or the self-contained `.AppImage` |
 
 Or build from source with Go 1.27: `make build` writes `bin/sitewise`.

@@ -41,7 +41,7 @@ Version 0.1.0 does not do custom extraction, structured-data validation against 
 
 | What | Where |
 | --- | --- |
-| Crawl files | Where you save them (CLI: `-o`, default `<host>-<timestamp>.sitewise` in the current folder; desktop: `~/Documents/Sitewise`) |
+| Crawl files | Where you save them (CLI: `-o`, default `<host>-<timestamp>.sitewise` in the current folder; desktop: `~/Documents/PeakFocal`) |
 | Profiles | `<user config folder>/sitewise/profiles/` |
 | MCP crawl files | `<user config folder>/sitewise/crawls` unless `--data-dir` |
 | Desktop app settings | `<user config folder>/sitewise/desktop.json` |

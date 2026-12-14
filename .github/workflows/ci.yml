@@ -216,7 +216,7 @@ jobs:
         env:
           APPIMAGE_EXTRACT_AND_RUN: "1"
           GOARCH: amd64 # nfpm takes the packages' architecture from GOARCH
-          PACKAGE_MAINTAINER: "Sitewise maintainers <${{ github.repository_owner }}@users.noreply.github.com>"
+          PACKAGE_MAINTAINER: "PeakFocal maintainers <${{ github.repository_owner }}@users.noreply.github.com>"
         run: |
           wails3 task linux:package EXTRA_TAGS=desktop
           ls -l bin/

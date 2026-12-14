@@ -6,7 +6,6 @@ import { type ReactNode, useState } from "react";
 import type { config } from "../api/types";
 import { Notice } from "../components/Notice";
 import { Button, Checkbox, Hint, Label, OptionCard, SectionTitle, Select, TextInput } from "../components/ui";
-import { brand } from "../generated/brand";
 import { useApp } from "../store/context";
 import { AccessSection } from "./AccessSection";
 
@@ -244,7 +243,7 @@ export function SettingsScreen() {
             >
               {userAgents.map((u) => (
                 <option key={u.name} value={u.name}>
-                  {u.name === "default" ? `${brand.name} (default)` : u.name}
+                  {u.name === "default" ? "Default" : u.name}
                 </option>
               ))}
               <option value="custom">Custom…</option>

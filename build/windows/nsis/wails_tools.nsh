@@ -8,10 +8,10 @@
     !define INFO_PROJECTNAME "sitewise-desktop"
 !endif
 !ifndef INFO_COMPANYNAME
-    !define INFO_COMPANYNAME "Sitewise"
+    !define INFO_COMPANYNAME "PeakFocal"
 !endif
 !ifndef INFO_PRODUCTNAME
-    !define INFO_PRODUCTNAME "Sitewise"
+    !define INFO_PRODUCTNAME "PeakFocal Crawler"
 !endif
 !ifndef INFO_PRODUCTVERSION
     !define INFO_PRODUCTVERSION "0.1.0"
@@ -231,7 +231,7 @@ RequestExecutionLevel "${REQUEST_EXECUTION_LEVEL}"
 !macro wails.associateFiles
     ; Create file associations
     
-    !insertmacro APP_ASSOCIATE "sitewise" "Sitewise crawl" "Sitewise crawl file" "$INSTDIR\appicon.ico" "Open with ${INFO_PRODUCTNAME}" "$INSTDIR\${PRODUCT_EXECUTABLE} $\"%1$\""
+    !insertmacro APP_ASSOCIATE "sitewise" "PeakFocal crawl" "PeakFocal crawl file" "$INSTDIR\appicon.ico" "Open with ${INFO_PRODUCTNAME}" "$INSTDIR\${PRODUCT_EXECUTABLE} $\"%1$\""
     File "..\appicon.ico"
     
 !macroend
@@ -239,7 +239,7 @@ RequestExecutionLevel "${REQUEST_EXECUTION_LEVEL}"
 !macro wails.unassociateFiles
     ; Delete app associations
     
-    !insertmacro APP_UNASSOCIATE "sitewise" "Sitewise crawl"
+    !insertmacro APP_UNASSOCIATE "sitewise" "PeakFocal crawl"
     Delete "$INSTDIR\appicon.ico"
     
 !macroend

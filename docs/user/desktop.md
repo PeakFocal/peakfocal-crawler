@@ -10,7 +10,7 @@ Type a website and press **Start crawl** to crawl it with the active profile's s
 
 Every crawl setting is here: mode (spider, list, sitemap), scope, limits, include and exclude patterns, speed, robots.txt handling, user agent, rendering, what to store, the network policy, basic auth, a proxy and custom headers. Save the settings as a named profile and pick it later; profiles are shared with the CLI ([configuration](configuration.md)). Passwords, proxy credentials and secret-looking headers are held in memory for this session only and are never saved; a reopened crawl asks for them again (the key button in the top bar) before **Resume**.
 
-New crawl files go to `~/Documents/Sitewise` (or your home folder when there is no Documents folder).
+New crawl files go to `~/Documents/PeakFocal` (or your home folder when there is no Documents folder).
 
 ## Workspace
 
