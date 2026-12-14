@@ -7,6 +7,7 @@ package render
 import (
 	"bytes"
 	"errors"
+	"log/slog"
 	"os"
 	"strconv"
 	"syscall"
@@ -54,3 +55,8 @@ func killProfileProcesses(dir string) {
 		}
 	}
 }
+
+// guardBrowser does nothing on Linux: chromedp gives the browser
+// PR_SET_PDEATHSIG, which kills it when this process dies, and the
+// browser also exits when its DevTools pipe closes (doc.go).
+func guardBrowser(string, *slog.Logger) (stop func()) { return func() {} }

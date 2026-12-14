@@ -22,13 +22,26 @@
 // from the bytes the crawler already fetched.
 //
 // Process lifetime, per operating system. The browser is driven over its
-// DevTools pipe (--remote-debugging-pipe, chromedp's default), and
-// Chromium shuts down when the pipe closes. The pipe closes when the
-// crawler exits for any reason, SIGKILL included, so no browser survives
-// the crawler on Linux, macOS or Windows; this was observed on Linux
-// with Pdeathsig disabled. On Linux chromedp also sets PR_SET_PDEATHSIG
-// to SIGKILL. Close (and cancelling the context given to Start) kills the
-// process; on Linux it then kills any helper still started with the
+// DevTools pipe (--remote-debugging-pipe, chromedp's default).
+//
+// On Linux the browser shuts down when the pipe closes, which happens
+// when the crawler exits for any reason, SIGKILL included; chromedp also
+// sets PR_SET_PDEATHSIG to SIGKILL. This was observed with Pdeathsig
+// disabled.
+//
+// On macOS, Chrome 158 does not exit when the pipe closes: its tabs go,
+// but the main process and its gpu, network and storage helpers keep
+// running under launchd (observed on a MacBook, still alive after 60
+// seconds). So each browser start also starts a guard (startGuard): a
+// separate process, in its own session, that waits on a pipe only the
+// crawler holds and, when the crawler dies or stops the browser, kills
+// every process started with the browser's throwaway profile. The next
+// Start does the same for the profiles of crawlers that died without a
+// guard. On Windows the pipe is relied on, and the kill test does not run
+// there.
+//
+// Close (and cancelling the context given to Start) kills the process;
+// on Linux and macOS it then kills any helper still started with the
 // throwaway profile. Profiles left by a killed crawler are removed by the
 // next Start. Tests behind the "chrome" build tag check stop, cancel and
 // SIGKILL of the CLI.

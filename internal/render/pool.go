@@ -34,12 +34,13 @@ import (
 // cancelling that context kills it.
 //
 // No browser process outlives the crawler: the browser is driven over its
-// DevTools pipe (--remote-debugging-pipe), and Chromium exits when the
-// pipe closes, which happens when this process exits for any reason,
-// SIGKILL included. On Linux the browser also gets PR_SET_PDEATHSIG
-// (SIGKILL) from chromedp, and Close kills any helper process still using
-// the throwaway profile. A profile left by a killed crawler is removed by
-// the next Start.
+// DevTools pipe (--remote-debugging-pipe), and on Linux Chromium exits
+// when the pipe closes, which happens when this process exits for any
+// reason, SIGKILL included; chromedp also gives it PR_SET_PDEATHSIG
+// (SIGKILL). Chrome on macOS does not exit then, so a guard process kills
+// it when this one dies (doc.go). Close kills any helper process still
+// using the throwaway profile. A profile left by a killed crawler is
+// removed by the next Start.
 type Pool struct {
 	opts   Options
 	sem    chan struct{}
@@ -50,6 +51,7 @@ type Pool struct {
 	browserCtx    context.Context
 	browserCancel context.CancelFunc
 	profile       string
+	stopGuard     func() // ends the process that kills the browser if this one dies
 	version       string
 	// proxy is set by Start and never changed, so event handlers may
 	// read it without the lock; closeProxy closes it once.
@@ -160,19 +162,21 @@ func (p *Pool) launchLocked(restart bool) error {
 	if err != nil {
 		return err
 	}
+	stopGuard := guardBrowser(profile, p.opts.Logger)
 	allocCtx, allocCancel := chromedp.NewExecAllocator(p.parent, p.execOptions(profile)...)
 	bctx, bcancel := chromedp.NewContext(allocCtx)
 	if err := chromedp.Do(bctx); err != nil {
 		bcancel()
 		allocCancel()
 		removeProfile(profile)
+		stopGuard()
 		return fmt.Errorf("start browser %s: %w", p.opts.BrowserPath, err)
 	}
 	v, err := chromedp.CallBrowser(bctx, browser.GetVersion, cdp.Empty{})
 	if err == nil {
 		p.version = v.Product
 	}
-	p.allocCancel, p.browserCtx, p.browserCancel, p.profile = allocCancel, bctx, bcancel, profile
+	p.allocCancel, p.browserCtx, p.browserCancel, p.profile, p.stopGuard = allocCancel, bctx, bcancel, profile, stopGuard
 	return nil
 }
 
@@ -195,7 +199,8 @@ func (p *Pool) shutdownLocked() {
 	p.browserCancel()
 	p.allocCancel() // cancels the allocator and waits for the process
 	removeProfile(p.profile)
-	p.browserCtx, p.browserCancel, p.allocCancel, p.profile = nil, nil, nil, ""
+	p.stopGuard()
+	p.browserCtx, p.browserCancel, p.allocCancel, p.profile, p.stopGuard = nil, nil, nil, "", nil
 }
 
 // browser returns the running browser, starting it again after a crash.
