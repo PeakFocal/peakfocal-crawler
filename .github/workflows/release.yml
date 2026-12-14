@@ -313,6 +313,11 @@ jobs:
           # Taskfile does the same with backslashes). A mixed path such as
           # D:\a\repo/bin/x.exe made its File command find nothing.
           exe="$(cygpath -w "${GITHUB_WORKSPACE}/bin/peakfocal-desktop.exe")"
+          # The file association macro in wails_tools.nsh installs
+          # ..\appicon.ico (build/config.yml fileAssociations iconName);
+          # only icon.ico exists, generated from appicon.png. macOS needs the
+          # name "appicon", so copy rather than rename the setting.
+          cp ../icon.ico ../appicon.ico
           ls -l "${GITHUB_WORKSPACE}/bin"
           makensis -DARG_WAILS_${flag}_BINARY="${exe}" project.nsi
       - name: Sign the installer

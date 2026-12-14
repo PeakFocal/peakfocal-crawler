@@ -33,3 +33,6 @@ coverage.*
 
 # local screenshots, not committed
 screenshots/
+
+# Copied from icon.ico by the release workflow for the NSIS file association.
+/build/windows/appicon.ico
