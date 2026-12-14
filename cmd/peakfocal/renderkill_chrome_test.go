@@ -40,6 +40,18 @@ func processesWith(t *testing.T, marker string) []string {
 	return found
 }
 
+// killWith kills the processes whose command line contains marker. A
+// test that finds survivors would otherwise leave them running on the
+// machine of whoever ran it.
+func killWith(t *testing.T, marker string) {
+	t.Helper()
+	for _, p := range processesWith(t, marker) {
+		if pid, err := strconv.Atoi(strings.Fields(p)[0]); err == nil {
+			_ = syscall.Kill(pid, syscall.SIGKILL)
+		}
+	}
+}
+
 var renderedRE = regexp.MustCompile(`, (\d+) rendered`)
 
 // startRenderingCrawl starts the CLI rendering the fixture's generated
@@ -50,6 +62,7 @@ func startRenderingCrawl(t *testing.T, cli, base, file, tmp string) (*exec.Cmd, 
 	crawl := exec.CommandContext(t.Context(), cli, "crawl", base+"/gen/0", "-o", file, "--include", "/gen/", "--no-external",
 		"--render", "all", "--render-tabs", "2", "--workers", "4", "--rate", "20")
 	crawl.Env = append(os.Environ(), "TMPDIR="+tmp)
+	t.Cleanup(func() { killWith(t, tmp) })
 	stderr, err := crawl.StderrPipe()
 	require.NoError(t, err)
 	require.NoError(t, crawl.Start())
