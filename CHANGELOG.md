@@ -2,9 +2,9 @@
 
 All notable changes to this project are recorded here. The format follows [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/), and the project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [0.1.0] - Unreleased
+## [0.1.0] - 2026-12-15
 
-The first release. The date is set when the `v0.1.0` tag is pushed. Its scope and the tests behind each feature are in [docs/FEATURE_MATRIX.md](docs/FEATURE_MATRIX.md).
+The first release. Its scope and the tests behind each feature are in [docs/FEATURE_MATRIX.md](docs/FEATURE_MATRIX.md).
 
 ### Added
 
@@ -22,7 +22,7 @@ The first release. The date is set when the `v0.1.0` tag is pushed. Its scope an
 - The crawl overview: the desktop app opens a crawl on an Overview (score, pages crawled, broken URLs, indexable share, the issues to fix first, site health, score by category, click depth), and the same overview opens the exported Markdown and HTML report ("Crawl report", eight sections).
 - Copy AI prompt: a button on the Overview and Report screens copies a prompt to paste into Claude Code or ChatGPT together with the exported report, so the assistant can work through the findings.
 - Optional inferred assessments (off by default, bring your own Anthropic API key), stored apart from findings and never part of the score.
-- **Proposed** features, pending the owner's approval: Markdown output from `findings`, the findings-only `diff` of two crawl files, and URLs grouped by path pattern.
+- Preview features, built and tested but not yet approved by the owner (labelled **Proposed** in the docs; the decision on them is planned for 0.1.1): Markdown output from `findings`, the findings-only `diff` of two crawl files, URLs grouped by path pattern, and `--fail-on` on `crawl` and `findings`.
 - CLI (`peakfocal`): `crawl`, `resume`, `query`, `export` (CSV, XLSX, NDJSON, Markdown corpus), `findings`, `browser`, `mcp`, `report`, `assess`, `diff` and `version`; `--json` output and exit codes 0 to 3.
 - MCP server (`peakfocal mcp`) on stdio with six tools: `crawl_start`, `crawl_status`, `query`, `get_page`, `get_findings`, `export_report`; network policy `strict` by default.
 - Desktop app (Wails v3, React): start screen, new-crawl settings with profiles, workspace with a virtualised grid, URL inspector, issues, raw versus rendered, agent view, AI access audit, report preview, site structure and duplicates; file association for crawl files; an update check that can be turned off.
