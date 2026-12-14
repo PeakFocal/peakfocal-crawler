@@ -24,14 +24,14 @@ const (
 	EnvPrefix = "PEAKFOCAL_"
 	// ReleaseRepo is the GitHub repository ("owner/repo") whose releases
 	// the desktop app's update check reads (GitHub Releases API,
-	// ReleasesLatestURL). The repository exists but is still private, so
-	// ReleaseRepoConfirmed stays false: a build that does not set
-	// UpdateURL contacts nothing. The release workflow sets UpdateURL
+	// ReleasesLatestURL). The repository is public but has no release
+	// until v0.1.0 is published, so ReleaseRepoConfirmed stays false until
+	// then: a build that does not set UpdateURL contacts nothing. The release workflow sets UpdateURL
 	// from the repository it runs in, so a published build checks its
 	// own releases.
 	ReleaseRepo = "PeakFocal/peakfocal-crawler"
-	// ReleaseRepoConfirmed is false until the repository is public and
-	// has a release; a private repository answers 404 to the check.
+	// ReleaseRepoConfirmed is false until the repository has a release;
+	// a repository with none answers 404 to the check.
 	ReleaseRepoConfirmed = false
 )
 
