@@ -5,8 +5,9 @@ vars:
   APP_NAME: "peakfocal-desktop"
   # The macOS .app bundle and the disk image volume. The executable inside
   # stays APP_NAME (CFBundleExecutable in build/darwin/Info.plist). The disk
-  # image looks its background up by volume name, so this should not be a
-  # name an older build shares.
+  # image finds its background by volume name, so a mounted image with the
+  # same name can supply its own background instead; eject old images when
+  # testing a new build.
   BUNDLE_NAME: "PeakFocal Crawler"
   BIN_DIR: "bin"
   PACKAGE_MANAGER: '{{.PACKAGE_MANAGER | default "pnpm"}}'
