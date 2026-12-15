@@ -48,7 +48,7 @@ nav ol{columns:2}
 <main id="main">
 <section aria-labelledby="overview">
 <h2 id="overview">1. Crawl overview</h2>
-<p>The crawl found 182 URLs: 174 URLs on this site and 8 URLs on other sites. It fetched 158 internal URLs, 154 of them with the HTML content type; 113 of those 154 (73%) are indexable.</p>
+<p>The crawl found 184 URLs: 176 URLs on this site and 8 URLs on other sites. It fetched 160 internal URLs, 156 of them with the HTML content type; 113 of those 156 (72%) are indexable.</p>
 <p>17 URLs could not be fetched or answered with an error (5 client errors, 4 server errors, 8 fetch errors).</p>
 <p>43 issue types found: 5 errors, 19 warnings and 19 notices.</p>
 
@@ -56,11 +56,11 @@ nav ol{columns:2}
 <caption>Site health</caption>
 <thead><tr><th scope="col">Site health</th><th scope="col">URLs</th></tr></thead>
 <tbody>
-<tr><th scope="row">Redirects (3xx)</th><td>17</td></tr>
+<tr><th scope="row">Redirects (3xx)</th><td>19</td></tr>
 <tr><th scope="row">Client errors (4xx)</th><td>5</td></tr>
 <tr><th scope="row">Server errors (5xx)</th><td>4</td></tr>
 <tr><th scope="row">Fetch errors</th><td>8</td></tr>
-<tr><th scope="row">Not indexable</th><td>41</td></tr>
+<tr><th scope="row">Not indexable</th><td>43</td></tr>
 </tbody>
 </table>
 <h3>Fix first</h3>
@@ -68,10 +68,10 @@ nav ol{columns:2}
 <caption>The most severe issues, with the most URLs first</caption>
 <thead><tr><th scope="col">Severity</th><th scope="col">Issue</th><th scope="col">URLs</th><th scope="col">Share of pages fetched</th></tr></thead>
 <tbody>
-<tr><td>error</td><td>SERVER_ERROR_5XX: Internal URL answers with a 5xx server error or 429</td><td>4</td><td>3%</td></tr>
+<tr><td>error</td><td>REDIRECT_TO_ERROR: Internal URL redirects to a URL that does not answer 2xx</td><td>4</td><td>2%</td></tr>
+<tr><td>error</td><td>SERVER_ERROR_5XX: Internal URL answers with a 5xx server error or 429</td><td>4</td><td>2%</td></tr>
 <tr><td>error</td><td>CLIENT_ERROR_4XX: Internal URL answers with a 4xx client error</td><td>3</td><td>2%</td></tr>
 <tr><td>error</td><td>REDIRECT_LOOP: Internal URL is caught in a redirect loop</td><td>3</td><td>2%</td></tr>
-<tr><td>error</td><td>REDIRECT_TO_ERROR: Internal URL redirects to a URL that does not answer 2xx</td><td>3</td><td>2%</td></tr>
 <tr><td>error</td><td>BROKEN_INTERNAL_LINK: Page links to an internal URL that answers with an error</td><td>2</td><td>1%</td></tr>
 </tbody>
 </table>
@@ -84,8 +84,8 @@ nav ol{columns:2}
 <tbody>
 <tr><th scope="row">Depth 0</th><td>1</td></tr>
 <tr><th scope="row">Depth 1</th><td>71</td></tr>
-<tr><th scope="row">Depth 2</th><td>73</td></tr>
-<tr><th scope="row">Depth 3</th><td>9</td></tr>
+<tr><th scope="row">Depth 2</th><td>76</td></tr>
+<tr><th scope="row">Depth 3</th><td>8</td></tr>
 </tbody>
 </table>
 
@@ -98,7 +98,7 @@ nav ol{columns:2}
 <div class="bar" aria-hidden="true"><span style="width:75%"></span></div>
 <div>AI Readiness score<br><span class="note">Coverage 81%; rubric version 1 (embedded), Approved by the owner, 22 Nov 2026</span></div>
 </div>
-<p>This crawl fetched 158 internal URLs, 132 of them HTML pages that answered successfully. It produced 43 findings: 5 errors, 19 warnings and 19 notices.</p>
+<p>This crawl fetched 160 internal URLs, 132 of them HTML pages that answered successfully. It produced 43 findings: 5 errors, 19 warnings and 19 notices.</p>
 <p>The AI Readiness score summarises four areas: whether AI crawlers may fetch the site, whether its content can be extracted as text, whether it carries structured data, and whether its pages can be found through internal links and sitemaps. 20 technical findings (titles, descriptions, images, hreflang and similar) are counted beside the score and do not change it.</p>
 <p>Start with the blockers (section 4), then the quick wins (section 3). Every finding says why it matters, how to fix it and how to confirm the fix with a new crawl.</p>
 <p>The score is this tool&#39;s own diagnostic framework. It predicts neither search rankings nor AI citations.</p>
@@ -181,6 +181,16 @@ nav ol{columns:2}
 <dt>Estimated score gain</dt><dd>about &#43;0.1 points</dd>
 </dl></div>
 <div class="finding sev-error">
+<h3>REDIRECT_TO_ERROR: Internal URL redirects to a URL that does not answer 2xx</h3>
+<dl class="meta">
+<dt>What we found</dt><dd><code>Internal URL redirects to a URL that does not answer 2xx (4 URLs)</code></dd>
+<dt>Why it matters</dt><dd>The redirect ends at a URL that answers with an error, cannot be fetched or stops redirecting nowhere (for example a redirect without a Location header or more than 10 hops); Google reports such failed redirections and indexes nothing for them.</dd>
+<dt>Fix</dt><dd>Point the redirect at a URL that answers 200, or answer 404 or 410 here if the content is gone.</dd>
+<dt>How to confirm</dt><dd>Re-crawl: the redirects from this URL end at a URL with a 2xx status.</dd>
+<dt>URLs affected</dt><dd>4, for example <code>{{BASE}}/redirect/hop/1</code></dd>
+<dt>Estimated score gain</dt><dd>about &#43;0.1 points</dd>
+</dl></div>
+<div class="finding sev-error">
 <h3>REDIRECT_LOOP: Internal URL is caught in a redirect loop</h3>
 <dl class="meta">
 <dt>What we found</dt><dd><code>Internal URL is caught in a redirect loop (3 URLs)</code></dd>
@@ -188,16 +198,6 @@ nav ol{columns:2}
 <dt>Fix</dt><dd>Break the loop: make one URL in the chain answer 200 with the content, and point the others at it.</dd>
 <dt>How to confirm</dt><dd>Re-crawl: following the redirects from this URL ends at a URL that answers 200.</dd>
 <dt>URLs affected</dt><dd>3, for example <code>{{BASE}}/redirect/loop-a</code></dd>
-<dt>Estimated score gain</dt><dd>about &#43;0.1 points</dd>
-</dl></div>
-<div class="finding sev-error">
-<h3>REDIRECT_TO_ERROR: Internal URL redirects to a URL that does not answer 2xx</h3>
-<dl class="meta">
-<dt>What we found</dt><dd><code>Internal URL redirects to a URL that does not answer 2xx (3 URLs)</code></dd>
-<dt>Why it matters</dt><dd>The redirect ends at a URL that answers with an error, cannot be fetched or stops redirecting nowhere (for example a redirect without a Location header or more than 10 hops); Google reports such failed redirections and indexes nothing for them.</dd>
-<dt>Fix</dt><dd>Point the redirect at a URL that answers 200, or answer 404 or 410 here if the content is gone.</dd>
-<dt>How to confirm</dt><dd>Re-crawl: the redirects from this URL end at a URL with a 2xx status.</dd>
-<dt>URLs affected</dt><dd>3, for example <code>{{BASE}}/redirect/no-location</code></dd>
 <dt>Estimated score gain</dt><dd>about &#43;0.1 points</dd>
 </dl></div>
 <div class="finding sev-error">
@@ -299,23 +299,24 @@ nav ol{columns:2}
 <dt>Severity</dt><dd>error</dd>
 <dt>Counts toward</dt><dd>AI Readiness score, Internal discoverability</dd>
 <dt>Effort and impact</dt><dd>effort low, impact high</dd>
-<dt>URLs affected</dt><dd>3</dd>
+<dt>URLs affected</dt><dd>4</dd>
 
-<dt>What we found</dt><dd><code>Internal URL redirects to a URL that does not answer 2xx (3 URLs)</code></dd>
+<dt>What we found</dt><dd><code>Internal URL redirects to a URL that does not answer 2xx (4 URLs)</code></dd>
 <dt>Why it matters</dt><dd>The redirect ends at a URL that answers with an error, cannot be fetched or stops redirecting nowhere (for example a redirect without a Location header or more than 10 hops); Google reports such failed redirections and indexes nothing for them.</dd>
 <dt>Fix</dt><dd>Point the redirect at a URL that answers 200, or answer 404 or 410 here if the content is gone.</dd>
 <dt>How to confirm</dt><dd>Re-crawl: the redirects from this URL end at a URL with a 2xx status.</dd>
 <dt>Based on</dt><dd><a href="https://developers.google.com/crawling/docs/troubleshooting/http-status-codes">Google Crawling Infrastructure: How HTTP status codes, and network and DNS errors affect Google Search</a></dd>
 </dl>
 <p><strong>Example URLs</strong></p>
-<ul><li><code>{{BASE}}/redirect/no-location</code></li><li><code>{{BASE}}/redirect/to-404</code></li><li><code>{{BASE}}/redirect/too-many</code></li></ul>
+<ul><li><code>{{BASE}}/redirect/hop/1</code></li><li><code>{{BASE}}/redirect/no-location</code></li><li><code>{{BASE}}/redirect/to-404</code></li><li><code>{{BASE}}/redirect/too-many</code></li></ul>
 <table><caption>Evidence for REDIRECT_TO_ERROR</caption>
 <thead><tr><th scope="col">URL</th><th scope="col">Source</th><th scope="col">Field</th><th scope="col">Value</th></tr></thead><tbody>
+<tr><td><code>{{BASE}}/redirect/hop/1</code></td><td>response</td><td>redirect</td><td><code>the redirect fails: too many redirects</code></td></tr>
 <tr><td><code>{{BASE}}/redirect/no-location</code></td><td>response</td><td>redirect</td><td><code>the redirect fails: redirect without a Location header</code></td></tr>
 <tr><td><code>{{BASE}}/redirect/to-404</code></td><td>response</td><td>redirect</td><td><code>{{BASE}}/status/404 answers 404</code></td></tr>
 <tr><td><code>{{BASE}}/redirect/too-many</code></td><td>response</td><td>redirect</td><td><code>the redirect fails: too many redirects</code></td></tr>
 </tbody></table>
-<p><strong>URLs by path pattern</strong> (Proposed): <code>{{BASE}}/redirect/*</code> (3).</p>
+<p><strong>URLs by path pattern</strong> (Proposed): <code>{{BASE}}/redirect/*</code> (4).</p>
 </div>
 <div class="finding sev-error">
 <h4 id="rule-SERVER_ERROR_5XX">SERVER_ERROR_5XX: Internal URL answers with a 5xx server error or 429</h4>
@@ -371,16 +372,16 @@ nav ol{columns:2}
 <dt>Severity</dt><dd>warning</dd>
 <dt>Counts toward</dt><dd>AI Readiness score, Internal discoverability</dd>
 <dt>Effort and impact</dt><dd>effort low, impact medium</dd>
-<dt>URLs affected</dt><dd>4</dd>
+<dt>URLs affected</dt><dd>5</dd>
 <dt>Threshold</dt><dd>max_hops = 1 hops (a configurable default)</dd>
-<dt>What we found</dt><dd><code>Internal URL redirects through a chain of redirects (4 URLs)</code></dd>
+<dt>What we found</dt><dd><code>Internal URL redirects through a chain of redirects (5 URLs)</code></dd>
 <dt>Why it matters</dt><dd>Each extra redirect adds latency for users, not every user agent follows long chains, and Googlebot follows at most 10 hops. Google advises redirecting to the final destination directly.</dd>
 <dt>Fix</dt><dd>Change the first redirect to point straight at the final URL, and update internal links to use the final URL.</dd>
 <dt>How to confirm</dt><dd>Re-crawl: the URL reaches its final URL in no more redirects than max_hops.</dd>
 <dt>Based on</dt><dd><a href="https://developers.google.com/search/docs/crawling-indexing/site-move-with-url-changes">Google Search Central: Site moves with URL changes (avoid chaining redirects)</a>; <a href="https://developers.google.com/crawling/docs/troubleshooting/http-status-codes">Google Crawling Infrastructure: How HTTP status codes, and network and DNS errors affect Google Search</a></dd>
 </dl>
 <p><strong>Example URLs</strong></p>
-<ul><li><code>{{BASE}}/redirect/chain-1</code></li><li><code>{{BASE}}/redirect/chain-2</code></li><li><code>{{BASE}}/redirect/hop/1</code></li><li><code>{{BASE}}/redirect/too-many</code></li></ul>
+<ul><li><code>{{BASE}}/redirect/chain-1</code></li><li><code>{{BASE}}/redirect/chain-2</code></li><li><code>{{BASE}}/redirect/hop/1</code></li><li><code>{{BASE}}/redirect/hop/2</code></li><li><code>{{BASE}}/redirect/too-many</code></li></ul>
 <table><caption>Evidence for REDIRECT_CHAIN</caption>
 <thead><tr><th scope="col">URL</th><th scope="col">Source</th><th scope="col">Field</th><th scope="col">Value</th></tr></thead><tbody>
 <tr><td><code>{{BASE}}/redirect/chain-1</code></td><td>response</td><td>redirect_hops</td><td><code>3</code></td></tr>
@@ -389,10 +390,12 @@ nav ol{columns:2}
 <tr><td><code>{{BASE}}/redirect/chain-2</code></td><td>response</td><td>final_url</td><td><code>{{BASE}}/redirect/final</code></td></tr>
 <tr><td><code>{{BASE}}/redirect/hop/1</code></td><td>response</td><td>redirect_hops</td><td><code>11</code></td></tr>
 <tr><td><code>{{BASE}}/redirect/hop/1</code></td><td>response</td><td>final_url</td><td><code>{{BASE}}/about</code></td></tr>
+<tr><td><code>{{BASE}}/redirect/hop/2</code></td><td>response</td><td>redirect_hops</td><td><code>10</code></td></tr>
+<tr><td><code>{{BASE}}/redirect/hop/2</code></td><td>response</td><td>final_url</td><td><code>{{BASE}}/about</code></td></tr>
 <tr><td><code>{{BASE}}/redirect/too-many</code></td><td>response</td><td>redirect_hops</td><td><code>11</code></td></tr>
 <tr><td><code>{{BASE}}/redirect/too-many</code></td><td>response</td><td>final_url</td><td><code>{{BASE}}/redirect/hop/11</code></td></tr>
 </tbody></table>
-<p><strong>URLs by path pattern</strong> (Proposed): <code>{{BASE}}/redirect/*</code> (4).</p>
+<p><strong>URLs by path pattern</strong> (Proposed): <code>{{BASE}}/redirect/*</code> (5).</p>
 </div>
 <h3>Indexability</h3>
 <div class="finding sev-warning">
@@ -1292,8 +1295,8 @@ nav ol{columns:2}
 <tbody>
 <tr><td>1</td><td>blocker</td><td>SERVER_ERROR_5XX: Internal URL answers with a 5xx server error or 429</td><td>4</td><td>about &#43;0.1 points</td><td>high</td><td>high</td></tr>
 <tr><td>2</td><td>blocker</td><td>BROKEN_INTERNAL_LINK: Page links to an internal URL that answers with an error</td><td>2</td><td>about &#43;0.1 points</td><td>low</td><td>high</td></tr>
-<tr><td>3</td><td>blocker</td><td>REDIRECT_LOOP: Internal URL is caught in a redirect loop</td><td>3</td><td>about &#43;0.1 points</td><td>low</td><td>high</td></tr>
-<tr><td>4</td><td>blocker</td><td>REDIRECT_TO_ERROR: Internal URL redirects to a URL that does not answer 2xx</td><td>3</td><td>about &#43;0.1 points</td><td>low</td><td>high</td></tr>
+<tr><td>3</td><td>blocker</td><td>REDIRECT_TO_ERROR: Internal URL redirects to a URL that does not answer 2xx</td><td>4</td><td>about &#43;0.1 points</td><td>low</td><td>high</td></tr>
+<tr><td>4</td><td>blocker</td><td>REDIRECT_LOOP: Internal URL is caught in a redirect loop</td><td>3</td><td>about &#43;0.1 points</td><td>low</td><td>high</td></tr>
 <tr><td>5</td><td>blocker</td><td>CLIENT_ERROR_4XX: Internal URL answers with a 4xx client error</td><td>3</td><td>about &#43;0.1 points</td><td>medium</td><td>high</td></tr>
 <tr><td>6</td><td>quick win</td><td>AI_SEARCH_BLOCKED_TRAINING_ALLOWED: robots.txt blocks a vendor&#39;s AI search crawler but allows its training crawler</td><td>1</td><td>about &#43;7.1 points</td><td>low</td><td>high</td></tr>
 <tr><td>7</td><td>quick win</td><td>TITLE_MISSING: Page has no title or an empty title</td><td>4</td><td>about &#43;0.2 points</td><td>low</td><td>high</td></tr>
@@ -1307,7 +1310,7 @@ nav ol{columns:2}
 <tr><td>15</td><td>other</td><td>H1_MISSING: Page has no H1 heading</td><td>6</td><td>about &#43;0.2 points</td><td>low</td><td>medium</td></tr>
 <tr><td>16</td><td>other</td><td>ORPHAN_PAGE: Page is not linked from any crawled page</td><td>3</td><td>about &#43;0.1 points</td><td>medium</td><td>high</td></tr>
 <tr><td>17</td><td>other</td><td>STRUCTURED_DATA_PARSE_ERROR: Structured data block cannot be parsed</td><td>1</td><td>about &#43;0.1 points</td><td>low</td><td>medium</td></tr>
-<tr><td>18</td><td>other</td><td>REDIRECT_CHAIN: Internal URL redirects through a chain of redirects</td><td>4</td><td>under 0.1 points</td><td>low</td><td>medium</td></tr>
+<tr><td>18</td><td>other</td><td>REDIRECT_CHAIN: Internal URL redirects through a chain of redirects</td><td>5</td><td>under 0.1 points</td><td>low</td><td>medium</td></tr>
 <tr><td>19</td><td>other</td><td>CANONICAL_TO_NON_200: Canonical URL does not answer 200</td><td>2</td><td>under 0.1 points</td><td>low</td><td>medium</td></tr>
 <tr><td>20</td><td>other</td><td>SITEMAP_NON_200: Sitemap lists a URL that does not answer 200</td><td>2</td><td>under 0.1 points</td><td>low</td><td>medium</td></tr>
 <tr><td>21</td><td>other</td><td>SITEMAP_NON_INDEXABLE: Sitemap lists a URL that is noindex or canonicalised</td><td>2</td><td>under 0.1 points</td><td>low</td><td>medium</td></tr>
@@ -1350,7 +1353,7 @@ nav ol{columns:2}
 <tr><td>AI_BOT_BLOCKED_BY_WILDCARD</td><td>25</td><td>25</td><td>passed</td><td>no finding</td></tr>
 <tr><td>AI_SEARCH_BLOCKED_TRAINING_ALLOWED</td><td>25</td><td>0</td><td>failed</td><td>1 URL affected</td></tr>
 <tr><td>AI_SEARCH_BLOCKED_SEARCH_ALLOWED</td><td>15</td><td>15</td><td>passed</td><td>no finding</td></tr>
-<tr><td>SERVER_ERROR_5XX</td><td>20</td><td>19.49</td><td>partly passed</td><td>4 of 158 pages affected</td></tr>
+<tr><td>SERVER_ERROR_5XX</td><td>20</td><td>19.5</td><td>partly passed</td><td>4 of 160 pages affected</td></tr>
 <tr><td>USAGE_PREF_UNRECOGNISED</td><td>10</td><td>0</td><td>failed</td><td>1 URL affected</td></tr>
 <tr><td>USAGE_PREF_CONFLICT</td><td>5</td><td>0</td><td>failed</td><td>1 URL affected</td></tr>
 <tr><td>USAGE_PREF_HEADER_UNRECOGNISED</td><td>5</td><td>4.96</td><td>partly passed</td><td>1 of 132 pages affected</td></tr>
@@ -1390,17 +1393,17 @@ nav ol{columns:2}
 <thead><tr><th scope="col">Check</th><th scope="col">Points</th><th scope="col">Earned</th><th scope="col">Result</th><th scope="col">Note</th></tr></thead>
 <tbody>
 <tr><td>BROKEN_INTERNAL_LINK</td><td>20</td><td>19.7</td><td>partly passed</td><td>2 of 132 pages affected</td></tr>
-<tr><td>CLIENT_ERROR_4XX</td><td>10</td><td>9.81</td><td>partly passed</td><td>3 of 158 pages affected</td></tr>
-<tr><td>REDIRECT_LOOP</td><td>10</td><td>9.81</td><td>partly passed</td><td>3 of 158 pages affected</td></tr>
-<tr><td>REDIRECT_TO_ERROR</td><td>10</td><td>9.81</td><td>partly passed</td><td>3 of 158 pages affected</td></tr>
-<tr><td>REDIRECT_CHAIN</td><td>5</td><td>4.87</td><td>partly passed</td><td>4 of 158 pages affected</td></tr>
+<tr><td>CLIENT_ERROR_4XX</td><td>10</td><td>9.81</td><td>partly passed</td><td>3 of 160 pages affected</td></tr>
+<tr><td>REDIRECT_LOOP</td><td>10</td><td>9.81</td><td>partly passed</td><td>3 of 160 pages affected</td></tr>
+<tr><td>REDIRECT_TO_ERROR</td><td>10</td><td>9.75</td><td>partly passed</td><td>4 of 160 pages affected</td></tr>
+<tr><td>REDIRECT_CHAIN</td><td>5</td><td>4.84</td><td>partly passed</td><td>5 of 160 pages affected</td></tr>
 <tr><td>ORPHAN_PAGE</td><td>10</td><td>9.77</td><td>partly passed</td><td>3 of 132 pages affected</td></tr>
 <tr><td>LINKS_ONLY_AFTER_JS</td><td>10</td><td>0</td><td>not assessed</td><td>no page was rendered (rendering off or failed)</td></tr>
 <tr><td>CANONICAL_TO_NON_200</td><td>5</td><td>4.92</td><td>partly passed</td><td>2 of 132 pages affected</td></tr>
 <tr><td>CANONICAL_CHAIN</td><td>3</td><td>2.98</td><td>partly passed</td><td>1 of 132 pages affected</td></tr>
 <tr><td>NOT_IN_SITEMAP</td><td>5</td><td>0.66</td><td>partly passed</td><td>99 of 114 pages affected</td></tr>
-<tr><td>SITEMAP_NON_200</td><td>5</td><td>4.94</td><td>partly passed</td><td>2 of 158 pages affected</td></tr>
-<tr><td>SITEMAP_NON_INDEXABLE</td><td>5</td><td>4.94</td><td>partly passed</td><td>2 of 158 pages affected</td></tr>
+<tr><td>SITEMAP_NON_200</td><td>5</td><td>4.94</td><td>partly passed</td><td>2 of 160 pages affected</td></tr>
+<tr><td>SITEMAP_NON_INDEXABLE</td><td>5</td><td>4.94</td><td>partly passed</td><td>2 of 160 pages affected</td></tr>
 </tbody></table>
 
 <h3>Prioritisation</h3>
@@ -1423,7 +1426,7 @@ nav ol{columns:2}
 <tr><th scope="row">Image checks</th><td><code>off</code></td></tr>
 <tr><th scope="row">External link checks</th><td><code>on</code></td></tr>
 <tr><th scope="row">Sitemap URLs read</th><td><code>39</code></td></tr>
-<tr><th scope="row">Pages fetched</th><td><code>158</code></td></tr>
+<tr><th scope="row">Pages fetched</th><td><code>160</code></td></tr>
 <tr><th scope="row">HTML pages (2xx)</th><td><code>132</code></td></tr>
 <tr><th scope="row">Pages rendered</th><td><code>0</code></td></tr>
 <tr><th scope="row">URLs failed</th><td><code>0</code></td></tr>

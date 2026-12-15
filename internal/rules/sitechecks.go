@@ -114,6 +114,11 @@ var (
 
 func isLoop(errText *string) bool { return strings.Contains(deref(errText), "redirect loop") }
 
+// isTooMany reports a chain the crawler stopped at its hop limit. The URL
+// where it stopped is fetched on its own, so that URL's status (another
+// 3xx) is not the failure: the length of the chain is.
+func isTooMany(errText *string) bool { return strings.Contains(deref(errText), "too many redirects") }
+
 func checkRedirectChain(ctx context.Context, data SiteData, p Params, emit func(Hit) error) error {
 	limit := int(p["max_hops"])
 	return data.EachRedirect(ctx, func(r store.RedirectFact) error {
@@ -154,7 +159,7 @@ func checkRedirectToError(ctx context.Context, data SiteData, _ Params, emit fun
 		final := deref(r.FinalURL)
 		var why string
 		switch {
-		case deref(r.Error) != "" && (r.FinalState == nil || final == ""):
+		case deref(r.Error) != "" && (r.FinalState == nil || final == "" || isTooMany(r.Error)):
 			why = "the redirect fails: " + deref(r.Error)
 		case r.FinalState != nil && *r.FinalState == store.StateFailed:
 			why = final + " could not be fetched"
