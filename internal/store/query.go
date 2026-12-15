@@ -48,7 +48,10 @@ func viewDefs(v query.View) (viewDef, bool) {
 				"status_code": "u.status_code", "content_type": "u.content_type", "content_length": "u.content_length",
 				"response_ms": "u.response_ms", "fetched_at": "u.fetched_at", "final_url": "u.final_url",
 				"redirect_count": "u.redirect_count", "robots_allowed": "u.robots_allowed", "indexable": "u.indexable",
-				"indexability_reason": "u.indexability_reason", "error": "u.error", "in_sitemap": "u.in_sitemap",
+				"redirect_target_status":    redirectTarget("status_code"),
+				"redirect_target_title":     redirectTarget("title"),
+				"redirect_target_indexable": redirectTarget("indexable"),
+				"indexability_reason":       "u.indexability_reason", "error": "u.error", "in_sitemap": "u.in_sitemap",
 				"inlinks": "u.inlinks", "unique_inlinks": "u.unique_inlinks", "outlinks": "u.outlinks",
 				"title": "u.title", "title_length": "u.title_length", "meta_description": "u.meta_description",
 				"description_length": "u.description_length", "h1": "u.h1", "h1_count": "u.h1_count",
@@ -222,6 +225,14 @@ func viewDefs(v query.View) (viewDef, bool) {
 		}, true
 	}
 	return viewDef{}, false
+}
+
+// redirectTarget is the SQL for a field of the URL a redirect leads to: the
+// row whose address is the redirect's final URL. It is NULL for a URL that
+// does not redirect, and until the target is fetched. The row is found by
+// address, not by redirect_target_id, which is set only when the crawl ends.
+func redirectTarget(col string) string {
+	return "(SELECT t." + col + " FROM urls t WHERE t.url = u.final_url AND u.redirect_count > 0)"
 }
 
 // urlIndexedFields are the URL-list fields whose column has a
