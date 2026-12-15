@@ -160,6 +160,9 @@ func siteCases() map[string][]siteCase {
 				{URLID: 2, URL: u(2), Hops: 1, FinalURL: p(u(8)), FinalState: p(failed)},
 				{URLID: 3, URL: u(3), Hops: 1, Error: p("redirect without a Location header")},
 			}}, want: []string{u(1), u(2), u(3)}},
+			{name: "chain stopped at the hop limit, whose end is another redirect", data: fakeData{redirects: []store.RedirectFact{
+				{URLID: 4, URL: u(4), Hops: 11, FinalURL: p(u(9)), FinalState: p(done), FinalStatus: p(302), Error: p("too many redirects")},
+			}}, want: []string{u(4)}},
 			{name: "to 200, not crawled, loop", data: fakeData{redirects: []store.RedirectFact{
 				{URLID: 1, URL: u(1), Hops: 1, FinalURL: p(u(9)), FinalState: p(done), FinalStatus: p(200)},
 				{URLID: 2, URL: u(2), Hops: 1, FinalURL: p("http://x.test/")},

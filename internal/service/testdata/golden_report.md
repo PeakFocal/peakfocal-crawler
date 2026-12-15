@@ -4,7 +4,7 @@ Site: `{{BASE}}/`. Generated at {{TIME}} by PeakFocal Crawler dev.
 
 ## 1. Crawl overview
 
-The crawl found 182 URLs: 174 URLs on this site and 8 URLs on other sites. It fetched 158 internal URLs, 154 of them with the HTML content type; 113 of those 154 (73%) are indexable.
+The crawl found 184 URLs: 176 URLs on this site and 8 URLs on other sites. It fetched 160 internal URLs, 156 of them with the HTML content type; 113 of those 156 (72%) are indexable.
 
 17 URLs could not be fetched or answered with an error (5 client errors, 4 server errors, 8 fetch errors).
 
@@ -12,20 +12,20 @@ The crawl found 182 URLs: 174 URLs on this site and 8 URLs on other sites. It fe
 
 | Site health | URLs |
 | --- | --- |
-| Redirects (3xx) | 17 |
+| Redirects (3xx) | 19 |
 | Client errors (4xx) | 5 |
 | Server errors (5xx) | 4 |
 | Fetch errors | 8 |
-| Not indexable | 41 |
+| Not indexable | 43 |
 
 ### Fix first
 
 | Severity | Issue | URLs | Share of pages fetched |
 | --- | --- | --- | --- |
-| error | SERVER_ERROR_5XX: Internal URL answers with a 5xx server error or 429 | 4 | 3% |
+| error | REDIRECT_TO_ERROR: Internal URL redirects to a URL that does not answer 2xx | 4 | 2% |
+| error | SERVER_ERROR_5XX: Internal URL answers with a 5xx server error or 429 | 4 | 2% |
 | error | CLIENT_ERROR_4XX: Internal URL answers with a 4xx client error | 3 | 2% |
 | error | REDIRECT_LOOP: Internal URL is caught in a redirect loop | 3 | 2% |
-| error | REDIRECT_TO_ERROR: Internal URL redirects to a URL that does not answer 2xx | 3 | 2% |
 | error | BROKEN_INTERNAL_LINK: Page links to an internal URL that answers with an error | 2 | 1% |
 
 The full list is in sections 3 to 7.
@@ -36,8 +36,8 @@ The full list is in sections 3 to 7.
 | --- | --- |
 | Depth 0 | 1 |
 | Depth 1 | 71 |
-| Depth 2 | 73 |
-| Depth 3 | 9 |
+| Depth 2 | 76 |
+| Depth 3 | 8 |
 
 ## 2. Summary and AI Readiness score
 
@@ -45,7 +45,7 @@ The full list is in sections 3 to 7.
 
 Coverage: 81% of the rubric's weighted checks could be assessed. Scored with rubric version 1 (embedded), Approved by the owner, 22 Nov 2026.
 
-This crawl fetched 158 internal URLs, 132 of them HTML pages that answered successfully. It produced 43 findings: 5 errors, 19 warnings and 19 notices.
+This crawl fetched 160 internal URLs, 132 of them HTML pages that answered successfully. It produced 43 findings: 5 errors, 19 warnings and 19 notices.
 
 The AI Readiness score summarises four areas: whether AI crawlers may fetch the site, whether its content can be extracted as text, whether it carries structured data, and whether its pages can be found through internal links and sitemaps. 20 technical findings (titles, descriptions, images, hreflang and similar) are counted beside the score and do not change it.
 
@@ -120,6 +120,15 @@ These checks could not run on this crawl. They count as not assessed, not as fai
 - **URLs affected:** 2, for example `{{BASE}}/`
 - **Estimated score gain:** about +0.1 points
 
+### REDIRECT_TO_ERROR: Internal URL redirects to a URL that does not answer 2xx
+
+- **What we found:** `Internal URL redirects to a URL that does not answer 2xx (4 URLs)`
+- **Why it matters:** The redirect ends at a URL that answers with an error, cannot be fetched or stops redirecting nowhere (for example a redirect without a Location header or more than 10 hops); Google reports such failed redirections and indexes nothing for them.
+- **Fix:** Point the redirect at a URL that answers 200, or answer 404 or 410 here if the content is gone.
+- **How to confirm:** Re-crawl: the redirects from this URL end at a URL with a 2xx status.
+- **URLs affected:** 4, for example `{{BASE}}/redirect/hop/1`
+- **Estimated score gain:** about +0.1 points
+
 ### REDIRECT_LOOP: Internal URL is caught in a redirect loop
 
 - **What we found:** `Internal URL is caught in a redirect loop (3 URLs)`
@@ -127,15 +136,6 @@ These checks could not run on this crawl. They count as not assessed, not as fai
 - **Fix:** Break the loop: make one URL in the chain answer 200 with the content, and point the others at it.
 - **How to confirm:** Re-crawl: following the redirects from this URL ends at a URL that answers 200.
 - **URLs affected:** 3, for example `{{BASE}}/redirect/loop-a`
-- **Estimated score gain:** about +0.1 points
-
-### REDIRECT_TO_ERROR: Internal URL redirects to a URL that does not answer 2xx
-
-- **What we found:** `Internal URL redirects to a URL that does not answer 2xx (3 URLs)`
-- **Why it matters:** The redirect ends at a URL that answers with an error, cannot be fetched or stops redirecting nowhere (for example a redirect without a Location header or more than 10 hops); Google reports such failed redirections and indexes nothing for them.
-- **Fix:** Point the redirect at a URL that answers 200, or answer 404 or 410 here if the content is gone.
-- **How to confirm:** Re-crawl: the redirects from this URL end at a URL with a 2xx status.
-- **URLs affected:** 3, for example `{{BASE}}/redirect/no-location`
 - **Estimated score gain:** about +0.1 points
 
 ### CLIENT_ERROR_4XX: Internal URL answers with a 4xx client error
@@ -253,9 +253,9 @@ These checks could not run on this crawl. They count as not assessed, not as fai
 - Severity: error
 - Counts toward: AI Readiness score, Internal discoverability
 - Effort: low; impact: high
-- URLs affected: 3
+- URLs affected: 4
 
-**What we found:** `Internal URL redirects to a URL that does not answer 2xx (3 URLs)`
+**What we found:** `Internal URL redirects to a URL that does not answer 2xx (4 URLs)`
 
 **Why it matters:** The redirect ends at a URL that answers with an error, cannot be fetched or stops redirecting nowhere (for example a redirect without a Location header or more than 10 hops); Google reports such failed redirections and indexes nothing for them.
 
@@ -267,17 +267,19 @@ These checks could not run on this crawl. They count as not assessed, not as fai
 
 **Example URLs:**
 
+- `{{BASE}}/redirect/hop/1`
 - `{{BASE}}/redirect/no-location`
 - `{{BASE}}/redirect/to-404`
 - `{{BASE}}/redirect/too-many`
 
 | URL | Source | Field | Value |
 | --- | --- | --- | --- |
+| `{{BASE}}/redirect/hop/1` | response | `redirect` | `the redirect fails: too many redirects` |
 | `{{BASE}}/redirect/no-location` | response | `redirect` | `the redirect fails: redirect without a Location header` |
 | `{{BASE}}/redirect/to-404` | response | `redirect` | `{{BASE}}/status/404 answers 404` |
 | `{{BASE}}/redirect/too-many` | response | `redirect` | `the redirect fails: too many redirects` |
 
-**URLs by path pattern** (Proposed): `{{BASE}}/redirect/*` (3).
+**URLs by path pattern** (Proposed): `{{BASE}}/redirect/*` (4).
 
 #### SERVER_ERROR_5XX: Internal URL answers with a 5xx server error or 429
 
@@ -343,10 +345,10 @@ These checks could not run on this crawl. They count as not assessed, not as fai
 - Severity: warning
 - Counts toward: AI Readiness score, Internal discoverability
 - Effort: low; impact: medium
-- URLs affected: 4
+- URLs affected: 5
 - Threshold (a configurable default): max\_hops = 1 hops
 
-**What we found:** `Internal URL redirects through a chain of redirects (4 URLs)`
+**What we found:** `Internal URL redirects through a chain of redirects (5 URLs)`
 
 **Why it matters:** Each extra redirect adds latency for users, not every user agent follows long chains, and Googlebot follows at most 10 hops. Google advises redirecting to the final destination directly.
 
@@ -361,6 +363,7 @@ These checks could not run on this crawl. They count as not assessed, not as fai
 - `{{BASE}}/redirect/chain-1`
 - `{{BASE}}/redirect/chain-2`
 - `{{BASE}}/redirect/hop/1`
+- `{{BASE}}/redirect/hop/2`
 - `{{BASE}}/redirect/too-many`
 
 | URL | Source | Field | Value |
@@ -371,10 +374,12 @@ These checks could not run on this crawl. They count as not assessed, not as fai
 | `{{BASE}}/redirect/chain-2` | response | `final_url` | `{{BASE}}/redirect/final` |
 | `{{BASE}}/redirect/hop/1` | response | `redirect_hops` | `11` |
 | `{{BASE}}/redirect/hop/1` | response | `final_url` | `{{BASE}}/about` |
+| `{{BASE}}/redirect/hop/2` | response | `redirect_hops` | `10` |
+| `{{BASE}}/redirect/hop/2` | response | `final_url` | `{{BASE}}/about` |
 | `{{BASE}}/redirect/too-many` | response | `redirect_hops` | `11` |
 | `{{BASE}}/redirect/too-many` | response | `final_url` | `{{BASE}}/redirect/hop/11` |
 
-**URLs by path pattern** (Proposed): `{{BASE}}/redirect/*` (4).
+**URLs by path pattern** (Proposed): `{{BASE}}/redirect/*` (5).
 
 ### Indexability
 
@@ -1508,8 +1513,8 @@ Not enabled. Inferred (LLM) assessments are optional, off by default and need th
 | --- | --- | --- | --- | --- | --- | --- |
 | 1 | blocker | SERVER_ERROR_5XX: Internal URL answers with a 5xx server error or 429 | 4 | about +0.1 points | high | high |
 | 2 | blocker | BROKEN_INTERNAL_LINK: Page links to an internal URL that answers with an error | 2 | about +0.1 points | low | high |
-| 3 | blocker | REDIRECT_LOOP: Internal URL is caught in a redirect loop | 3 | about +0.1 points | low | high |
-| 4 | blocker | REDIRECT_TO_ERROR: Internal URL redirects to a URL that does not answer 2xx | 3 | about +0.1 points | low | high |
+| 3 | blocker | REDIRECT_TO_ERROR: Internal URL redirects to a URL that does not answer 2xx | 4 | about +0.1 points | low | high |
+| 4 | blocker | REDIRECT_LOOP: Internal URL is caught in a redirect loop | 3 | about +0.1 points | low | high |
 | 5 | blocker | CLIENT_ERROR_4XX: Internal URL answers with a 4xx client error | 3 | about +0.1 points | medium | high |
 | 6 | quick win | AI_SEARCH_BLOCKED_TRAINING_ALLOWED: robots.txt blocks a vendor's AI search crawler but allows its training crawler | 1 | about +7.1 points | low | high |
 | 7 | quick win | TITLE_MISSING: Page has no title or an empty title | 4 | about +0.2 points | low | high |
@@ -1523,7 +1528,7 @@ Not enabled. Inferred (LLM) assessments are optional, off by default and need th
 | 15 | other | H1_MISSING: Page has no H1 heading | 6 | about +0.2 points | low | medium |
 | 16 | other | ORPHAN_PAGE: Page is not linked from any crawled page | 3 | about +0.1 points | medium | high |
 | 17 | other | STRUCTURED_DATA_PARSE_ERROR: Structured data block cannot be parsed | 1 | about +0.1 points | low | medium |
-| 18 | other | REDIRECT_CHAIN: Internal URL redirects through a chain of redirects | 4 | under 0.1 points | low | medium |
+| 18 | other | REDIRECT_CHAIN: Internal URL redirects through a chain of redirects | 5 | under 0.1 points | low | medium |
 | 19 | other | CANONICAL_TO_NON_200: Canonical URL does not answer 200 | 2 | under 0.1 points | low | medium |
 | 20 | other | SITEMAP_NON_200: Sitemap lists a URL that does not answer 200 | 2 | under 0.1 points | low | medium |
 | 21 | other | SITEMAP_NON_INDEXABLE: Sitemap lists a URL that is noindex or canonicalised | 2 | under 0.1 points | low | medium |
@@ -1574,7 +1579,7 @@ Access is the precondition for everything else: content an AI crawler is not all
 | AI_BOT_BLOCKED_BY_WILDCARD | 25 | 25 | passed | no finding |
 | AI_SEARCH_BLOCKED_TRAINING_ALLOWED | 25 | 0 | failed | 1 URL affected |
 | AI_SEARCH_BLOCKED_SEARCH_ALLOWED | 15 | 15 | passed | no finding |
-| SERVER_ERROR_5XX | 20 | 19.49 | partly passed | 4 of 158 pages affected |
+| SERVER_ERROR_5XX | 20 | 19.5 | partly passed | 4 of 160 pages affected |
 | USAGE_PREF_UNRECOGNISED | 10 | 0 | failed | 1 URL affected |
 | USAGE_PREF_CONFLICT | 5 | 0 | failed | 1 URL affected |
 | USAGE_PREF_HEADER_UNRECOGNISED | 5 | 4.96 | partly passed | 1 of 132 pages affected |
@@ -1617,17 +1622,17 @@ Pages a crawler cannot reach through links or sitemaps are rarely fetched at all
 | Check | Points | Earned | Result | Note |
 | --- | --- | --- | --- | --- |
 | BROKEN_INTERNAL_LINK | 20 | 19.7 | partly passed | 2 of 132 pages affected |
-| CLIENT_ERROR_4XX | 10 | 9.81 | partly passed | 3 of 158 pages affected |
-| REDIRECT_LOOP | 10 | 9.81 | partly passed | 3 of 158 pages affected |
-| REDIRECT_TO_ERROR | 10 | 9.81 | partly passed | 3 of 158 pages affected |
-| REDIRECT_CHAIN | 5 | 4.87 | partly passed | 4 of 158 pages affected |
+| CLIENT_ERROR_4XX | 10 | 9.81 | partly passed | 3 of 160 pages affected |
+| REDIRECT_LOOP | 10 | 9.81 | partly passed | 3 of 160 pages affected |
+| REDIRECT_TO_ERROR | 10 | 9.75 | partly passed | 4 of 160 pages affected |
+| REDIRECT_CHAIN | 5 | 4.84 | partly passed | 5 of 160 pages affected |
 | ORPHAN_PAGE | 10 | 9.77 | partly passed | 3 of 132 pages affected |
 | LINKS_ONLY_AFTER_JS | 10 | 0 | not assessed | no page was rendered (rendering off or failed) |
 | CANONICAL_TO_NON_200 | 5 | 4.92 | partly passed | 2 of 132 pages affected |
 | CANONICAL_CHAIN | 3 | 2.98 | partly passed | 1 of 132 pages affected |
 | NOT_IN_SITEMAP | 5 | 0.66 | partly passed | 99 of 114 pages affected |
-| SITEMAP_NON_200 | 5 | 4.94 | partly passed | 2 of 158 pages affected |
-| SITEMAP_NON_INDEXABLE | 5 | 4.94 | partly passed | 2 of 158 pages affected |
+| SITEMAP_NON_200 | 5 | 4.94 | partly passed | 2 of 160 pages affected |
+| SITEMAP_NON_INDEXABLE | 5 | 4.94 | partly passed | 2 of 160 pages affected |
 
 ### Prioritisation
 
@@ -1657,7 +1662,7 @@ Pages a crawler cannot reach through links or sitemaps are rarely fetched at all
 | Image checks | `off` |
 | External link checks | `on` |
 | Sitemap URLs read | `39` |
-| Pages fetched | `158` |
+| Pages fetched | `160` |
 | HTML pages (2xx) | `132` |
 | Pages rendered | `0` |
 | URLs failed | `0` |

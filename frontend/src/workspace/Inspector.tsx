@@ -115,7 +115,7 @@ function Row({ label, children }: { label: string; children: ReactNode }) {
 
 const toneText = { ok: "text-ok", info: "text-info", error: "text-error", muted: "text-muted" } as const;
 
-function DetailsTab({ d }: { d: Loadable<PageDetails> | null }) {
+export function DetailsTab({ d }: { d: Loadable<PageDetails> | null }) {
   return (
     <Pending d={d}>
       {(p) => {
@@ -128,6 +128,10 @@ function DetailsTab({ d }: { d: Loadable<PageDetails> | null }) {
             : "–";
         const canonical =
           v.canonical && v.canonical === p.url ? "Self-referencing" : (v.canonical ?? v.canonical_header ?? "None");
+        // A redirect is a row of its own; the page it leads to is another row,
+        // so its facts are shown here, and the page's own fields stay empty.
+        const redirected = Number(v.redirect_count ?? 0) > 0 && !!v.final_url;
+        const targetStatus = v.redirect_target_status ? Number(v.redirect_target_status) : null;
         return (
           <>
             <dl>
@@ -136,11 +140,31 @@ function DetailsTab({ d }: { d: Loadable<PageDetails> | null }) {
                   {v.status_code ?? v.error ?? v.skip_reason ?? v.state ?? "–"}
                 </span>
               </Row>
+              {redirected ? (
+                <Row label="Redirects to">
+                  <span className="font-mono text-xs">{v.final_url}</span>
+                  <div className="mt-1 text-xs">
+                    {targetStatus === null ? (
+                      <span className="text-muted">Target not fetched in this crawl</span>
+                    ) : (
+                      <>
+                        <span className={toneText[statusTone(targetStatus)]}>{targetStatus}</span>
+                        {v.redirect_target_title ? (
+                          <span className="text-muted"> · {v.redirect_target_title}</span>
+                        ) : null}
+                      </>
+                    )}
+                  </div>
+                </Row>
+              ) : null}
               <Row label="Indexability">{indexability(v.indexability_reason, v.indexable)}</Row>
               <Row label="Canonical">
                 <span className="font-mono text-xs">{canonical}</span>
               </Row>
-              <Row label="Title">{v.title ?? <span className="text-error">Missing</span>}</Row>
+              <Row label="Title">
+                {v.title ??
+                  (redirected ? <span className="text-muted">–</span> : <span className="text-error">Missing</span>)}
+              </Row>
               <Row label="Meta description">
                 {v.description_length ? `${v.description_length} characters` : <span className="text-muted">None</span>}
               </Row>

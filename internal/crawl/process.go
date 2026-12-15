@@ -200,12 +200,21 @@ func (e *Engine) process(ctx context.Context, cl store.Claimed) (store.Op, store
 				res.ContentLength = ptr(n)
 			}
 		}
+		// A redirect from an external URL is followed one hop at a time like
+		// an internal one: its target becomes a URL of its own, checked for
+		// status, so the redirect row can show where it leads. An image's
+		// target is not queued: the image is a resource, not a page.
+		if cl.DiscoveredVia != ViaImage && len(resp.Hops) > 0 {
+			disc := newDiscovery(e, cl)
+			disc.addRedirect(resp.Hops[0].To)
+			res.Discovered = disc.urls
+		}
 		return res, store.StateDone, nil
 	}
 
 	disc := newDiscovery(e, cl)
 	if len(resp.Hops) > 0 {
-		disc.add(resp.Hops[0].To, ViaRedirect)
+		disc.addRedirect(resp.Hops[0].To)
 	}
 	page := &parse.PageData{Source: parse.SourceRaw, URL: cl.URL}
 	// endTurn gives back the large-document turn taken for parsing; the
@@ -472,6 +481,22 @@ func (d *discovery) add(raw, via string) {
 	if nu, err := urlx.Parse(raw, nil, d.e.norm); err == nil {
 		d.addParsed(nu, via)
 	}
+}
+
+// addRedirect queues the target of a redirect. A redirect is not a link to
+// follow, so the target of a URL that was found by a link, a sitemap or
+// another source has the depth of that URL: a redirect to the same URL
+// with a trailing slash does not use up the depth limit and leave the real
+// page unfetched. A URL that was itself found by a redirect passes on the
+// depth plus one, so the depth limit still stops a server that redirects
+// to a new URL each time.
+func (d *discovery) addRedirect(raw string) {
+	depth := d.depth
+	if d.from.DiscoveredVia != ViaRedirect {
+		d.depth = d.from.Depth
+	}
+	d.add(raw, ViaRedirect)
+	d.depth = depth
 }
 
 // addParsed decides how a discovered URL enters the frontier: queued,
