@@ -15,7 +15,8 @@ import (
 // Headers tabs show.
 func detailFields() []string {
 	return []string{"url", "final_url", "is_internal", "state", "skip_reason", "discovered_via", "status_code", "content_type",
-		"content_length", "response_ms", "fetched_at", "redirect_count", "robots_allowed", "error", "depth", "indexable",
+		"content_length", "response_ms", "fetched_at", "redirect_count", "redirect_target_status", "redirect_target_title",
+		"robots_allowed", "error", "depth", "indexable",
 		"indexability_reason", "title", "title_length", "meta_description", "description_length", "h1", "h1_count",
 		"canonical", "canonical_header", "meta_robots", "x_robots_tag", "word_count", "lang", "in_sitemap", "inlinks",
 		"unique_inlinks", "outlinks", "render_state", "rendered_title", "rendered_h1", "rendered_canonical",

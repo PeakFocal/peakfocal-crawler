@@ -76,7 +76,7 @@ func Sections() []Section {
 			Columns: []string{"url", "status_code", "content_type", "inlinks", "error"},
 			conds:   []query.Cond{cond("is_internal", query.OpEq, false)}, sort: byID},
 		{ID: "redirects_3xx", Label: "Redirects (3xx)", Group: GroupCrawl, View: query.ViewURLs, InspectField: "url",
-			Columns: []string{"url", "status_code", "final_url", "redirect_count", "inlinks"},
+			Columns: []string{"url", "status_code", "final_url", "redirect_target_status", "redirect_target_title", "redirect_count", "inlinks"},
 			conds:   []query.Cond{cond("status_code", query.OpGe, 300), cond("status_code", query.OpLt, 400)}, sort: byID},
 		{ID: "client_errors", Label: "Client errors (4xx)", Group: GroupCrawl, View: query.ViewURLs, InspectField: "url",
 			Columns: []string{"url", "status_code", "is_internal", "inlinks", "content_type"},
