@@ -40,6 +40,9 @@ claude mcp add peakfocal -- peakfocal mcp --data-dir ~/Crawls   # let an AI agen
 | [docs/MCP.md](docs/MCP.md) | The MCP server's flags, client configuration, tools and limits |
 | [docs/RULES.md](docs/RULES.md), [docs/RUBRIC.md](docs/RUBRIC.md) | The rule catalogue and the AI Readiness rubric (generated from the code) |
 | [docs/FEATURE_MATRIX.md](docs/FEATURE_MATRIX.md) | Every PRD feature with its status and the tests that prove it |
+| [docs/SF_COVERAGE.md](docs/SF_COVERAGE.md) | Which Screaming Frog issues the rule catalogue covers and which it does not. A gap list, not a parity claim. |
+| [docs/COMPETITOR_COVERAGE.md](docs/COMPETITOR_COVERAGE.md) | Issue lists of eight other tools compared with our rules, and the themes they agree on. A gap list, not a parity claim. |
+| [docs/MINOR_RELEASES.md](docs/MINOR_RELEASES.md) | **Proposed** plan for v0.2.0 to v0.4.0, built from the gap list. Waits for the owner. |
 | [CHANGELOG.md](CHANGELOG.md), [CONTRIBUTING.md](CONTRIBUTING.md), [SECURITY.md](SECURITY.md) | Changes, how to build and release, how to report a vulnerability |
 
 ## Project documents
