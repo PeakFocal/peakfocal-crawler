@@ -86,6 +86,8 @@ func TestHeadForbiddenFallsBackToGet(t *testing.T) {
 				switch {
 				case r.Method == http.MethodHead && (r.URL.Path == "/static/img/logo.png" || r.URL.Path == "/static/img/missing.png"):
 					http.Error(w, "forbidden", http.StatusForbidden)
+				case r.Method == http.MethodHead && r.URL.Path == "/static/img/photo.png":
+					http.Error(w, "not found", http.StatusNotFound)
 				case r.URL.Path == "/static/img/large.png":
 					http.Error(w, "forbidden", http.StatusForbidden)
 				default:
@@ -107,6 +109,7 @@ func TestHeadForbiddenFallsBackToGet(t *testing.T) {
 		return int64(*row.StatusCode)
 	}
 	assert.Equal(t, int64(200), status("/static/img/logo.png"), "HEAD 403 then GET 200 reports 200")
+	assert.Equal(t, int64(200), status("/static/img/photo.png"), "HEAD 404 then GET 200 reports 200")
 	assert.Equal(t, int64(404), status("/static/img/missing.png"), "HEAD 403 then GET 404 reports the GET status")
 	assert.Equal(t, int64(403), status("/static/img/large.png"), "403 to GET as well stays 403")
 	mu.Lock()
@@ -116,10 +119,10 @@ func TestHeadForbiddenFallsBackToGet(t *testing.T) {
 }
 
 func TestHeadRefused(t *testing.T) {
-	for _, s := range []int{http.StatusMethodNotAllowed, http.StatusNotImplemented, http.StatusForbidden} {
+	for _, s := range []int{http.StatusMethodNotAllowed, http.StatusNotImplemented, http.StatusForbidden, http.StatusNotFound} {
 		assert.True(t, headRefused(s), s)
 	}
-	for _, s := range []int{http.StatusOK, http.StatusMovedPermanently, http.StatusUnauthorized, http.StatusNotFound, http.StatusTooManyRequests, http.StatusInternalServerError, http.StatusServiceUnavailable} {
+	for _, s := range []int{http.StatusOK, http.StatusMovedPermanently, http.StatusUnauthorized, http.StatusGone, http.StatusTooManyRequests, http.StatusInternalServerError, http.StatusServiceUnavailable} {
 		assert.False(t, headRefused(s), s)
 	}
 }
