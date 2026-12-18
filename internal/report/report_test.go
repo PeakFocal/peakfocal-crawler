@@ -31,6 +31,61 @@ func TestGroupURLs(t *testing.T) {
 		{Pattern: "not a url", Count: 1, Example: "not a url"},
 	}, got)
 	assert.Empty(t, GroupURLs(nil))
+
+	// Root-level slugs share a pattern; a plain page name keeps its own.
+	got = GroupURLs([]string{"https://h.test/my-first-post", "https://h.test/about", "https://h.test/second-post/",
+		"https://h.test/contact-us", "https://h.test/blog/my-first-post"})
+	assert.Equal(t, []Group{
+		{Pattern: "https://h.test/*", Count: 3, Example: "https://h.test/my-first-post"},
+		{Pattern: "https://h.test/about", Count: 1, Example: "https://h.test/about"},
+		{Pattern: "https://h.test/blog/*", Count: 1, Example: "https://h.test/blog/my-first-post"},
+	}, got)
+}
+
+// TestPathPattern is the documented rule, case by case: what collapses
+// (deeper paths, numeric and slug-like segments) and what stays (hosts,
+// schemes, plain page names, files, trailing slashes, queries).
+func TestPathPattern(t *testing.T) {
+	for _, c := range []struct{ url, want string }{
+		// Collapsed.
+		{"https://h.test/blog/my-post", "https://h.test/blog/*"},
+		{"https://h.test/blog/my-post/", "https://h.test/blog/*"},
+		{"https://h.test/products/123", "https://h.test/products/*"},
+		{"https://h.test/products/shoes/blue-shoe", "https://h.test/products/*"},
+		{"https://h.test/2024/05/a-post", "https://h.test/{n}/*"},
+		{"https://h.test/123", "https://h.test/{n}"},
+		{"https://h.test/123/", "https://h.test/{n}/"},
+		{"https://h.test/my-first-post", "https://h.test/*"},
+		{"https://h.test/my_first_post/", "https://h.test/*"},
+		{"https://h.test/item42", "https://h.test/*"},
+		{"https://h.test/a3f9c2e1", "https://h.test/*"},
+		{"https://h.test/my-post.html", "https://h.test/*"},
+		{"https://h.test/%E6%97%A5%E6%9C%AC", "https://h.test/*"},
+		// Kept.
+		{"https://h.test/", "https://h.test/"},
+		{"https://h.test", "https://h.test/"},
+		{"https://h.test/about", "https://h.test/about"},
+		{"https://h.test/About", "https://h.test/About"},
+		{"https://h.test/shop/", "https://h.test/shop/"},
+		{"https://h.test/robots.txt", "https://h.test/robots.txt"},
+		{"https://h.test/-", "https://h.test/-"},
+		{"https://h.test/blog", "https://h.test/blog"},
+		{"https://h.test/blog/", "https://h.test/blog/"},
+		{"http://h.test/about", "http://h.test/about"},
+		{"https://h.test:8443/about", "https://h.test:8443/about"},
+		{"https://o.test/blog/a", "https://o.test/blog/*"},
+		// Queries.
+		{"https://h.test/search?q=x", "https://h.test/search?*"},
+		{"https://h.test/my-post?ref=1", "https://h.test/*?*"},
+		{"https://h.test/?p=1", "https://h.test/?*"},
+		// Not a URL with a host: its own pattern.
+		{"not a url", "not a url"},
+		{"/relative/path", "/relative/path"},
+		{"", ""},
+	} {
+		assert.Equal(t, c.want, PathPattern(c.url), c.url)
+		assert.Equal(t, PathPattern(c.url), PathPattern(c.url), "deterministic")
+	}
 }
 
 const hostile = "<script>alert(1)</script> [x](http://evil.test) **bold** | pipe `tick` </code><img src=x onerror=alert(2)> @import url(http://evil.test/a.css)"

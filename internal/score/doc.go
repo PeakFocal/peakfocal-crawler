@@ -41,7 +41,7 @@ const MaxGroupURLs = 5000
 
 // GroupingText explains the path-pattern grouping of a finding's URLs.
 func GroupingText(bound int) string {
-	return fmt.Sprintf("A finding's URLs are grouped by shared path pattern: the host and the first path segment, with any deeper path shown as /*, a numeric segment as {n} and a query as ?*. Groups are listed largest first; at most %d URLs of a finding, in URL order, are read for grouping, and the report says when a finding has more.", bound)
+	return fmt.Sprintf("A finding's URLs are grouped by shared path pattern, a stand-in for the page template: the host and the first path segment, with any deeper path shown as /*, a numeric segment as {n}, a single slug-like segment (words joined by hyphens or underscores, letters mixed with digits, or encoded characters, such as /my-first-post) as /* and a query as ?*. Groups are listed largest first; at most %d URLs of a finding, in URL order, are read for grouping, and the report says when a finding has more.", bound)
 }
 
 // WriteMarkdown writes docs/RUBRIC.md. measured names how a rule is
