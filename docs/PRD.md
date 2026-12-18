@@ -150,7 +150,7 @@ The tables summarise. Where the handoff gives more detail for a feature (default
 | F8 | Inferred assessments: off by default, bring-your-own-key, cited, schema-validated, recording provider, model and prompt version, shown in their own section, no effect on the score | P0 | 4 |
 | F9 | One LLM provider adapter behind a provider interface | P0 | 4 |
 | F10 | **Proposed.** Markdown output from the `findings` command | Proposed | 2 |
-| F11 | **Proposed.** Findings-only diff of two crawl files: resolved, new, unchanged | Proposed | 4 |
+| F11 | Findings-only diff of two crawl files: resolved, new, unchanged and not rechecked. Built; pending the owner's review of branch `up-3-diff` (section 12, question 1, stays open until then) | Built, owner review pending | 4 |
 | F12 | **Proposed.** A finding's URLs grouped by shared path pattern | Proposed | 4 |
 
 ### 5.7 Exports
@@ -167,7 +167,7 @@ All three interfaces call `internal/service` and nothing below it.
 
 ### 6.1 CLI
 
-The handoff asks the PRD to confirm the command names. They are confirmed as the handoff proposes them. One command, `diff`, is this PRD's proposal and is marked.
+The handoff asks the PRD to confirm the command names. They are confirmed as the handoff proposes them. One command, `diff`, is this PRD's addition (F11): built, and pending the owner's review.
 
 | Command | Purpose | Phase |
 | --- | --- | --- |
@@ -179,7 +179,7 @@ The handoff asks the PRD to confirm the command names. They are confirmed as the
 | `sitewise browser` | Detect, install or remove the managed Chromium | 2 |
 | `sitewise mcp` | Start the MCP server on stdio | 3 |
 | `sitewise report <file>` | Markdown or HTML audit report | 4 |
-| `sitewise diff <before> <after>` | **Proposed.** Findings resolved, new and unchanged between two crawl files | 4 |
+| `sitewise diff <before> <after>` | Findings resolved, new, unchanged and not rechecked between two crawl files (F11) | 4 |
 | `sitewise version` | Version and build info | 1 |
 
 Requirements for every command:
@@ -244,7 +244,7 @@ Section 17 of the handoff explains that a fixed-scope implementation service run
 
 One rule runs the other way. The handoff says the service does not depend on withholding audit findings, so the open tool must stay useful on its own. This PRD reads that as: no finding, rule or report section is held back for the service.
 
-The three **Proposed** features (F10, F11, F12) exist for the same reason. A sprint needs a shareable findings list before Phase 4, a before-and-after list at its end, and a way to count one template fault as one fix.
+The three features this PRD adds (F10 and F12 **Proposed**, F11 built and pending review) exist for the same reason. A sprint needs a shareable findings list before Phase 4, a before-and-after list at its end, and a way to count one template fault as one fix.
 
 ## 9. Quality bars
 

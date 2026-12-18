@@ -63,7 +63,7 @@ Builds: scoring rubric, rules to about 60, Markdown and HTML reports, the option
 - [ ] F6 checks that could not run count as not assessed
 - [ ] F7 report (Markdown and self-contained HTML, seven sections, readable by a non-specialist)
 - [ ] F8 and F9 inferred assessments: off by default, bring-your-own-key, one provider adapter chosen by the owner, never in the score
-- [ ] F11 findings-only diff and F12 grouping by path pattern (**Proposed**); `sitewise diff` (**Proposed**)
+- [ ] F11 findings-only diff and `sitewise diff` (built, pending the owner's review of branch `up-3-diff`); F12 grouping by path pattern (**Proposed**)
 - [ ] Two runs on one crawl file give the same score and report; with no API key everything except the inferred section works
 
 ## Phase 5: Desktop app

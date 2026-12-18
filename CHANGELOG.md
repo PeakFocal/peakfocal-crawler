@@ -2,6 +2,12 @@
 
 All notable changes to this project are recorded here. The format follows [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/), and the project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Changed
+
+- The findings-only `diff` of two crawl files is complete and no longer a preview. A finding is resolved only when the later crawl checked the same rule on the same URL the same way. More cases are now reported as not rechecked, with the reason: an interrupted re-run of the rules, a changed threshold, a page that no longer answers 200 or with HTML, robots.txt ignored or unreadable, no sitemap read, list mode for orphan pages, and llms.txt without an answer.
+
 ## [0.1.0] - 2026-12-15
 
 The first release. Its scope and the tests behind each feature are in [docs/FEATURE_MATRIX.md](docs/FEATURE_MATRIX.md).

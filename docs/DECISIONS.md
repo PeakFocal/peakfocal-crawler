@@ -374,3 +374,23 @@ Phase 4 is split in two: this part builds the rules to about 60, the AI Readines
 - **Why.** The macOS app and the disk image volume were called `peakfocal-desktop`, the binary name. The window and the installed app showed that name. A second problem: the disk image looks its background up by volume name (`/Volumes/<name>` in its `.DS_Store`), so when an older build's image with the same volume name is still mounted, Finder loads that volume's background. This happened with rc.4: the image held the PeakFocal background, but the Wails one showed until the older volumes were ejected.
 - **What changed.** A `BUNDLE_NAME` variable (`PeakFocal Crawler`, in the root `Taskfile.yml`) names the `.app` bundle and the volume; the macOS tasks and the release workflow's signing step use it. The executable inside the bundle stays `peakfocal-desktop` (`CFBundleExecutable` is unchanged), as do the bundle identifier and the Linux and Windows names. The `.dmg` is still renamed to `PeakFocal-Crawler_<version>_macos_universal.dmg` by the workflow. The quarantine command in `docs/user/install.md` uses the new path.
 - **Not checked.** A real `.app` and `.dmg` have not been built with the new name on macOS. The signing step quotes the path because of the space.
+
+## Findings diff completed (F11, 19 Dec 2026, branch `up-3-diff`)
+
+- **Status.** Done on branch `up-3-diff`, pending the owner's review of that branch. It is not merged and not owner-approved; PRD section 12 question 1 stays open until the review. The "Proposed" label is removed from the diff's code comment and from the PRD, roadmap, architecture and feature matrix rows for F11 and `diff`. F10 and F12 keep theirs. Earlier entries in this log and in `docs/PHASES.md` stay as written.
+- **Checked against PRD F11.** The diff compares deterministic findings only, by (rule, URL), and sorts pairs into new, resolved, unchanged and not rechecked. Not rechecked is the PRD's "resolved" made honest: a pair the after crawl could not have checked is never resolved.
+- **Gaps closed.** The old check decided by category and rule prefix. These cases called a pair resolved when the after crawl had not checked it, and now give not rechecked with a reason:
+  - an after file whose re-run of the rules was interrupted (`rules_state` "running"): the re-run clears every finding first;
+  - a rule whose threshold differs between the files (the before finding's recorded threshold against the after crawl's, `rules.Catalogue.ThresholdText`);
+  - a rule this build does not know;
+  - page rules on a URL that is no longer an internal page;
+  - HTML-only rules outside the old category list: `CONFLICTING_CANONICALS`, `CONFLICTING_ROBOTS_DIRECTIVES`, `CANONICALISED`, `USAGE_PREF_HEADER_UNRECOGNISED`, and the link and canonical rules that name the linking page (`BROKEN_INTERNAL_LINK`, `BROKEN_EXTERNAL_LINK`, `CANONICAL_TO_NON_200`);
+  - rules that need a 200 answer (`NOINDEX`, `DESCRIPTION_MISSING`, `CANONICALISED`, `LOW_WORD_COUNT`, `STRUCTURED_DATA_MISSING`);
+  - the duplicate rules, which group indexable pages only;
+  - `BLOCKED_BY_ROBOTS` and `BLOCKED_RESOURCES` when the after crawl ignored robots.txt;
+  - the robots.txt rules when it could not read that origin's robots.txt;
+  - the sitemap rules when it read no sitemap URLs;
+  - `ORPHAN_PAGE` in list mode;
+  - the llms.txt rules when llms.txt got no answer.
+- **How.** Each catalogue rule's conditions are declared once in `recheckNeeds` (`internal/service/diff.go`), mirroring the rule's own guard. `TestDiffRecheckNeedsCoverCatalogue` fails when a rule has no entry, so a new rule cannot default to resolved. `TestDiffNotRechecked` checks every condition against one fixture crawl and checks that every pair of a file holds against itself, so the table is no stricter than the rules. `TestDiffInterruptedRerun` runs the whole diff on an interrupted re-run. "Parsed as HTML" is read from `urls.h1_count`, which is set only when the raw HTML was parsed. The content type is not used, because a page served without one is still parsed.
+- **Not changed.** MCP keeps six tools (ADR 0015), so the diff has no MCP tool; the desktop app has no diff screen. Limits: a rule that the build making the after file did not have, but this build has, cannot be detected (crawl files do not record their rule set). An llms.txt link on another origin is never resolved.

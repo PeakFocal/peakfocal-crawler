@@ -100,6 +100,6 @@ On a small machine keep `GOFLAGS=-p=4` (the Makefile sets it). Tests never conta
 
 ## Preview features in 0.1.0
 
-Three features are built and tested and ship as a preview: Markdown output from `findings` (F10), the findings-only `diff` of two crawl files (F11) and a finding's URLs grouped by path pattern (F12), together with `--fail-on` on `crawl` and `findings`. They ship in 0.1.0 as a preview. The decision to keep them as they are, change them or remove them is planned for 0.1.1.
+Two features are built and tested and ship as a preview: Markdown output from `findings` (F10) and a finding's URLs grouped by path pattern (F12), together with `--fail-on` on `crawl` and `findings`. They ship in 0.1.0 as a preview. The decision to keep them as they are, change them or remove them is planned for 0.1.1. The findings-only `diff` of two crawl files (F11) is complete: a finding counts as resolved only when the later crawl checked the same rule on the same URL; otherwise it is listed as not rechecked, with the reason.
 
 The answers to the PRD's other open questions (`docs/PRD.md`, section 12) wait for the work they affect.
