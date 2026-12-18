@@ -2,7 +2,7 @@
 
 Generated from internal/rules/catalogue.go by `go generate ./internal/rules` (or `make rules-doc`). Do not edit by hand.
 
-61 rules. Every rule links to the documentation or standard it is based on; every link returned HTTP 200 when checked on 2026-11-22. Thresholds are configurable defaults, not facts: override them with `rules.thresholds` ("RULE_ID.threshold_name" = value) in a profile, and turn rules off with `rules.disabled`. Page rules run as each result is written; site rules run in the analysis pass. No rule claims that a robots.txt setting guarantees inclusion, exclusion, training behaviour or AI citation. Effort (the typical work to fix) and impact (how much the problem can hold back crawling, indexing or extraction) are this tool's editorial grades; the audit report orders quick wins and actions by them (docs/RUBRIC.md).
+85 rules. Every rule links to the documentation or standard it is based on; every link returned HTTP 200 when checked on 2026-12-18. Thresholds are configurable defaults, not facts: override them with `rules.thresholds` ("RULE_ID.threshold_name" = value) in a profile, and turn rules off with `rules.disabled`. Page rules run as each result is written; site rules run in the analysis pass. No rule claims that a robots.txt setting guarantees inclusion, exclusion, training behaviour or AI citation. Effort (the typical work to fix) and impact (how much the problem can hold back crawling, indexing or extraction) are this tool's editorial grades; the audit report orders quick wins and actions by them (docs/RUBRIC.md).
 
 ## response_links
 
@@ -47,6 +47,34 @@ Internal URL answers with a 4xx client error.
 - Fix: Restore the page, redirect it to its replacement with a 301 or 308, or remove the internal links and sitemap entries that lead to it.
 - Validate: Re-crawl: the URL answers 2xx (or redirects to a 2xx page), or nothing on the site links to it any more.
 - Rationale: [Google Crawling Infrastructure: How HTTP status codes, and network and DNS errors affect Google Search](https://developers.google.com/crawling/docs/troubleshooting/http-status-codes)
+
+### INTERNAL_LINK_TO_REDIRECT
+
+Page links to an internal URL that redirects.
+
+- Severity: notice
+- Kind: deterministic
+- Scope: site
+- Effort: low
+- Impact: low
+- Why: Google's guide to site moves asks for internal links to be changed from the old URLs to the new ones, which saves visitors and crawlers a request and keeps link signals on one address.
+- Fix: Change each link to the URL the redirect leads to.
+- Validate: Re-crawl: no link on the page leads to an internal URL that redirects.
+- Rationale: [Google Search Central: Site moves with URL changes (avoid chaining redirects)](https://developers.google.com/search/docs/crawling-indexing/site-move-with-url-changes) [Google Search Central: Redirects and Google Search](https://developers.google.com/search/docs/crawling-indexing/301-redirects)
+
+### META_REFRESH_REDIRECT
+
+Page redirects with a meta refresh.
+
+- Severity: warning
+- Kind: deterministic
+- Scope: page
+- Effort: low
+- Impact: medium
+- Why: Google treats an instant meta refresh as a permanent redirect and a delayed one as temporary, but a server-side redirect (301 or 308) is the more reliable signal, and visitors and crawlers that do not read the HTML never see a meta refresh.
+- Fix: Replace the meta refresh with a server-side redirect to the target.
+- Validate: Re-crawl: the page has no &lt;meta http-equiv="refresh"&gt; with a URL.
+- Rationale: [Google Search Central: Redirects and Google Search](https://developers.google.com/search/docs/crawling-indexing/301-redirects)
 
 ### MIXED_CONTENT
 
@@ -191,6 +219,34 @@ Page has conflicting robots rules.
 - Validate: Re-crawl: the robots rules that apply to the page no longer contradict each other.
 - Rationale: [Google Search Central: Robots meta tag, data-nosnippet, and X-Robots-Tag specifications](https://developers.google.com/search/docs/crawling-indexing/robots-meta-tag)
 
+### NOFOLLOW
+
+Page has a nofollow robots rule.
+
+- Severity: notice
+- Kind: deterministic
+- Scope: page
+- Effort: low
+- Impact: medium
+- Why: A nofollow (or none) robots rule asks Google not to follow the links on the page, so pages that are linked only from it may not be discovered through it. It may well be intended.
+- Fix: If the links should be followed, remove nofollow or none from the robots meta tag or X-Robots-Tag header; if it is intended, no change is needed.
+- Validate: Re-crawl: no robots rule that applies to Googlebot says nofollow or none.
+- Rationale: [Google Search Central: Robots meta tag, data-nosnippet, and X-Robots-Tag specifications](https://developers.google.com/search/docs/crawling-indexing/robots-meta-tag)
+
+### NOIMAGEINDEX
+
+Page has a noimageindex rule.
+
+- Severity: notice
+- Kind: deterministic
+- Scope: page
+- Effort: low
+- Impact: low
+- Why: A noimageindex rule asks Google not to index the images on the page. It may well be intended.
+- Fix: If the images should be findable, remove noimageindex from the robots meta tag or X-Robots-Tag header.
+- Validate: Re-crawl: no robots rule that applies to Googlebot says noimageindex.
+- Rationale: [Google Search Central: Robots meta tag, data-nosnippet, and X-Robots-Tag specifications](https://developers.google.com/search/docs/crawling-indexing/robots-meta-tag)
+
 ### NOINDEX
 
 Page has a noindex rule.
@@ -204,6 +260,76 @@ Page has a noindex rule.
 - Fix: If the page should appear in search, remove the noindex rule from the robots meta tag and the X-Robots-Tag header; otherwise no change is needed.
 - Validate: Re-crawl: the page is indexable, or the noindex rule is still present because it is intended.
 - Rationale: [Google Search Central: Block search indexing with noindex](https://developers.google.com/search/docs/crawling-indexing/block-indexing) [Google Search Central: Robots meta tag, data-nosnippet, and X-Robots-Tag specifications](https://developers.google.com/search/docs/crawling-indexing/robots-meta-tag)
+
+### NOTRANSLATE
+
+Page has a notranslate rule.
+
+- Severity: notice
+- Kind: deterministic
+- Scope: page
+- Effort: low
+- Impact: low
+- Why: A notranslate rule asks Google not to offer a translation of the page in search results. It may well be intended.
+- Fix: If translation should be offered, remove notranslate from the robots meta tag or X-Robots-Tag header.
+- Validate: Re-crawl: no robots rule that applies to Googlebot says notranslate.
+- Rationale: [Google Search Central: Robots meta tag, data-nosnippet, and X-Robots-Tag specifications](https://developers.google.com/search/docs/crawling-indexing/robots-meta-tag)
+
+### PAGE_EXPIRY
+
+Page has an unavailable_after rule.
+
+- Severity: notice
+- Kind: deterministic
+- Scope: page
+- Effort: low
+- Impact: low
+- Why: An unavailable_after rule asks Google to stop showing the page in search results after the given date. The crawler does not compare the date with the clock, so a date that has passed is reported the same way as a future one.
+- Fix: Check that the date is intended; remove unavailable_after if the page should stay in search results.
+- Validate: Re-crawl: no robots rule that applies to Googlebot has unavailable_after.
+- Rationale: [Google Search Central: Robots meta tag, data-nosnippet, and X-Robots-Tag specifications](https://developers.google.com/search/docs/crawling-indexing/robots-meta-tag)
+
+### ROBOTS_TXT_SYNTAX
+
+robots.txt has lines that may be ignored.
+
+- Severity: warning
+- Kind: deterministic
+- Scope: site
+- Effort: low
+- Impact: medium
+- Why: Google ignores invalid lines in robots.txt, and RFC 9309 tells a crawler to use the rules it can parse. A line without a colon, a rule before any user-agent line or a path that does not start with / may be ignored by a crawler that follows RFC 9309, so the rule the author meant may not be applied.
+- Fix: Correct each listed line so it reads "field: value", put each rule under a user-agent line, and start each path with /.
+- Validate: Re-crawl: robots.txt has no line that the parser cannot use as written.
+- Rationale: [Google Crawling Infrastructure: How Google interprets the robots.txt specification](https://developers.google.com/crawling/docs/robots-txt/robots-txt-spec) [RFC 9309 Robots Exclusion Protocol](https://www.rfc-editor.org/rfc/rfc9309.html)
+
+### ROBOTS_TXT_UNREACHABLE
+
+robots.txt answers with a server error.
+
+- Severity: error
+- Kind: deterministic
+- Scope: site
+- Effort: high
+- Impact: high
+- Why: When robots.txt answers 5xx or 429, Google stops crawling the site at first and keeps trying to fetch the file, and RFC 9309 tells a crawler to assume that everything is disallowed when the file cannot be reached. A missing robots.txt (4xx) is not a finding: it means nothing is disallowed.
+- Fix: Find out why the robots.txt URL fails and make it answer 200, or a plain 404 if the site has no robots.txt.
+- Validate: Re-crawl: robots.txt answers 2xx or 4xx other than 429.
+- Rationale: [Google Crawling Infrastructure: How Google interprets the robots.txt specification](https://developers.google.com/crawling/docs/robots-txt/robots-txt-spec) [RFC 9309 Robots Exclusion Protocol](https://www.rfc-editor.org/rfc/rfc9309.html)
+
+### SNIPPET_RESTRICTED
+
+Page restricts its snippet.
+
+- Severity: notice
+- Kind: deterministic
+- Scope: page
+- Effort: low
+- Impact: low
+- Why: A nosnippet or max-snippet:0 rule tells Google not to show a text snippet for the page in search results. It may well be intended.
+- Fix: If a snippet is wanted, remove nosnippet or raise max-snippet in the robots meta tag or X-Robots-Tag header.
+- Validate: Re-crawl: no robots rule that applies to Googlebot says nosnippet or max-snippet:0.
+- Rationale: [Google Search Central: Robots meta tag, data-nosnippet, and X-Robots-Tag specifications](https://developers.google.com/search/docs/crawling-indexing/robots-meta-tag) [Google Search Central: Control your snippets in search results](https://developers.google.com/search/docs/appearance/snippet)
 
 ## on_page
 
@@ -249,6 +375,20 @@ Page has no meta description.
 - Validate: Re-crawl: the page has a non-empty meta description.
 - Rationale: [Google Search Central: Control your snippets in search results](https://developers.google.com/search/docs/appearance/snippet)
 
+### DESCRIPTION_MULTIPLE
+
+Page has more than one meta description.
+
+- Severity: warning
+- Kind: deterministic
+- Scope: page
+- Effort: low
+- Impact: low
+- Why: The HTML Standard allows no more than one meta element named description per document. Google may use the meta description for the snippet, and with several it is not clear which one is meant.
+- Fix: Keep one &lt;meta name="description"&gt; and remove the others, including any a plugin or theme adds.
+- Validate: Re-crawl: the page has exactly one meta description.
+- Rationale: [WHATWG HTML Standard: Standard metadata names (description)](https://html.spec.whatwg.org/multipage/semantics.html#standard-metadata-names) [Google Search Central: Control your snippets in search results](https://developers.google.com/search/docs/appearance/snippet)
+
 ### DESCRIPTION_TOO_LONG
 
 Meta description is longer than the configured maximum.
@@ -292,6 +432,20 @@ Page has more than one H1 heading.
 - Validate: Re-crawl: the page has exactly one &lt;h1&gt;.
 - Rationale: [W3C WAI Tutorials: Headings](https://www.w3.org/WAI/tutorials/page-structure/headings/) [Google Search Central: SEO Starter Guide](https://developers.google.com/search/docs/fundamentals/seo-starter-guide)
 
+### HEADING_LEVEL_SKIPPED
+
+Heading level skips a rank.
+
+- Severity: notice
+- Kind: deterministic
+- Scope: page
+- Effort: low
+- Impact: low
+- Why: The W3C tutorial on headings says that skipping heading ranks, such as an &lt;h4&gt; straight after an &lt;h2&gt;, can be confusing and should be avoided where possible. Headings are how readers and tools skim the structure of a page.
+- Fix: Use the next heading level down for each subsection, and style headings with CSS rather than by choosing a different level.
+- Validate: Re-crawl: no heading is more than one level deeper than the heading before it.
+- Rationale: [W3C WAI Tutorials: Headings](https://www.w3.org/WAI/tutorials/page-structure/headings/)
+
 ### HTML_LANG_MISSING
 
 Page does not declare its language.
@@ -321,6 +475,20 @@ Page has fewer words than the configured minimum.
 - Validate: Re-crawl: the page has at least min_words words of visible text, or a person has confirmed it is complete.
 - Rationale: [Google Search Central: Creating helpful, reliable, people-first content](https://developers.google.com/search/docs/fundamentals/creating-helpful-content)
 
+### NEAR_DUPLICATE
+
+Several pages have nearly the same content.
+
+- Severity: notice
+- Kind: deterministic
+- Scope: site
+- Effort: medium
+- Impact: medium
+- Why: When pages carry almost the same content, Google groups them as duplicates and picks one as canonical. Nearly identical pages are found by comparing a SimHash of the visible text of each page, which is a similarity estimate, not proof; the distance is set by analysis.near_duplicate_distance.
+- Fix: Check whether the pages are meant to differ. If not, point them at one preferred URL with rel="canonical" or a redirect; if they are, make their content distinct.
+- Validate: Re-crawl: the page is in no near-duplicate group.
+- Rationale: [Google Search Central: What is URL canonicalization](https://developers.google.com/search/docs/crawling-indexing/canonicalization) [Google Search Central: How to specify a canonical URL with rel="canonical" and other methods](https://developers.google.com/search/docs/crawling-indexing/consolidate-duplicate-urls)
+
 ### TITLE_DUPLICATE
 
 Several indexable pages share the same title.
@@ -348,6 +516,20 @@ Page has no title or an empty title.
 - Fix: Add one &lt;title&gt; element in &lt;head&gt; with a concise, descriptive title for this page.
 - Validate: Re-crawl: the page has a non-empty &lt;title&gt; in the raw HTML.
 - Rationale: [Google Search Central: Influencing title links in Google Search](https://developers.google.com/search/docs/appearance/title-link)
+
+### TITLE_MULTIPLE
+
+Page has more than one <title> element.
+
+- Severity: warning
+- Kind: deterministic
+- Scope: page
+- Effort: low
+- Impact: low
+- Why: The HTML Standard allows no more than one title element per document. When a page has several, which one a search engine uses for the title link is not under the site's control.
+- Fix: Keep one &lt;title&gt; in the &lt;head&gt; and remove the others, including any a script or plugin adds.
+- Validate: Re-crawl: the page has exactly one &lt;title&gt; element.
+- Rationale: [WHATWG HTML Standard: The title element](https://html.spec.whatwg.org/multipage/semantics.html#the-title-element) [Google Search Central: Influencing title links in Google Search](https://developers.google.com/search/docs/appearance/title-link)
 
 ### TITLE_TOO_LONG
 
@@ -395,6 +577,62 @@ Canonical URL names yet another canonical URL.
 - Validate: Re-crawl: the canonical URL of the page names itself as canonical.
 - Rationale: [Google Search Central: How to specify a canonical URL with rel="canonical" and other methods](https://developers.google.com/search/docs/crawling-indexing/consolidate-duplicate-urls)
 
+### CANONICAL_HTTPS_TO_HTTP
+
+https page names an http canonical URL.
+
+- Severity: warning
+- Kind: deterministic
+- Scope: page
+- Effort: low
+- Impact: medium
+- Why: Google prefers an https page over an equivalent http page as the canonical, and lists an https page whose rel="canonical" points to the http page as a conflicting signal that can make Google choose the http URL.
+- Fix: Change the canonical URL to the https address of the page.
+- Validate: Re-crawl: the canonical URL of the https page uses https.
+- Rationale: [Google Search Central: How to specify a canonical URL with rel="canonical" and other methods](https://developers.google.com/search/docs/crawling-indexing/consolidate-duplicate-urls)
+
+### CANONICAL_MISSING
+
+Indexable page has no canonical URL.
+
+- Severity: notice
+- Kind: deterministic
+- Scope: page
+- Effort: low
+- Impact: medium
+- Why: Google recommends a rel="canonical" link on the canonical page itself (a self-referential canonical), so that the page keeps its preferred URL when it is also reachable with other parameters or paths.
+- Fix: Add &lt;link rel="canonical" href="..."&gt; with the page's preferred absolute URL to the &lt;head&gt;.
+- Validate: Re-crawl: the page names a canonical URL in its &lt;head&gt; or in a Link header.
+- Rationale: [Google Search Central: How to specify a canonical URL with rel="canonical" and other methods](https://developers.google.com/search/docs/crawling-indexing/consolidate-duplicate-urls)
+
+### CANONICAL_OUTSIDE_HEAD
+
+Canonical link is in the <body>.
+
+- Severity: warning
+- Kind: deterministic
+- Scope: page
+- Effort: low
+- Impact: medium
+- Why: Google accepts a rel="canonical" link element only inside the &lt;head&gt;. A canonical link in the &lt;body&gt;, often a sign of markup injected by a script or a broken &lt;head&gt;, is ignored.
+- Fix: Move the canonical link into the &lt;head&gt;, and check for unclosed or misplaced elements that end the &lt;head&gt; early.
+- Validate: Re-crawl: the page has no rel=canonical link in the &lt;body&gt;.
+- Rationale: [Google Search Central: How to specify a canonical URL with rel="canonical" and other methods](https://developers.google.com/search/docs/crawling-indexing/consolidate-duplicate-urls)
+
+### CANONICAL_TO_NONINDEXABLE
+
+Canonical URL is noindex or blocked by robots.txt.
+
+- Severity: warning
+- Kind: deterministic
+- Scope: site
+- Effort: low
+- Impact: medium
+- Why: Google advises against using noindex to stop a page from being chosen as canonical, because noindex removes the page from Search completely, and a page blocked by robots.txt cannot be read to see its content or its noindex rule. A canonical URL that is either of these gives search engines nothing to consolidate to.
+- Fix: Point the canonical at an indexable page, or remove the noindex rule or the robots.txt block from the canonical page.
+- Validate: Re-crawl: each canonical URL is an indexable page that robots.txt allows.
+- Rationale: [Google Search Central: How to specify a canonical URL with rel="canonical" and other methods](https://developers.google.com/search/docs/crawling-indexing/consolidate-duplicate-urls) [Google Search Central: Block search indexing with noindex](https://developers.google.com/search/docs/crawling-indexing/block-indexing)
+
 ### HREFLANG_INVALID_LANG
 
 hreflang value is not a language code Google supports.
@@ -435,6 +673,20 @@ hreflang annotation has no return link.
 - Why: Google ignores hreflang annotations that are not confirmed by the other page: if page A names page B as an alternate, B must name A in return.
 - Fix: Add the missing return annotation on the alternate page, so each language version lists all the others.
 - Validate: Re-crawl: every alternate named by the page names the page in return.
+- Rationale: [Google Search Central: Tell Google about localized versions of your page](https://developers.google.com/search/docs/specialty/international/localized-versions)
+
+### HREFLANG_NO_XDEFAULT
+
+hreflang annotations have no x-default.
+
+- Severity: notice
+- Kind: deterministic
+- Scope: site
+- Effort: low
+- Impact: low
+- Why: Google suggests a fallback page for users whose language or region matches none of the alternates, marked with the reserved x-default value, especially on language selectors and pages that redirect by location. Only pages with at least two alternates are checked.
+- Fix: Add an hreflang="x-default" annotation that names the fallback page, on every page of the set.
+- Validate: Re-crawl: the page's hreflang annotations include x-default.
 - Rationale: [Google Search Central: Tell Google about localized versions of your page](https://developers.google.com/search/docs/specialty/international/localized-versions)
 
 ## images
@@ -512,6 +764,62 @@ Page is not linked from any crawled page.
 - Validate: Re-crawl: at least one crawled page links to this page.
 - Rationale: [Google Search Central: Link best practices for Google](https://developers.google.com/search/docs/crawling-indexing/links-crawlable) [Google Search Central: Learn about sitemaps](https://developers.google.com/search/docs/crawling-indexing/sitemaps/overview)
 
+### SITEMAP_EMPTY
+
+Sitemap lists no URLs.
+
+- Severity: warning
+- Kind: deterministic
+- Scope: site
+- Effort: low
+- Impact: medium
+- Why: The sitemaps.org protocol requires a url entry with a loc in a urlset. A sitemap with none tells search engines nothing.
+- Fix: Fill the sitemap with the URLs you want indexed, or remove it and its robots.txt line.
+- Validate: Re-crawl: the sitemap lists at least one URL.
+- Rationale: [sitemaps.org: Sitemaps XML format](https://www.sitemaps.org/protocol.html)
+
+### SITEMAP_HTTP_URLS
+
+https sitemap lists http URLs.
+
+- Severity: warning
+- Kind: deterministic
+- Scope: site
+- Effort: low
+- Impact: medium
+- Why: Google treats every URL in a sitemap as a suggested canonical, and prefers the https version of a page as canonical. An http URL in a sitemap served over https suggests the less preferred address.
+- Fix: List the https address of each page in the sitemap.
+- Validate: Re-crawl: no URL in the sitemap uses http.
+- Rationale: [Google Search Central: How to specify a canonical URL with rel="canonical" and other methods](https://developers.google.com/search/docs/crawling-indexing/consolidate-duplicate-urls) [sitemaps.org: Sitemaps XML format](https://www.sitemaps.org/protocol.html)
+
+### SITEMAP_INVALID
+
+Sitemap cannot be read.
+
+- Severity: warning
+- Kind: deterministic
+- Scope: site
+- Effort: low
+- Impact: medium
+- Why: The sitemap answered 200 but is not a sitemap or sitemap index in the sitemaps.org format (for example it is not well-formed XML), so search engines cannot read the URLs it lists.
+- Fix: Regenerate the sitemap in the sitemaps.org XML format, UTF-8 encoded, and check it opens as XML.
+- Validate: Re-crawl: the sitemap parses as a urlset or sitemapindex.
+- Rationale: [sitemaps.org: Sitemaps XML format](https://www.sitemaps.org/protocol.html) [Google Search Central: Build and submit a sitemap](https://developers.google.com/search/docs/crawling-indexing/sitemaps/build-sitemap)
+
+### SITEMAP_LASTMOD_INVALID
+
+Sitemap has an invalid lastmod date.
+
+- Severity: notice
+- Kind: deterministic
+- Scope: site
+- Effort: low
+- Impact: low
+- Why: The sitemaps.org protocol says lastmod should be in W3C Datetime format (YYYY-MM-DD, optionally with a time and time zone). A value in another format may be ignored. A missing lastmod is not a finding, because the tag is optional.
+- Fix: Write each lastmod as a W3C Datetime, for example 2026-12-18 or 2026-12-18T09:30:00+00:00.
+- Validate: Re-crawl: every lastmod in the sitemap is a valid W3C Datetime.
+- Rationale: [sitemaps.org: Sitemaps XML format](https://www.sitemaps.org/protocol.html) [Google Search Central: Build and submit a sitemap](https://developers.google.com/search/docs/crawling-indexing/sitemaps/build-sitemap)
+
 ### SITEMAP_NON_200
 
 Sitemap lists a URL that does not answer 200.
@@ -539,6 +847,34 @@ Sitemap lists a URL that is noindex or canonicalised.
 - Fix: List only canonical, indexable URLs: remove this URL from the sitemap or list its canonical URL instead.
 - Validate: Re-crawl: every URL the sitemaps list is indexable.
 - Rationale: [Google Search Central: Build and submit a sitemap](https://developers.google.com/search/docs/crawling-indexing/sitemaps/build-sitemap) [Google Search Central: How to specify a canonical URL with rel="canonical" and other methods](https://developers.google.com/search/docs/crawling-indexing/consolidate-duplicate-urls)
+
+### SITEMAP_NOT_IN_ROBOTS
+
+Sitemap is not named in robots.txt.
+
+- Severity: notice
+- Kind: deterministic
+- Scope: site
+- Effort: low
+- Impact: low
+- Why: A Sitemap line in robots.txt is one way to tell search engines where a sitemap is; it is optional, because a sitemap can also be submitted in Search Console.
+- Fix: Add a line "Sitemap: &lt;full sitemap URL&gt;" to robots.txt if you want crawlers to find the sitemap there.
+- Validate: Re-crawl: robots.txt has a Sitemap line naming the sitemap.
+- Rationale: [Google Search Central: Build and submit a sitemap](https://developers.google.com/search/docs/crawling-indexing/sitemaps/build-sitemap) [sitemaps.org: Sitemaps XML format](https://www.sitemaps.org/protocol.html)
+
+### SITEMAP_TOO_MANY_URLS
+
+Sitemap has more than 50,000 URLs.
+
+- Severity: warning
+- Kind: deterministic
+- Scope: site
+- Effort: low
+- Impact: medium
+- Why: A sitemap file may list at most 50,000 URLs; Google asks for no more than that or 50 MB uncompressed. Only the first 50,000 entries were read here, and search engines may ignore the rest.
+- Fix: Split the sitemap into several files and list them in a sitemap index.
+- Validate: Re-crawl: each sitemap file lists at most 50,000 URLs.
+- Rationale: [sitemaps.org: Sitemaps XML format](https://www.sitemaps.org/protocol.html) [Google Search Central: Build and submit a sitemap](https://developers.google.com/search/docs/crawling-indexing/sitemaps/build-sitemap)
 
 ## javascript
 

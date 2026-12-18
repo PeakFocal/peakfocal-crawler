@@ -1,5 +1,7 @@
 # Screaming Frog issue coverage
 
+> **Status of 15 December 2026, at v0.1.0 (61 rules).** v0.2.0 adds 24 rules ([MINOR_RELEASES.md](MINOR_RELEASES.md) lists them and the nine that were dropped). The counts and rows below have not been recomputed.
+
 15 December 2026 · compares the rule catalogue (`internal/rules/catalogue.go`, 61 rules) with the issue list on https://www.screamingfrog.co.uk/seo-spider/issues/
 
 **This is a gap list, not a parity claim.** [FEATURE_MATRIX.md](FEATURE_MATRIX.md) states that the project makes no claim of parity with a commercial crawler. This file does not change that. Issue names belong to Screaming Frog Ltd and appear here only to say what is and is not checked.

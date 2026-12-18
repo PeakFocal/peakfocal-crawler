@@ -1,6 +1,6 @@
 # Minor releases after v0.1.0
 
-**Proposed.** The owner decided on 15 December 2026 that the rule releases come first. The release contents below still need approval. Draft written 15 December 2026 from [SF_COVERAGE.md](SF_COVERAGE.md), [PRD.md](PRD.md) section 10 and [ROADMAP.md](ROADMAP.md). Nothing here is approved. The owner approves each release before work starts, as with the phases in ROADMAP.md.
+**Proposed, except v0.2.0.** The owner decided on 15 December 2026 that the rule releases come first, and approved v0.2.0 on 18 December 2026 (see the status note under its heading). The contents of v0.3.0 and v0.4.0 still need approval. Draft written 15 December 2026 from [SF_COVERAGE.md](SF_COVERAGE.md), [PRD.md](PRD.md) section 10 and [ROADMAP.md](ROADMAP.md). Nothing for v0.3.0 and v0.4.0 is approved. The owner approves each release before work starts, as with the phases in ROADMAP.md.
 
 No dates or hour estimates are set, as in ROADMAP.md. Order is by value and by how much new work each item needs. Version numbers follow Semantic Versioning: minor releases below 1.0 may change scores and finding ids, and the CHANGELOG says so.
 
@@ -21,6 +21,13 @@ A rule is done only when all of these hold. They come from `CLAUDE.md` and apply
 7. **No claim about guarantees.** No finding says a setting guarantees inclusion, exclusion, training behaviour or AI citation.
 
 ## v0.2.0: complete the checks the data already supports
+
+**Approved 18 December 2026, built as 24 rules; not tagged.** Differences from the draft below, decided with the owner:
+- **Score.** The rubric stays at version 1 and no v0.2.0 rule joins it, so scores stay comparable with v0.1.0 (rules outside the rubric are counted beside the score, RUBRIC.md). Rule 6 above and the exit criterion "scores change" do not apply to this release.
+- **Capture.** The "no new capture" claim was checked against `internal/parse`, but rules read the crawl file. Schema 7 adds `page_fields.body_canonicals` and `sitemaps.truncated`, and `robots.File.Problems` lists ignored robots.txt lines.
+- **Nine rules dropped** because the source check on 18 Dec 2026 found nothing that supports them: `H1_DUPLICATE`, `DESCRIPTION_TOO_SHORT`, `CANONICAL_AND_NOINDEX`, `SITEMAP_URL_BLOCKED`, `HREFLANG_NON_200`, `HREFLANG_NONCANONICAL`, `HREFLANG_NOINDEX_RETURN`, `HREFLANG_DUPLICATE_ENTRY`, `HREFLANG_LANG_MISMATCH`. They stay on the backlog until a source is found.
+- **Renamed.** `CANONICAL_SCHEME_MISMATCH` is `CANONICAL_HTTPS_TO_HTTP` and fires only for an https page naming an http canonical on the same host.
+- Details: DECISIONS.md, "v0.2.0 rules (18 Dec 2026)".
 
 About 26 Screaming Frog issues and 12 more checks that other tools report ([COMPETITOR_COVERAGE.md](COMPETITOR_COVERAGE.md)), about 33 rules. These need rules and no new capture, checked against `internal/parse` on 15 Dec 2026: titles, descriptions, headings, the canonical list and body canonicals, robots meta and `X-Robots-Tag`, hreflang language and URL, meta refresh, links with status, the stored SimHash, and the `robots_files`, `sitemaps` and `sitemap_entries` tables. The hreflang target checks (non-200, noindex, non-canonical) rely on target pages being crawled. Confirm that at the start of the release, and move those rows to v0.3.0 if the store does not hold the data.
 
@@ -56,8 +63,8 @@ Exit criteria:
 - [ ] Each rule meets "Rules for every new rule".
 - [ ] Fixture site has a positive and a negative case for each.
 - [ ] `docs/RULES.md` regenerated; golden files updated and reviewed by the owner.
-- [ ] RUBRIC.md reviewed; the owner approved any weight change.
-- [ ] CHANGELOG says scores change from v0.1.0.
+- [ ] RUBRIC.md reviewed; the owner approved any weight change. *(v0.2.0: rubric and `rubric.json` unchanged, score identical to v0.1.0.)*
+- [ ] CHANGELOG says scores change from v0.1.0. *(v0.2.0: the CHANGELOG says they do not.)*
 
 ## v0.3.0: URLs, links and fetch limits
 

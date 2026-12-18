@@ -4,11 +4,11 @@ Site: `{{BASE}}/`. Generated at {{TIME}} by PeakFocal Crawler dev.
 
 ## 1. Crawl overview
 
-The crawl found 182 URLs: 174 URLs on this site and 8 URLs on other sites. It fetched 158 internal URLs, 154 of them with the HTML content type; 113 of those 154 (73%) are indexable.
+The crawl found 187 URLs: 179 URLs on this site and 8 URLs on other sites. It fetched 163 internal URLs, 159 of them with the HTML content type; 118 of those 159 (74%) are indexable.
 
 17 URLs could not be fetched or answered with an error (5 client errors, 4 server errors, 8 fetch errors).
 
-43 issue types found: 5 errors, 19 warnings and 19 notices.
+63 issue types found: 5 errors, 28 warnings and 30 notices.
 
 | Site health | URLs |
 | --- | --- |
@@ -22,7 +22,7 @@ The crawl found 182 URLs: 174 URLs on this site and 8 URLs on other sites. It fe
 
 | Severity | Issue | URLs | Share of pages fetched |
 | --- | --- | --- | --- |
-| error | SERVER_ERROR_5XX: Internal URL answers with a 5xx server error or 429 | 4 | 3% |
+| error | SERVER_ERROR_5XX: Internal URL answers with a 5xx server error or 429 | 4 | 2% |
 | error | CLIENT_ERROR_4XX: Internal URL answers with a 4xx client error | 3 | 2% |
 | error | REDIRECT_LOOP: Internal URL is caught in a redirect loop | 3 | 2% |
 | error | REDIRECT_TO_ERROR: Internal URL redirects to a URL that does not answer 2xx | 3 | 2% |
@@ -35,8 +35,8 @@ The full list is in sections 3 to 7.
 | Depth | Pages |
 | --- | --- |
 | Depth 0 | 1 |
-| Depth 1 | 71 |
-| Depth 2 | 73 |
+| Depth 1 | 72 |
+| Depth 2 | 77 |
 | Depth 3 | 9 |
 
 ## 2. Summary and AI Readiness score
@@ -45,9 +45,9 @@ The full list is in sections 3 to 7.
 
 Coverage: 81% of the rubric's weighted checks could be assessed. Scored with rubric version 1 (embedded).
 
-This crawl fetched 158 internal URLs, 132 of them HTML pages that answered successfully. It produced 43 findings: 5 errors, 19 warnings and 19 notices.
+This crawl fetched 163 internal URLs, 137 of them HTML pages that answered successfully. It produced 63 findings: 5 errors, 28 warnings and 30 notices.
 
-The AI Readiness score summarises four areas: whether AI crawlers may fetch the site, whether its content can be extracted as text, whether it carries structured data, and whether its pages can be found through internal links and sitemaps. 20 technical findings (titles, descriptions, images, hreflang and similar) are counted beside the score and do not change it.
+The AI Readiness score summarises four areas: whether AI crawlers may fetch the site, whether its content can be extracted as text, whether it carries structured data, and whether its pages can be found through internal links and sitemaps. 40 technical findings (titles, descriptions, images, hreflang and similar) are counted beside the score and do not change it.
 
 Start with the blockers (section 4), then the quick wins (section 3). Every finding says why it matters, how to fix it and how to confirm the fix with a new crawl.
 
@@ -60,7 +60,7 @@ The score is this tool's own diagnostic framework. It predicts neither search ra
 | Structured data | 15 | 52 | 2 of 2 | 100% |
 | Internal discoverability | 25 | 93 | 11 of 12 | 90% |
 
-Technical findings (not in the score): 20 (0 errors, 7 warnings, 13 notices).
+Technical findings (not in the score): 40 (0 errors, 16 warnings, 24 notices).
 
 ### Checks not assessed
 
@@ -338,6 +338,31 @@ These checks could not run on this crawl. They count as not assessed, not as fai
 | `{{BASE}}/links/broken` | raw | `link` | `{{EXT}}/404 (404)` |
 | `{{BASE}}/links/broken` | raw | `link` | `{{EXT}}/500 (500)` |
 
+#### META_REFRESH_REDIRECT: Page redirects with a meta refresh
+
+- Severity: warning
+- Counts toward: technical finding (not in the score)
+- Effort: low; impact: medium
+- URLs affected: 1
+
+**What we found:** `The page redirects to /about with a meta refresh after 0 second(s).`
+
+**Why it matters:** Google treats an instant meta refresh as a permanent redirect and a delayed one as temporary, but a server-side redirect (301 or 308) is the more reliable signal, and visitors and crawlers that do not read the HTML never see a meta refresh.
+
+**Fix:** Replace the meta refresh with a server-side redirect to the target.
+
+**How to confirm:** Re-crawl: the page has no &lt;meta http-equiv="refresh"&gt; with a URL.
+
+**Based on:** [Google Search Central: Redirects and Google Search](https://developers.google.com/search/docs/crawling-indexing/301-redirects)
+
+**Example URLs:**
+
+- `{{BASE}}/redirect/meta-refresh`
+
+| URL | Source | Field | Value |
+| --- | --- | --- | --- |
+| `{{BASE}}/redirect/meta-refresh` | raw | `meta_refresh` | `0; url=/about` |
+
 #### REDIRECT_CHAIN: Internal URL redirects through a chain of redirects
 
 - Severity: warning
@@ -375,6 +400,40 @@ These checks could not run on this crawl. They count as not assessed, not as fai
 | `{{BASE}}/redirect/too-many` | response | `final_url` | `{{BASE}}/redirect/hop/11` |
 
 **URLs by path pattern**: `{{BASE}}/redirect/*` (4).
+
+#### INTERNAL_LINK_TO_REDIRECT: Page links to an internal URL that redirects
+
+- Severity: notice
+- Counts toward: technical finding (not in the score)
+- Effort: low; impact: low
+- URLs affected: 1
+
+**What we found:** `The page links to 12 internal URL(s) that redirect, first: {{BASE}}/redirect/301 (redirects to {{BASE}}/about).`
+
+**Why it matters:** Google's guide to site moves asks for internal links to be changed from the old URLs to the new ones, which saves visitors and crawlers a request and keeps link signals on one address.
+
+**Fix:** Change each link to the URL the redirect leads to.
+
+**How to confirm:** Re-crawl: no link on the page leads to an internal URL that redirects.
+
+**Based on:** [Google Search Central: Site moves with URL changes (avoid chaining redirects)](https://developers.google.com/search/docs/crawling-indexing/site-move-with-url-changes) [Google Search Central: Redirects and Google Search](https://developers.google.com/search/docs/crawling-indexing/301-redirects)
+
+**Example URLs:**
+
+- `{{BASE}}/redirects/`
+
+| URL | Source | Field | Value |
+| --- | --- | --- | --- |
+| `{{BASE}}/redirects/` | raw | `link` | `{{BASE}}/redirect/301 (redirects to {{BASE}}/about)` |
+| `{{BASE}}/redirects/` | raw | `link` | `{{BASE}}/redirect/302 (redirects to {{BASE}}/about)` |
+| `{{BASE}}/redirects/` | raw | `link` | `{{BASE}}/redirect/303 (redirects to {{BASE}}/about)` |
+| `{{BASE}}/redirects/` | raw | `link` | `{{BASE}}/redirect/307 (redirects to {{BASE}}/about)` |
+| `{{BASE}}/redirects/` | raw | `link` | `{{BASE}}/redirect/308 (redirects to {{BASE}}/about)` |
+| `{{BASE}}/redirects/` | raw | `link` | `{{BASE}}/redirect/chain-1 (redirects to {{BASE}}/redirect/final)` |
+| `{{BASE}}/redirects/` | raw | `link` | `{{BASE}}/redirect/loop-a (redirects to {{BASE}}/redirect/loop-a)` |
+| `{{BASE}}/redirects/` | raw | `link` | `{{BASE}}/redirect/self (redirects to {{BASE}}/redirect/self)` |
+| `{{BASE}}/redirects/` | raw | `link` | `{{BASE}}/redirect/too-many (redirects to {{BASE}}/redirect/hop/11)` |
+| `{{BASE}}/redirects/` | raw | `link` | `{{BASE}}/redirect/to-404 (redirects to {{BASE}}/status/404)` |
 
 ### Indexability
 
@@ -438,6 +497,31 @@ These checks could not run on this crawl. They count as not assessed, not as fai
 
 **URLs by path pattern**: `{{BASE}}/canonical/*` (2).
 
+#### ROBOTS_TXT_SYNTAX: robots.txt has lines that may be ignored
+
+- Severity: warning
+- Counts toward: technical finding (not in the score)
+- Effort: low; impact: medium
+- URLs affected: 1
+
+**What we found:** `robots.txt has 1 line(s) or part(s) that are ignored, first: line 3: Crawl delay 10 (no colon between field and value).`
+
+**Why it matters:** Google ignores invalid lines in robots.txt, and RFC 9309 tells a crawler to use the rules it can parse. A line without a colon, a rule before any user-agent line or a path that does not start with / may be ignored by a crawler that follows RFC 9309, so the rule the author meant may not be applied.
+
+**Fix:** Correct each listed line so it reads "field: value", put each rule under a user-agent line, and start each path with /.
+
+**How to confirm:** Re-crawl: robots.txt has no line that the parser cannot use as written.
+
+**Based on:** [Google Crawling Infrastructure: How Google interprets the robots.txt specification](https://developers.google.com/crawling/docs/robots-txt/robots-txt-spec) [RFC 9309 Robots Exclusion Protocol](https://www.rfc-editor.org/rfc/rfc9309.html)
+
+**Example URLs:**
+
+- `{{BASE}}/`
+
+| URL | Source | Field | Value |
+| --- | --- | --- | --- |
+| `{{BASE}}/` | robots | `{{BASE}}/robots.txt` | `line 3: Crawl delay 10 (no colon between field and value)` |
+
 #### BLOCKED_BY_ROBOTS: Internal URL is disallowed by robots.txt
 
 - Severity: notice
@@ -466,11 +550,11 @@ These checks could not run on this crawl. They count as not assessed, not as fai
 
 | URL | Source | Field | Value |
 | --- | --- | --- | --- |
-| `{{BASE}}/blocked-for-us/page` | robots | `robots_line` | `line 18: Disallow: /blocked-for-us/` |
-| `{{BASE}}/blog/drafts/secret` | robots | `robots_line` | `line 16: Disallow: /blog/drafts/` |
-| `{{BASE}}/files/report.pdf` | robots | `robots_line` | `line 15: Disallow: /*.pdf$` |
-| `{{BASE}}/noindex/pdf.pdf` | robots | `robots_line` | `line 15: Disallow: /*.pdf$` |
-| `{{BASE}}/private/secret` | robots | `robots_line` | `line 12: Disallow: /private/` |
+| `{{BASE}}/blocked-for-us/page` | robots | `robots_line` | `line 19: Disallow: /blocked-for-us/` |
+| `{{BASE}}/blog/drafts/secret` | robots | `robots_line` | `line 17: Disallow: /blog/drafts/` |
+| `{{BASE}}/files/report.pdf` | robots | `robots_line` | `line 16: Disallow: /*.pdf$` |
+| `{{BASE}}/noindex/pdf.pdf` | robots | `robots_line` | `line 16: Disallow: /*.pdf$` |
+| `{{BASE}}/private/secret` | robots | `robots_line` | `line 13: Disallow: /private/` |
 
 **URLs by path pattern**: `{{BASE}}/blocked-for-us/*` (1), `{{BASE}}/blog/*` (1), `{{BASE}}/files/*` (1), `{{BASE}}/noindex/*` (1), `{{BASE}}/private/*` (1), `{{BASE}}/search?*` (1).
 
@@ -510,6 +594,63 @@ These checks could not run on this crawl. They count as not assessed, not as fai
 
 **URLs by path pattern**: `{{BASE}}/canonical/*` (9).
 
+#### NOFOLLOW: Page has a nofollow robots rule
+
+- Severity: notice
+- Counts toward: technical finding (not in the score)
+- Effort: low; impact: medium
+- URLs affected: 3
+
+**What we found:** `Page has a nofollow robots rule (3 URLs)`
+
+**Why it matters:** A nofollow (or none) robots rule asks Google not to follow the links on the page, so pages that are linked only from it may not be discovered through it. It may well be intended.
+
+**Fix:** If the links should be followed, remove nofollow or none from the robots meta tag or X-Robots-Tag header; if it is intended, no change is needed.
+
+**How to confirm:** Re-crawl: no robots rule that applies to Googlebot says nofollow or none.
+
+**Based on:** [Google Search Central: Robots meta tag, data-nosnippet, and X-Robots-Tag specifications](https://developers.google.com/search/docs/crawling-indexing/robots-meta-tag)
+
+**Example URLs:**
+
+- `{{BASE}}/noindex/header-and-meta`
+- `{{BASE}}/noindex/nofollow`
+- `{{BASE}}/noindex/none`
+
+| URL | Source | Field | Value |
+| --- | --- | --- | --- |
+| `{{BASE}}/noindex/header-and-meta` | raw | `meta_robots` | `noindex` |
+| `{{BASE}}/noindex/header-and-meta` | header | `x_robots_tag` | `nofollow` |
+| `{{BASE}}/noindex/nofollow` | raw | `meta_robots` | `noindex, nofollow` |
+| `{{BASE}}/noindex/none` | raw | `meta_robots` | `none` |
+
+**URLs by path pattern**: `{{BASE}}/noindex/*` (3).
+
+#### NOIMAGEINDEX: Page has a noimageindex rule
+
+- Severity: notice
+- Counts toward: technical finding (not in the score)
+- Effort: low; impact: low
+- URLs affected: 1
+
+**What we found:** `A robots rule that applies to Googlebot says noimageindex.`
+
+**Why it matters:** A noimageindex rule asks Google not to index the images on the page. It may well be intended.
+
+**Fix:** If the images should be findable, remove noimageindex from the robots meta tag or X-Robots-Tag header.
+
+**How to confirm:** Re-crawl: no robots rule that applies to Googlebot says noimageindex.
+
+**Based on:** [Google Search Central: Robots meta tag, data-nosnippet, and X-Robots-Tag specifications](https://developers.google.com/search/docs/crawling-indexing/robots-meta-tag)
+
+**Example URLs:**
+
+- `{{BASE}}/directives/noimageindex`
+
+| URL | Source | Field | Value |
+| --- | --- | --- | --- |
+| `{{BASE}}/directives/noimageindex` | raw | `meta_robots` | `noimageindex` |
+
 #### NOINDEX: Page has a noindex rule
 
 - Severity: notice
@@ -546,6 +687,81 @@ These checks could not run on this crawl. They count as not assessed, not as fai
 | `{{BASE}}/noindex/header-and-meta` | header | `x_robots_tag` | `nofollow` |
 
 **URLs by path pattern**: `{{BASE}}/noindex/*` (8), `{{BASE}}/js/*` (1).
+
+#### NOTRANSLATE: Page has a notranslate rule
+
+- Severity: notice
+- Counts toward: technical finding (not in the score)
+- Effort: low; impact: low
+- URLs affected: 1
+
+**What we found:** `A robots rule that applies to Googlebot says notranslate.`
+
+**Why it matters:** A notranslate rule asks Google not to offer a translation of the page in search results. It may well be intended.
+
+**Fix:** If translation should be offered, remove notranslate from the robots meta tag or X-Robots-Tag header.
+
+**How to confirm:** Re-crawl: no robots rule that applies to Googlebot says notranslate.
+
+**Based on:** [Google Search Central: Robots meta tag, data-nosnippet, and X-Robots-Tag specifications](https://developers.google.com/search/docs/crawling-indexing/robots-meta-tag)
+
+**Example URLs:**
+
+- `{{BASE}}/directives/notranslate`
+
+| URL | Source | Field | Value |
+| --- | --- | --- | --- |
+| `{{BASE}}/directives/notranslate` | raw | `meta_robots` | `googlebot: notranslate` |
+
+#### PAGE_EXPIRY: Page has an unavailable\_after rule
+
+- Severity: notice
+- Counts toward: technical finding (not in the score)
+- Effort: low; impact: low
+- URLs affected: 1
+
+**What we found:** `A robots rule that applies to Googlebot says unavailable_after:2030-01-01.`
+
+**Why it matters:** An unavailable\_after rule asks Google to stop showing the page in search results after the given date. The crawler does not compare the date with the clock, so a date that has passed is reported the same way as a future one.
+
+**Fix:** Check that the date is intended; remove unavailable\_after if the page should stay in search results.
+
+**How to confirm:** Re-crawl: no robots rule that applies to Googlebot has unavailable\_after.
+
+**Based on:** [Google Search Central: Robots meta tag, data-nosnippet, and X-Robots-Tag specifications](https://developers.google.com/search/docs/crawling-indexing/robots-meta-tag)
+
+**Example URLs:**
+
+- `{{BASE}}/directives/expiry`
+
+| URL | Source | Field | Value |
+| --- | --- | --- | --- |
+| `{{BASE}}/directives/expiry` | raw | `meta_robots` | `unavailable_after: 2030-01-01` |
+
+#### SNIPPET_RESTRICTED: Page restricts its snippet
+
+- Severity: notice
+- Counts toward: technical finding (not in the score)
+- Effort: low; impact: low
+- URLs affected: 1
+
+**What we found:** `A robots rule that applies to Googlebot says nosnippet.`
+
+**Why it matters:** A nosnippet or max-snippet:0 rule tells Google not to show a text snippet for the page in search results. It may well be intended.
+
+**Fix:** If a snippet is wanted, remove nosnippet or raise max-snippet in the robots meta tag or X-Robots-Tag header.
+
+**How to confirm:** Re-crawl: no robots rule that applies to Googlebot says nosnippet or max-snippet:0.
+
+**Based on:** [Google Search Central: Robots meta tag, data-nosnippet, and X-Robots-Tag specifications](https://developers.google.com/search/docs/crawling-indexing/robots-meta-tag) [Google Search Central: Control your snippets in search results](https://developers.google.com/search/docs/appearance/snippet)
+
+**Example URLs:**
+
+- `{{BASE}}/directives/snippet`
+
+| URL | Source | Field | Value |
+| --- | --- | --- | --- |
+| `{{BASE}}/directives/snippet` | raw | `meta_robots` | `nosnippet` |
 
 ### On-page content
 
@@ -584,6 +800,31 @@ These checks could not run on this crawl. They count as not assessed, not as fai
 | `{{BASE}}/dup/page-2` | raw | `content_group` | `16` |
 
 **URLs by path pattern**: `{{BASE}}/markdown/*` (3), `{{BASE}}/dup/*` (2), `{{BASE}}/js/*` (2), `{{BASE}}/large/*` (2), `{{BASE}}/about` (1), `{{BASE}}/about?*` (1), `{{BASE}}/dup/*?*` (1).
+
+#### DESCRIPTION_MULTIPLE: Page has more than one meta description
+
+- Severity: warning
+- Counts toward: technical finding (not in the score)
+- Effort: low; impact: low
+- URLs affected: 1
+
+**What we found:** `The page has 2 meta descriptions; the first is "First description.".`
+
+**Why it matters:** The HTML Standard allows no more than one meta element named description per document. Google may use the meta description for the snippet, and with several it is not clear which one is meant.
+
+**Fix:** Keep one &lt;meta name="description"&gt; and remove the others, including any a plugin or theme adds.
+
+**How to confirm:** Re-crawl: the page has exactly one meta description.
+
+**Based on:** [WHATWG HTML Standard: Standard metadata names (description)](https://html.spec.whatwg.org/multipage/semantics.html#standard-metadata-names) [Google Search Central: Control your snippets in search results](https://developers.google.com/search/docs/appearance/snippet)
+
+**Example URLs:**
+
+- `{{BASE}}/onpage/two-descriptions`
+
+| URL | Source | Field | Value |
+| --- | --- | --- | --- |
+| `{{BASE}}/onpage/two-descriptions` | raw | `description_count` | `2` |
 
 #### TITLE_DUPLICATE: Several indexable pages share the same title
 
@@ -653,6 +894,31 @@ These checks could not run on this crawl. They count as not assessed, not as fai
 | `{{BASE}}/onpage/whitespace-title` | raw | `title` | `""` |
 
 **URLs by path pattern**: `{{BASE}}/onpage/*` (3), `{{BASE}}/js/*` (1).
+
+#### TITLE_MULTIPLE: Page has more than one &lt;title&gt; element
+
+- Severity: warning
+- Counts toward: technical finding (not in the score)
+- Effort: low; impact: low
+- URLs affected: 1
+
+**What we found:** `The page has 2 <title> elements; the first is "First title".`
+
+**Why it matters:** The HTML Standard allows no more than one title element per document. When a page has several, which one a search engine uses for the title link is not under the site's control.
+
+**Fix:** Keep one &lt;title&gt; in the &lt;head&gt; and remove the others, including any a script or plugin adds.
+
+**How to confirm:** Re-crawl: the page has exactly one &lt;title&gt; element.
+
+**Based on:** [WHATWG HTML Standard: The title element](https://html.spec.whatwg.org/multipage/semantics.html#the-title-element) [Google Search Central: Influencing title links in Google Search](https://developers.google.com/search/docs/appearance/title-link)
+
+**Example URLs:**
+
+- `{{BASE}}/onpage/two-titles`
+
+| URL | Source | Field | Value |
+| --- | --- | --- | --- |
+| `{{BASE}}/onpage/two-titles` | raw | `title_count` | `2` |
 
 #### DESCRIPTION_DUPLICATE: Several indexable pages share the same meta description
 
@@ -815,6 +1081,31 @@ These checks could not run on this crawl. They count as not assessed, not as fai
 | `{{BASE}}/onpage/multiple-h1` | raw | `h1` | `Second` |
 | `{{BASE}}/onpage/multiple-h1` | raw | `h1` | `Third` |
 
+#### HEADING_LEVEL_SKIPPED: Heading level skips a rank
+
+- Severity: notice
+- Counts toward: technical finding (not in the score)
+- Effort: low; impact: low
+- URLs affected: 1
+
+**What we found:** `1 heading(s) skip a level; the first is h4 "Skipped level" follows h2 "Second section".`
+
+**Why it matters:** The W3C tutorial on headings says that skipping heading ranks, such as an &lt;h4&gt; straight after an &lt;h2&gt;, can be confusing and should be avoided where possible. Headings are how readers and tools skim the structure of a page.
+
+**Fix:** Use the next heading level down for each subsection, and style headings with CSS rather than by choosing a different level.
+
+**How to confirm:** Re-crawl: no heading is more than one level deeper than the heading before it.
+
+**Based on:** [W3C WAI Tutorials: Headings](https://www.w3.org/WAI/tutorials/page-structure/headings/)
+
+**Example URLs:**
+
+- `{{BASE}}/onpage/headings`
+
+| URL | Source | Field | Value |
+| --- | --- | --- | --- |
+| `{{BASE}}/onpage/headings` | raw | `heading` | `h4 "Skipped level" follows h2 "Second section"` |
+
 #### HTML_LANG_MISSING: Page does not declare its language
 
 - Severity: notice
@@ -856,10 +1147,10 @@ These checks could not run on this crawl. They count as not assessed, not as fai
 - Severity: notice
 - Counts toward: technical finding (not in the score)
 - Effort: high; impact: medium
-- URLs affected: 91
+- URLs affected: 96
 - Threshold (a configurable default): min\_words = 200 words
 
-**What we found:** `Page has fewer words than the configured minimum (91 URLs)`
+**What we found:** `Page has fewer words than the configured minimum (96 URLs)`
 
 **Why it matters:** Google states it has no preferred word count; its guidance asks whether content provides substantial, complete information. A page with very little text may not, so it is listed for review.
 
@@ -876,7 +1167,7 @@ These checks could not run on this crawl. They count as not assessed, not as fai
 - `{{BASE}}/about?utm_source=newsletter&utm_medium=email`
 - `{{BASE}}/ai/content-usage`
 - `{{BASE}}/ai/content-usage-invalid`
-- and 86 more
+- and 91 more
 
 | URL | Source | Field | Value |
 | --- | --- | --- | --- |
@@ -886,7 +1177,40 @@ These checks could not run on this crawl. They count as not assessed, not as fai
 | `{{BASE}}/ai/content-usage` | raw | `word_count` | `161` |
 | `{{BASE}}/ai/content-usage-invalid` | raw | `word_count` | `161` |
 
-**URLs by path pattern**: `{{BASE}}/onpage/*` (15), `{{BASE}}/js/*` (9), `{{BASE}}/gen/*` (7), `{{BASE}}/intl/*` (7), `{{BASE}}/blog/*` (6), `{{BASE}}/charset/*` (6), `{{BASE}}/malformed/*` (6), `{{BASE}}/structured/*` (6), `{{BASE}}/canonical/*` (5), `{{BASE}}/ai/*` (2), 18 more patterns.
+**URLs by path pattern**: `{{BASE}}/onpage/*` (15), `{{BASE}}/js/*` (9), `{{BASE}}/gen/*` (7), `{{BASE}}/intl/*` (7), `{{BASE}}/blog/*` (6), `{{BASE}}/charset/*` (6), `{{BASE}}/malformed/*` (6), `{{BASE}}/structured/*` (6), `{{BASE}}/canonical/*` (5), `{{BASE}}/directives/*` (4), 20 more patterns.
+
+#### NEAR_DUPLICATE: Several pages have nearly the same content
+
+- Severity: notice
+- Counts toward: technical finding (not in the score)
+- Effort: medium; impact: medium
+- URLs affected: 4
+
+**What we found:** `Several pages have nearly the same content (4 URLs)`
+
+**Why it matters:** When pages carry almost the same content, Google groups them as duplicates and picks one as canonical. Nearly identical pages are found by comparing a SimHash of the visible text of each page, which is a similarity estimate, not proof; the distance is set by analysis.near\_duplicate\_distance.
+
+**Fix:** Check whether the pages are meant to differ. If not, point them at one preferred URL with rel="canonical" or a redirect; if they are, make their content distinct.
+
+**How to confirm:** Re-crawl: the page is in no near-duplicate group.
+
+**Based on:** [Google Search Central: What is URL canonicalization](https://developers.google.com/search/docs/crawling-indexing/canonicalization) [Google Search Central: How to specify a canonical URL with rel="canonical" and other methods](https://developers.google.com/search/docs/crawling-indexing/consolidate-duplicate-urls)
+
+**Example URLs:**
+
+- `{{BASE}}/dup/near`
+- `{{BASE}}/dup/page-1`
+- `{{BASE}}/dup/page-1?sort=asc`
+- `{{BASE}}/dup/page-2`
+
+| URL | Source | Field | Value |
+| --- | --- | --- | --- |
+| `{{BASE}}/dup/near` | raw | `near_content_group` | `18` |
+| `{{BASE}}/dup/page-1` | raw | `near_content_group` | `18` |
+| `{{BASE}}/dup/page-1?sort=asc` | raw | `near_content_group` | `18` |
+| `{{BASE}}/dup/page-2` | raw | `near_content_group` | `18` |
+
+**URLs by path pattern**: `{{BASE}}/dup/*` (3), `{{BASE}}/dup/*?*` (1).
 
 #### TITLE_TOO_LONG: Title is longer than the configured maximum
 
@@ -952,6 +1276,56 @@ These checks could not run on this crawl. They count as not assessed, not as fai
 **URLs by path pattern**: `{{BASE}}/onpage/*` (3), `{{BASE}}/products/*` (2), `{{BASE}}/blog/` (1), `{{BASE}}/caf%C3%A9` (1), `{{BASE}}/charset/*` (1), `{{BASE}}/malformed/*` (1), `{{BASE}}/markdown/*` (1), `{{BASE}}/products/` (1), `{{BASE}}/redirects/` (1), `{{BASE}}/search?*` (1), 1 more patterns.
 
 ### Canonicals and international
+
+#### CANONICAL_OUTSIDE_HEAD: Canonical link is in the &lt;body&gt;
+
+- Severity: warning
+- Counts toward: technical finding (not in the score)
+- Effort: low; impact: medium
+- URLs affected: 1
+
+**What we found:** `The page has 1 rel=canonical link(s) in the <body>, which search engines ignore; the first is {{BASE}}/canonical/target.`
+
+**Why it matters:** Google accepts a rel="canonical" link element only inside the &lt;head&gt;. A canonical link in the &lt;body&gt;, often a sign of markup injected by a script or a broken &lt;head&gt;, is ignored.
+
+**Fix:** Move the canonical link into the &lt;head&gt;, and check for unclosed or misplaced elements that end the &lt;head&gt; early.
+
+**How to confirm:** Re-crawl: the page has no rel=canonical link in the &lt;body&gt;.
+
+**Based on:** [Google Search Central: How to specify a canonical URL with rel="canonical" and other methods](https://developers.google.com/search/docs/crawling-indexing/consolidate-duplicate-urls)
+
+**Example URLs:**
+
+- `{{BASE}}/canonical/in-body`
+
+| URL | Source | Field | Value |
+| --- | --- | --- | --- |
+| `{{BASE}}/canonical/in-body` | raw | `body_canonical` | `{{BASE}}/canonical/target` |
+
+#### CANONICAL_TO_NONINDEXABLE: Canonical URL is noindex or blocked by robots.txt
+
+- Severity: warning
+- Counts toward: technical finding (not in the score)
+- Effort: low; impact: medium
+- URLs affected: 1
+
+**What we found:** `The canonical URL {{BASE}}/noindex/meta has a noindex rule.`
+
+**Why it matters:** Google advises against using noindex to stop a page from being chosen as canonical, because noindex removes the page from Search completely, and a page blocked by robots.txt cannot be read to see its content or its noindex rule. A canonical URL that is either of these gives search engines nothing to consolidate to.
+
+**Fix:** Point the canonical at an indexable page, or remove the noindex rule or the robots.txt block from the canonical page.
+
+**How to confirm:** Re-crawl: each canonical URL is an indexable page that robots.txt allows.
+
+**Based on:** [Google Search Central: How to specify a canonical URL with rel="canonical" and other methods](https://developers.google.com/search/docs/crawling-indexing/consolidate-duplicate-urls) [Google Search Central: Block search indexing with noindex](https://developers.google.com/search/docs/crawling-indexing/block-indexing)
+
+**Example URLs:**
+
+- `{{BASE}}/canonical/to-noindex`
+
+| URL | Source | Field | Value |
+| --- | --- | --- | --- |
+| `{{BASE}}/canonical/to-noindex` | raw | `canonical` | `{{BASE}}/noindex/meta (has a noindex rule)` |
 
 #### HREFLANG_INVALID_LANG: hreflang value is not a language code Google supports
 
@@ -1039,6 +1413,42 @@ These checks could not run on this crawl. They count as not assessed, not as fai
 | --- | --- | --- | --- |
 | `{{BASE}}/canonical/chain-a` | raw | `canonical_path` | `{{BASE}}/canonical/chain-a -> {{BASE}}/canonical/chain-b -> {{BASE}}/canonical/target` |
 
+#### CANONICAL_MISSING: Indexable page has no canonical URL
+
+- Severity: notice
+- Counts toward: technical finding (not in the score)
+- Effort: low; impact: medium
+- URLs affected: 114
+
+**What we found:** `Indexable page has no canonical URL (114 URLs)`
+
+**Why it matters:** Google recommends a rel="canonical" link on the canonical page itself (a self-referential canonical), so that the page keeps its preferred URL when it is also reachable with other parameters or paths.
+
+**Fix:** Add &lt;link rel="canonical" href="..."&gt; with the page's preferred absolute URL to the &lt;head&gt;.
+
+**How to confirm:** Re-crawl: the page names a canonical URL in its &lt;head&gt; or in a Link header.
+
+**Based on:** [Google Search Central: How to specify a canonical URL with rel="canonical" and other methods](https://developers.google.com/search/docs/crawling-indexing/consolidate-duplicate-urls)
+
+**Example URLs:**
+
+- `{{BASE}}/`
+- `{{BASE}}/a11y/controls`
+- `{{BASE}}/about`
+- `{{BASE}}/about?utm_source=newsletter&utm_medium=email`
+- `{{BASE}}/ai/content-usage`
+- and 109 more
+
+| URL | Source | Field | Value |
+| --- | --- | --- | --- |
+| `{{BASE}}/` | raw | `canonical` | `(none)` |
+| `{{BASE}}/a11y/controls` | raw | `canonical` | `(none)` |
+| `{{BASE}}/about` | raw | `canonical` | `(none)` |
+| `{{BASE}}/about?utm_source=newsletter&utm_medium=email` | raw | `canonical` | `(none)` |
+| `{{BASE}}/ai/content-usage` | raw | `canonical` | `(none)` |
+
+**URLs by path pattern**: `{{BASE}}/onpage/*` (15), `{{BASE}}/js/*` (8), `{{BASE}}/structured/*` (8), `{{BASE}}/gen/*` (7), `{{BASE}}/intl/*` (7), `{{BASE}}/blog/*` (6), `{{BASE}}/charset/*` (6), `{{BASE}}/dup/*` (6), `{{BASE}}/malformed/*` (6), `{{BASE}}/directives/*` (4), 31 more patterns.
+
 #### HREFLANG_MISSING_SELF: hreflang annotations do not include the page itself
 
 - Severity: notice
@@ -1063,6 +1473,41 @@ These checks could not run on this crawl. They count as not assessed, not as fai
 | URL | Source | Field | Value |
 | --- | --- | --- | --- |
 | `{{BASE}}/intl/invalid` | raw | `hreflang` | `english {{BASE}}/intl/en/` |
+
+#### HREFLANG_NO_XDEFAULT: hreflang annotations have no x-default
+
+- Severity: notice
+- Counts toward: technical finding (not in the score)
+- Effort: low; impact: low
+- URLs affected: 5
+
+**What we found:** `hreflang annotations have no x-default (5 URLs)`
+
+**Why it matters:** Google suggests a fallback page for users whose language or region matches none of the alternates, marked with the reserved x-default value, especially on language selectors and pages that redirect by location. Only pages with at least two alternates are checked.
+
+**Fix:** Add an hreflang="x-default" annotation that names the fallback page, on every page of the set.
+
+**How to confirm:** Re-crawl: the page's hreflang annotations include x-default.
+
+**Based on:** [Google Search Central: Tell Google about localized versions of your page](https://developers.google.com/search/docs/specialty/international/localized-versions)
+
+**Example URLs:**
+
+- `{{BASE}}/intl/de/`
+- `{{BASE}}/intl/header`
+- `{{BASE}}/intl/invalid`
+- `{{BASE}}/intl/sitemap-a`
+- `{{BASE}}/intl/sitemap-b`
+
+| URL | Source | Field | Value |
+| --- | --- | --- | --- |
+| `{{BASE}}/intl/de/` | raw | `hreflang` | `de {{BASE}}/intl/de/` |
+| `{{BASE}}/intl/header` | raw | `hreflang` | `es {{BASE}}/intl/header` |
+| `{{BASE}}/intl/invalid` | raw | `hreflang` | `english {{BASE}}/intl/en/` |
+| `{{BASE}}/intl/sitemap-a` | sitemap | `hreflang` | `en {{BASE}}/intl/sitemap-a` |
+| `{{BASE}}/intl/sitemap-b` | sitemap | `hreflang` | `nl {{BASE}}/intl/sitemap-b` |
+
+**URLs by path pattern**: `{{BASE}}/intl/*` (5).
 
 ### Images
 
@@ -1125,6 +1570,56 @@ These checks could not run on this crawl. They count as not assessed, not as fai
 
 **URLs by path pattern**: `{{BASE}}/canonical/*` (2), `{{BASE}}/markdown/*` (1).
 
+#### SITEMAP_EMPTY: Sitemap lists no URLs
+
+- Severity: warning
+- Counts toward: technical finding (not in the score)
+- Effort: low; impact: medium
+- URLs affected: 1
+
+**What we found:** `The sitemap {{BASE}}/sitemaps/empty.xml lists no URLs.`
+
+**Why it matters:** The sitemaps.org protocol requires a url entry with a loc in a urlset. A sitemap with none tells search engines nothing.
+
+**Fix:** Fill the sitemap with the URLs you want indexed, or remove it and its robots.txt line.
+
+**How to confirm:** Re-crawl: the sitemap lists at least one URL.
+
+**Based on:** [sitemaps.org: Sitemaps XML format](https://www.sitemaps.org/protocol.html)
+
+**Example URLs:**
+
+- `{{BASE}}/`
+
+| URL | Source | Field | Value |
+| --- | --- | --- | --- |
+| `{{BASE}}/` | sitemap | `{{BASE}}/sitemaps/empty.xml` | `0 url entries` |
+
+#### SITEMAP_INVALID: Sitemap cannot be read
+
+- Severity: warning
+- Counts toward: technical finding (not in the score)
+- Effort: low; impact: medium
+- URLs affected: 1
+
+**What we found:** `The sitemap {{BASE}}/sitemaps/malformed.xml could not be read: sitemap: XML syntax error on line 3: unexpected EOF.`
+
+**Why it matters:** The sitemap answered 200 but is not a sitemap or sitemap index in the sitemaps.org format (for example it is not well-formed XML), so search engines cannot read the URLs it lists.
+
+**Fix:** Regenerate the sitemap in the sitemaps.org XML format, UTF-8 encoded, and check it opens as XML.
+
+**How to confirm:** Re-crawl: the sitemap parses as a urlset or sitemapindex.
+
+**Based on:** [sitemaps.org: Sitemaps XML format](https://www.sitemaps.org/protocol.html) [Google Search Central: Build and submit a sitemap](https://developers.google.com/search/docs/crawling-indexing/sitemaps/build-sitemap)
+
+**Example URLs:**
+
+- `{{BASE}}/`
+
+| URL | Source | Field | Value |
+| --- | --- | --- | --- |
+| `{{BASE}}/` | sitemap | `{{BASE}}/sitemaps/malformed.xml` | `sitemap: XML syntax error on line 3: unexpected EOF` |
+
 #### SITEMAP_NON_200: Sitemap lists a URL that does not answer 200
 
 - Severity: warning
@@ -1183,14 +1678,39 @@ These checks could not run on this crawl. They count as not assessed, not as fai
 
 **URLs by path pattern**: `{{BASE}}/canonical/*` (1), `{{BASE}}/noindex/*` (1).
 
+#### SITEMAP_TOO_MANY_URLS: Sitemap has more than 50,000 URLs
+
+- Severity: warning
+- Counts toward: technical finding (not in the score)
+- Effort: low; impact: medium
+- URLs affected: 1
+
+**What we found:** `The sitemap {{BASE}}/sitemaps/huge.xml.gz lists more than 50000 URLs; only the first 50000 were read.`
+
+**Why it matters:** A sitemap file may list at most 50,000 URLs; Google asks for no more than that or 50 MB uncompressed. Only the first 50,000 entries were read here, and search engines may ignore the rest.
+
+**Fix:** Split the sitemap into several files and list them in a sitemap index.
+
+**How to confirm:** Re-crawl: each sitemap file lists at most 50,000 URLs.
+
+**Based on:** [sitemaps.org: Sitemaps XML format](https://www.sitemaps.org/protocol.html) [Google Search Central: Build and submit a sitemap](https://developers.google.com/search/docs/crawling-indexing/sitemaps/build-sitemap)
+
+**Example URLs:**
+
+- `{{BASE}}/`
+
+| URL | Source | Field | Value |
+| --- | --- | --- | --- |
+| `{{BASE}}/` | sitemap | `{{BASE}}/sitemaps/huge.xml.gz` | `more than 50000 url entries` |
+
 #### NOT_IN_SITEMAP: Indexable page is missing from the sitemaps
 
 - Severity: notice
 - Counts toward: AI Readiness score, Internal discoverability
 - Effort: low; impact: medium
-- URLs affected: 99
+- URLs affected: 104
 
-**What we found:** `Indexable page is missing from the sitemaps (99 URLs)`
+**What we found:** `Indexable page is missing from the sitemaps (104 URLs)`
 
 **Why it matters:** The site has sitemaps, but this indexable page is not in any of them. A sitemap tells search engines which pages you think are important and helps them discover URLs; it does not guarantee crawling or indexing.
 
@@ -1207,7 +1727,7 @@ These checks could not run on this crawl. They count as not assessed, not as fai
 - `{{BASE}}/ai/content-usage`
 - `{{BASE}}/ai/content-usage-invalid`
 - `{{BASE}}/blog/?page=2`
-- and 94 more
+- and 99 more
 
 | URL | Source | Field | Value |
 | --- | --- | --- | --- |
@@ -1217,7 +1737,32 @@ These checks could not run on this crawl. They count as not assessed, not as fai
 | `{{BASE}}/ai/content-usage-invalid` | sitemap | `in_sitemap` | `false` |
 | `{{BASE}}/blog/?page=2` | sitemap | `in_sitemap` | `false` |
 
-**URLs by path pattern**: `{{BASE}}/onpage/*` (15), `{{BASE}}/js/*` (9), `{{BASE}}/structured/*` (8), `{{BASE}}/malformed/*` (7), `{{BASE}}/charset/*` (6), `{{BASE}}/dup/*` (6), `{{BASE}}/canonical/*` (5), `{{BASE}}/intl/*` (5), `{{BASE}}/markdown/*` (5), `{{BASE}}/blog/*` (3), 24 more patterns.
+**URLs by path pattern**: `{{BASE}}/onpage/*` (15), `{{BASE}}/js/*` (9), `{{BASE}}/structured/*` (8), `{{BASE}}/malformed/*` (7), `{{BASE}}/charset/*` (6), `{{BASE}}/dup/*` (6), `{{BASE}}/canonical/*` (5), `{{BASE}}/intl/*` (5), `{{BASE}}/markdown/*` (5), `{{BASE}}/directives/*` (4), 26 more patterns.
+
+#### SITEMAP_LASTMOD_INVALID: Sitemap has an invalid lastmod date
+
+- Severity: notice
+- Counts toward: technical finding (not in the score)
+- Effort: low; impact: low
+- URLs affected: 1
+
+**What we found:** `The sitemap {{BASE}}/sitemaps/blog.xml has 1 entries with a lastmod that is not a W3C Datetime, first: "not-a-date" on {{BASE}}/blog/post-3.`
+
+**Why it matters:** The sitemaps.org protocol says lastmod should be in W3C Datetime format (YYYY-MM-DD, optionally with a time and time zone). A value in another format may be ignored. A missing lastmod is not a finding, because the tag is optional.
+
+**Fix:** Write each lastmod as a W3C Datetime, for example 2026-12-18 or 2026-12-18T09:30:00+00:00.
+
+**How to confirm:** Re-crawl: every lastmod in the sitemap is a valid W3C Datetime.
+
+**Based on:** [sitemaps.org: Sitemaps XML format](https://www.sitemaps.org/protocol.html) [Google Search Central: Build and submit a sitemap](https://developers.google.com/search/docs/crawling-indexing/sitemaps/build-sitemap)
+
+**Example URLs:**
+
+- `{{BASE}}/`
+
+| URL | Source | Field | Value |
+| --- | --- | --- | --- |
+| `{{BASE}}/` | sitemap | `{{BASE}}/sitemaps/blog.xml` | `{{BASE}}/blog/post-3 lastmod "not-a-date"` |
 
 ### Structured data
 
@@ -1251,9 +1796,9 @@ These checks could not run on this crawl. They count as not assessed, not as fai
 - Severity: notice
 - Counts toward: AI Readiness score, Structured data
 - Effort: medium; impact: medium
-- URLs affected: 108
+- URLs affected: 113
 
-**What we found:** `Indexable page has no structured data (108 URLs)`
+**What we found:** `Indexable page has no structured data (113 URLs)`
 
 **Why it matters:** Neither the raw HTML nor the rendered DOM has a JSON-LD, microdata or RDFa block. Google uses structured data it finds to understand the content of a page and to make it eligible for rich results; structured data is optional and its absence is not an error, but a page without it gives search engines and other machines no explicit description of what it is about.
 
@@ -1270,7 +1815,7 @@ These checks could not run on this crawl. They count as not assessed, not as fai
 - `{{BASE}}/about`
 - `{{BASE}}/about?utm_source=newsletter&utm_medium=email`
 - `{{BASE}}/ai/content-usage`
-- and 103 more
+- and 108 more
 
 | URL | Source | Field | Value |
 | --- | --- | --- | --- |
@@ -1280,7 +1825,7 @@ These checks could not run on this crawl. They count as not assessed, not as fai
 | `{{BASE}}/about?utm_source=newsletter&utm_medium=email` | raw | `structured_data` | `0 blocks in the raw HTML` |
 | `{{BASE}}/ai/content-usage` | raw | `structured_data` | `0 blocks in the raw HTML` |
 
-**URLs by path pattern**: `{{BASE}}/onpage/*` (15), `{{BASE}}/js/*` (9), `{{BASE}}/gen/*` (7), `{{BASE}}/intl/*` (7), `{{BASE}}/blog/*` (6), `{{BASE}}/charset/*` (6), `{{BASE}}/dup/*` (6), `{{BASE}}/malformed/*` (6), `{{BASE}}/canonical/*` (5), `{{BASE}}/markdown/*` (4), 29 more patterns.
+**URLs by path pattern**: `{{BASE}}/onpage/*` (15), `{{BASE}}/js/*` (9), `{{BASE}}/gen/*` (7), `{{BASE}}/intl/*` (7), `{{BASE}}/blog/*` (6), `{{BASE}}/charset/*` (6), `{{BASE}}/dup/*` (6), `{{BASE}}/malformed/*` (6), `{{BASE}}/canonical/*` (5), `{{BASE}}/directives/*` (4), 31 more patterns.
 
 ### AI access
 
@@ -1307,8 +1852,8 @@ These checks could not run on this crawl. They count as not assessed, not as fai
 
 | URL | Source | Field | Value |
 | --- | --- | --- | --- |
-| `{{BASE}}/` | robots | `{{BASE}}/robots.txt` | `Claude-SearchBot: line 40: Disallow: /` |
-| `{{BASE}}/` | robots | `{{BASE}}/robots.txt` | `ClaudeBot: line 37: Allow: /` |
+| `{{BASE}}/` | robots | `{{BASE}}/robots.txt` | `Claude-SearchBot: line 41: Disallow: /` |
+| `{{BASE}}/` | robots | `{{BASE}}/robots.txt` | `ClaudeBot: line 38: Allow: /` |
 | `{{BASE}}/` | robots | `user_agent_list` | `list embedded, checked 2026-11-22` |
 
 #### MARKDOWN_NO_VARY: Markdown served by content negotiation without Vary: Accept
@@ -1414,7 +1959,7 @@ These checks could not run on this crawl. They count as not assessed, not as fai
 
 | URL | Source | Field | Value |
 | --- | --- | --- | --- |
-| `{{BASE}}/` | robots | `{{BASE}}/robots.txt` | `line 49: content-signal: ai-train=maybe (ai-train=maybe: the value must be yes or no)` |
+| `{{BASE}}/` | robots | `{{BASE}}/robots.txt` | `line 50: content-signal: ai-train=maybe (ai-train=maybe: the value must be yes or no)` |
 
 #### LLMS_TXT_LINK_ERROR: llms.txt lists a URL that does not answer 200
 
@@ -1496,7 +2041,7 @@ These checks could not run on this crawl. They count as not assessed, not as fai
 
 | URL | Source | Field | Value |
 | --- | --- | --- | --- |
-| `{{BASE}}/` | robots | `{{BASE}}/robots.txt lines 44, 45` | `line 45 gives a usage preference for the whole site, but the same group disallows it (line 44: Disallow: /); usage preferences apply only to what may be crawled, so this line has no effect` |
+| `{{BASE}}/` | robots | `{{BASE}}/robots.txt lines 45, 46` | `line 46 gives a usage preference for the whole site, but the same group disallows it (line 45: Disallow: /); usage preferences apply only to what may be crawled, so this line has no effect` |
 
 ## 6. Inferred assessments
 
@@ -1513,12 +2058,12 @@ Not enabled. Inferred (LLM) assessments are optional, off by default and need th
 | 5 | blocker | CLIENT_ERROR_4XX: Internal URL answers with a 4xx client error | 3 | about +0.1 points | medium | high |
 | 6 | quick win | AI_SEARCH_BLOCKED_TRAINING_ALLOWED: robots.txt blocks a vendor's AI search crawler but allows its training crawler | 1 | about +7.1 points | low | high |
 | 7 | quick win | TITLE_MISSING: Page has no title or an empty title | 4 | about +0.2 points | low | high |
-| 8 | other | STRUCTURED_DATA_MISSING: Indexable page has no structured data | 108 | about +7.1 points | medium | medium |
+| 8 | other | STRUCTURED_DATA_MISSING: Indexable page has no structured data | 113 | about +7.1 points | medium | medium |
 | 9 | other | USAGE_PREF_UNRECOGNISED: robots.txt has usage preferences that are not recognised | 1 | about +2.9 points | low | medium |
 | 10 | other | MARKDOWN_PARITY_GAP: Served Markdown leaves out content of the HTML page | 1 | about +2.5 points | medium | medium |
 | 11 | other | USAGE_PREF_CONFLICT: robots.txt usage preferences contradict each other or have no effect | 1 | about +1.4 points | low | medium |
 | 12 | other | MARKDOWN_NO_VARY: Markdown served by content negotiation without Vary: Accept | 1 | about +1.3 points | low | medium |
-| 13 | other | NOT_IN_SITEMAP: Indexable page is missing from the sitemaps | 99 | about +1.2 points | low | medium |
+| 13 | other | NOT_IN_SITEMAP: Indexable page is missing from the sitemaps | 104 | about +1.2 points | low | medium |
 | 14 | other | HTML_LANG_MISSING: Page does not declare its language | 11 | about +0.3 points | low | medium |
 | 15 | other | H1_MISSING: Page has no H1 heading | 6 | about +0.2 points | low | medium |
 | 16 | other | ORPHAN_PAGE: Page is not linked from any crawled page | 3 | about +0.1 points | medium | high |
@@ -1530,25 +2075,45 @@ Not enabled. Inferred (LLM) assessments are optional, off by default and need th
 | 22 | other | USAGE_PREF_HEADER_UNRECOGNISED: Page sends usage-preference headers that are not recognised | 1 | under 0.1 points | low | medium |
 | 23 | other | CANONICAL_CHAIN: Canonical URL names yet another canonical URL | 1 | under 0.1 points | low | medium |
 | 24 | other | CONFLICTING_CANONICALS: Page names more than one canonical URL | 2 | technical (not in the score) | low | medium |
-| 25 | other | HREFLANG_INVALID_LANG: hreflang value is not a language code Google supports | 1 | technical (not in the score) | low | medium |
-| 26 | other | CANONICALISED: Page names another URL as canonical | 9 | technical (not in the score) | low | medium |
-| 27 | other | NOINDEX: Page has a noindex rule | 9 | technical (not in the score) | low | medium |
-| 28 | other | BLOCKED_BY_ROBOTS: Internal URL is disallowed by robots.txt | 6 | technical (not in the score) | low | medium |
-| 29 | other | CONTENT_DUPLICATE: Several indexable pages have exactly the same content | 12 | technical (not in the score) | medium | medium |
-| 30 | other | TITLE_DUPLICATE: Several indexable pages share the same title | 11 | technical (not in the score) | medium | medium |
-| 31 | other | HREFLANG_NO_RETURN: hreflang annotation has no return link | 3 | technical (not in the score) | medium | medium |
-| 32 | other | IMAGE_MISSING_ALT: Image has no alt attribute | 1 | technical (not in the score) | medium | medium |
-| 33 | other | LOW_WORD_COUNT: Page has fewer words than the configured minimum | 91 | technical (not in the score) | high | medium |
-| 34 | other | BROKEN_EXTERNAL_LINK: Page links to an external URL that answers with an error | 1 | technical (not in the score) | low | low |
-| 35 | other | DESCRIPTION_MISSING: Page has no meta description | 14 | technical (not in the score) | low | low |
-| 36 | other | TITLE_TOO_SHORT: Title is shorter than the configured minimum | 14 | technical (not in the score) | low | low |
-| 37 | other | LLMS_TXT_LINK_ERROR: llms.txt lists a URL that does not answer 200 | 2 | technical (not in the score) | low | low |
-| 38 | other | DESCRIPTION_TOO_LONG: Meta description is longer than the configured maximum | 1 | technical (not in the score) | low | low |
-| 39 | other | H1_MULTIPLE: Page has more than one H1 heading | 1 | technical (not in the score) | low | low |
-| 40 | other | HREFLANG_MISSING_SELF: hreflang annotations do not include the page itself | 1 | technical (not in the score) | low | low |
-| 41 | other | LLMS_TXT_LINK_NOT_INDEXABLE: llms.txt lists a URL that is not indexable | 1 | technical (not in the score) | low | low |
-| 42 | other | TITLE_TOO_LONG: Title is longer than the configured maximum | 1 | technical (not in the score) | low | low |
-| 43 | other | DESCRIPTION_DUPLICATE: Several indexable pages share the same meta description | 9 | technical (not in the score) | medium | low |
+| 25 | other | CANONICAL_OUTSIDE_HEAD: Canonical link is in the &lt;body&gt; | 1 | technical (not in the score) | low | medium |
+| 26 | other | CANONICAL_TO_NONINDEXABLE: Canonical URL is noindex or blocked by robots.txt | 1 | technical (not in the score) | low | medium |
+| 27 | other | HREFLANG_INVALID_LANG: hreflang value is not a language code Google supports | 1 | technical (not in the score) | low | medium |
+| 28 | other | META_REFRESH_REDIRECT: Page redirects with a meta refresh | 1 | technical (not in the score) | low | medium |
+| 29 | other | ROBOTS_TXT_SYNTAX: robots.txt has lines that may be ignored | 1 | technical (not in the score) | low | medium |
+| 30 | other | SITEMAP_EMPTY: Sitemap lists no URLs | 1 | technical (not in the score) | low | medium |
+| 31 | other | SITEMAP_INVALID: Sitemap cannot be read | 1 | technical (not in the score) | low | medium |
+| 32 | other | SITEMAP_TOO_MANY_URLS: Sitemap has more than 50,000 URLs | 1 | technical (not in the score) | low | medium |
+| 33 | other | CANONICAL_MISSING: Indexable page has no canonical URL | 114 | technical (not in the score) | low | medium |
+| 34 | other | CANONICALISED: Page names another URL as canonical | 9 | technical (not in the score) | low | medium |
+| 35 | other | NOINDEX: Page has a noindex rule | 9 | technical (not in the score) | low | medium |
+| 36 | other | BLOCKED_BY_ROBOTS: Internal URL is disallowed by robots.txt | 6 | technical (not in the score) | low | medium |
+| 37 | other | NOFOLLOW: Page has a nofollow robots rule | 3 | technical (not in the score) | low | medium |
+| 38 | other | CONTENT_DUPLICATE: Several indexable pages have exactly the same content | 12 | technical (not in the score) | medium | medium |
+| 39 | other | TITLE_DUPLICATE: Several indexable pages share the same title | 11 | technical (not in the score) | medium | medium |
+| 40 | other | HREFLANG_NO_RETURN: hreflang annotation has no return link | 3 | technical (not in the score) | medium | medium |
+| 41 | other | IMAGE_MISSING_ALT: Image has no alt attribute | 1 | technical (not in the score) | medium | medium |
+| 42 | other | NEAR_DUPLICATE: Several pages have nearly the same content | 4 | technical (not in the score) | medium | medium |
+| 43 | other | LOW_WORD_COUNT: Page has fewer words than the configured minimum | 96 | technical (not in the score) | high | medium |
+| 44 | other | BROKEN_EXTERNAL_LINK: Page links to an external URL that answers with an error | 1 | technical (not in the score) | low | low |
+| 45 | other | DESCRIPTION_MULTIPLE: Page has more than one meta description | 1 | technical (not in the score) | low | low |
+| 46 | other | TITLE_MULTIPLE: Page has more than one &lt;title&gt; element | 1 | technical (not in the score) | low | low |
+| 47 | other | DESCRIPTION_MISSING: Page has no meta description | 14 | technical (not in the score) | low | low |
+| 48 | other | TITLE_TOO_SHORT: Title is shorter than the configured minimum | 14 | technical (not in the score) | low | low |
+| 49 | other | HREFLANG_NO_XDEFAULT: hreflang annotations have no x-default | 5 | technical (not in the score) | low | low |
+| 50 | other | LLMS_TXT_LINK_ERROR: llms.txt lists a URL that does not answer 200 | 2 | technical (not in the score) | low | low |
+| 51 | other | DESCRIPTION_TOO_LONG: Meta description is longer than the configured maximum | 1 | technical (not in the score) | low | low |
+| 52 | other | H1_MULTIPLE: Page has more than one H1 heading | 1 | technical (not in the score) | low | low |
+| 53 | other | HEADING_LEVEL_SKIPPED: Heading level skips a rank | 1 | technical (not in the score) | low | low |
+| 54 | other | HREFLANG_MISSING_SELF: hreflang annotations do not include the page itself | 1 | technical (not in the score) | low | low |
+| 55 | other | INTERNAL_LINK_TO_REDIRECT: Page links to an internal URL that redirects | 1 | technical (not in the score) | low | low |
+| 56 | other | LLMS_TXT_LINK_NOT_INDEXABLE: llms.txt lists a URL that is not indexable | 1 | technical (not in the score) | low | low |
+| 57 | other | NOIMAGEINDEX: Page has a noimageindex rule | 1 | technical (not in the score) | low | low |
+| 58 | other | NOTRANSLATE: Page has a notranslate rule | 1 | technical (not in the score) | low | low |
+| 59 | other | PAGE_EXPIRY: Page has an unavailable\_after rule | 1 | technical (not in the score) | low | low |
+| 60 | other | SITEMAP_LASTMOD_INVALID: Sitemap has an invalid lastmod date | 1 | technical (not in the score) | low | low |
+| 61 | other | SNIPPET_RESTRICTED: Page restricts its snippet | 1 | technical (not in the score) | low | low |
+| 62 | other | TITLE_TOO_LONG: Title is longer than the configured maximum | 1 | technical (not in the score) | low | low |
+| 63 | other | DESCRIPTION_DUPLICATE: Several indexable pages share the same meta description | 9 | technical (not in the score) | medium | low |
 
 ## 8. Methodology and limitations
 
@@ -1574,10 +2139,10 @@ Access is the precondition for everything else: content an AI crawler is not all
 | AI_BOT_BLOCKED_BY_WILDCARD | 25 | 25 | passed | no finding |
 | AI_SEARCH_BLOCKED_TRAINING_ALLOWED | 25 | 0 | failed | 1 URL affected |
 | AI_SEARCH_BLOCKED_SEARCH_ALLOWED | 15 | 15 | passed | no finding |
-| SERVER_ERROR_5XX | 20 | 19.49 | partly passed | 4 of 158 pages affected |
+| SERVER_ERROR_5XX | 20 | 19.51 | partly passed | 4 of 163 pages affected |
 | USAGE_PREF_UNRECOGNISED | 10 | 0 | failed | 1 URL affected |
 | USAGE_PREF_CONFLICT | 5 | 0 | failed | 1 URL affected |
-| USAGE_PREF_HEADER_UNRECOGNISED | 5 | 4.96 | partly passed | 1 of 132 pages affected |
+| USAGE_PREF_HEADER_UNRECOGNISED | 5 | 4.96 | partly passed | 1 of 137 pages affected |
 
 #### Content extractability (weight 30): 85
 
@@ -1585,9 +2150,9 @@ Once a page is fetched, what an agent can use is what it can extract; many AI fe
 
 | Check | Points | Earned | Result | Note |
 | --- | --- | --- | --- | --- |
-| TITLE_MISSING | 10 | 9.7 | partly passed | 4 of 132 pages affected |
-| H1_MISSING | 5 | 4.77 | partly passed | 6 of 132 pages affected |
-| HTML_LANG_MISSING | 5 | 4.58 | partly passed | 11 of 132 pages affected |
+| TITLE_MISSING | 10 | 9.71 | partly passed | 4 of 137 pages affected |
+| H1_MISSING | 5 | 4.78 | partly passed | 6 of 137 pages affected |
+| HTML_LANG_MISSING | 5 | 4.6 | partly passed | 11 of 137 pages affected |
 | MIXED_CONTENT | 5 | 0 | not assessed | no HTML page was fetched over https (mixed content applies to https pages only) |
 | BLOCKED_RESOURCES | 10 | 0 | not assessed | no page was rendered (rendering off or failed) |
 | TITLE_CHANGED_BY_JS | 5 | 0 | not assessed | no page was rendered (rendering off or failed) |
@@ -1607,8 +2172,8 @@ Structured data gives machines an explicit description of a page, but it is opti
 
 | Check | Points | Earned | Result | Note |
 | --- | --- | --- | --- | --- |
-| STRUCTURED_DATA_PARSE_ERROR | 50 | 49.62 | partly passed | 1 of 132 pages affected |
-| STRUCTURED_DATA_MISSING | 50 | 2.63 | partly passed | 108 of 114 pages affected |
+| STRUCTURED_DATA_PARSE_ERROR | 50 | 49.64 | partly passed | 1 of 137 pages affected |
+| STRUCTURED_DATA_MISSING | 50 | 2.52 | partly passed | 113 of 119 pages affected |
 
 #### Internal discoverability (weight 25): 93
 
@@ -1616,18 +2181,18 @@ Pages a crawler cannot reach through links or sitemaps are rarely fetched at all
 
 | Check | Points | Earned | Result | Note |
 | --- | --- | --- | --- | --- |
-| BROKEN_INTERNAL_LINK | 20 | 19.7 | partly passed | 2 of 132 pages affected |
-| CLIENT_ERROR_4XX | 10 | 9.81 | partly passed | 3 of 158 pages affected |
-| REDIRECT_LOOP | 10 | 9.81 | partly passed | 3 of 158 pages affected |
-| REDIRECT_TO_ERROR | 10 | 9.81 | partly passed | 3 of 158 pages affected |
-| REDIRECT_CHAIN | 5 | 4.87 | partly passed | 4 of 158 pages affected |
-| ORPHAN_PAGE | 10 | 9.77 | partly passed | 3 of 132 pages affected |
+| BROKEN_INTERNAL_LINK | 20 | 19.71 | partly passed | 2 of 137 pages affected |
+| CLIENT_ERROR_4XX | 10 | 9.82 | partly passed | 3 of 163 pages affected |
+| REDIRECT_LOOP | 10 | 9.82 | partly passed | 3 of 163 pages affected |
+| REDIRECT_TO_ERROR | 10 | 9.82 | partly passed | 3 of 163 pages affected |
+| REDIRECT_CHAIN | 5 | 4.88 | partly passed | 4 of 163 pages affected |
+| ORPHAN_PAGE | 10 | 9.78 | partly passed | 3 of 137 pages affected |
 | LINKS_ONLY_AFTER_JS | 10 | 0 | not assessed | no page was rendered (rendering off or failed) |
-| CANONICAL_TO_NON_200 | 5 | 4.92 | partly passed | 2 of 132 pages affected |
-| CANONICAL_CHAIN | 3 | 2.98 | partly passed | 1 of 132 pages affected |
-| NOT_IN_SITEMAP | 5 | 0.66 | partly passed | 99 of 114 pages affected |
-| SITEMAP_NON_200 | 5 | 4.94 | partly passed | 2 of 158 pages affected |
-| SITEMAP_NON_INDEXABLE | 5 | 4.94 | partly passed | 2 of 158 pages affected |
+| CANONICAL_TO_NON_200 | 5 | 4.93 | partly passed | 2 of 137 pages affected |
+| CANONICAL_CHAIN | 3 | 2.98 | partly passed | 1 of 137 pages affected |
+| NOT_IN_SITEMAP | 5 | 0.63 | partly passed | 104 of 119 pages affected |
+| SITEMAP_NON_200 | 5 | 4.94 | partly passed | 2 of 163 pages affected |
+| SITEMAP_NON_INDEXABLE | 5 | 4.94 | partly passed | 2 of 163 pages affected |
 
 ### Prioritisation
 
@@ -1656,9 +2221,9 @@ Pages a crawler cannot reach through links or sitemaps are rarely fetched at all
 | llms.txt check | `on` |
 | Image checks | `off` |
 | External link checks | `on` |
-| Sitemap URLs read | `39` |
-| Pages fetched | `158` |
-| HTML pages (2xx) | `132` |
+| Sitemap URLs read | `50039` |
+| Pages fetched | `163` |
+| HTML pages (2xx) | `137` |
 | Pages rendered | `0` |
 | URLs failed | `0` |
 | URLs skipped | `16` |
