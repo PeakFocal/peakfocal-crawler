@@ -73,28 +73,55 @@ func checkClientError(in PageInput, _ Params) []Hit {
 // notFoundPhrases are the error messages SOFT_404 looks for in a title
 // or H1, matched as whole words regardless of case. English only: the
 // list is this tool's heuristic, not Google's.
-var notFoundPhrases = []string{"404", "not found", "page does not exist", "page doesn't exist", "page cannot be found",
-	"page can't be found", "page could not be found", "page no longer exists"}
+func notFoundPhrases() []string {
+	return []string{"404", "not found", "page does not exist", "page doesn't exist", "page cannot be found",
+		"page can't be found", "page could not be found", "page no longer exists"}
+}
 
 // notFoundPhrase returns the first not-found phrase in s.
 func notFoundPhrase(s string) (string, bool) {
 	s = strings.ToLower(strings.Join(strings.Fields(strings.ReplaceAll(s, "\u2019", "'")), " "))
-	for _, ph := range notFoundPhrases {
+	for _, ph := range notFoundPhrases() {
 		for from := 0; from < len(s); {
 			i := strings.Index(s[from:], ph)
 			if i < 0 {
 				break
 			}
 			start, end := from+i, from+i+len(ph)
-			before, _ := utf8.DecodeLastRuneInString(s[:start])
-			after, _ := utf8.DecodeRuneInString(s[end:])
-			if !wordRune(before) && !wordRune(after) {
+			if phraseEdges(s[:start], s[end:], ph == "404") {
 				return ph, true
 			}
 			from = start + 1
 		}
 	}
 	return "", false
+}
+
+// phraseEdges reports whether a phrase between head and tail stands as
+// whole words. The bare number 404 also needs a space, the text's edge
+// or bracketing punctuation on both sides, so that "1,404", "$404.00",
+// "555-404-1234" and "SKU-404-B" do not count; a full stop or comma may
+// follow it only at the end of a word ("Error 404.").
+func phraseEdges(head, tail string, number bool) bool {
+	before, _ := utf8.DecodeLastRuneInString(head)
+	after, n := utf8.DecodeRuneInString(tail)
+	if wordRune(before) || wordRune(after) {
+		return false
+	}
+	if !number {
+		return true
+	}
+	if head != "" && !unicode.IsSpace(before) && !strings.ContainsRune("([{|:\"'\u201c\u2018\u00ab\u2013\u2014", before) {
+		return false
+	}
+	switch {
+	case tail == "" || unicode.IsSpace(after) || strings.ContainsRune(")]}|:!?\"'\u201d\u2019\u00bb\u2013\u2014", after):
+		return true
+	case after == '.' || after == ',':
+		next, _ := utf8.DecodeRuneInString(tail[n:])
+		return len(tail) == n || unicode.IsSpace(next)
+	}
+	return false
 }
 
 func wordRune(r rune) bool {
@@ -118,11 +145,13 @@ func checkSoft404(in PageInput, p Params) []Hit {
 		// The rendered page decides whether the message is there. The
 		// raw document is still judged when it carries the message too,
 		// because the main content is extracted from it.
+		// When rendering added text, the raw extraction no longer
+		// measures the page, so the rendered fields are judged.
 		rfield, rtext := notFoundField(r)
 		switch {
 		case rfield == "":
 			return nil
-		case field == "":
+		case field == "" || grew(f, r):
 			f, src, field, text = r, EvidenceRendered, rfield, rtext
 		}
 	}
@@ -145,6 +174,11 @@ func checkSoft404(in PageInput, p Params) []Hit {
 	}
 	return one(in, fmt.Sprintf("%s. One signal only: %s.", msg, reason),
 		append(ev, ConfidenceEvidence(in.URL, src, reason))...)
+}
+
+// grew reports whether the rendered page has more words than the raw one.
+func grew(raw, rendered *store.PageFieldsRow) bool {
+	return rendered.WordCount != nil && (raw.WordCount == nil || *rendered.WordCount > *raw.WordCount)
 }
 
 // notFoundField returns the first of the title and H1 that carries a
