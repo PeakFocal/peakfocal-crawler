@@ -194,6 +194,8 @@ func staticPages() map[string]resp {
 	page("/onpage/multiple-h1", doc{title: "Multiple H1", desc: "A page with three H1 elements.", body: "<h1>First</h1>\n" + para(121, 60) + "<h1>Second</h1>\n<h1>Third</h1>"}.render())
 	page("/onpage/empty-h1", doc{title: "Empty H1", desc: "A page with an empty H1.", body: "<h1></h1>\n" + para(122, 150)}.render())
 	page("/onpage/thin", doc{title: "Thin content", desc: "A page with very little text.", body: "<h1>Thin</h1>\n<p>" + prose(123, 20) + "</p>"}.render())
+	page("/onpage/soft-404", doc{title: "Page not found", desc: "An error page served with status 200.",
+		body: "<h1>Page not found</h1>\n<p>Sorry, the page you are looking for does not exist. <a href=\"/\">Go to the home page</a>.</p>"}.render())
 	page("/onpage/headings", doc{title: "Heading outline", desc: "Every heading level, with one level skipped.", body: `<h1>Level one</h1><h2>Level two</h2><h3>Level three</h3><h4>Level four</h4><h5>Level five</h5><h6>Level six</h6>
 <h2>Second section</h2><h4>Skipped level</h4><h2><span>Nested</span> <em>markup</em></h2>` + para(124, 150)}.render())
 	page("/onpage/", simple(125, "On-page cases", "Titles, descriptions, headings and word counts.", `<ul>
@@ -204,7 +206,7 @@ func staticPages() map[string]resp {
 <li><a href="/onpage/long-description">Long description</a></li><li><a href="/onpage/two-descriptions">Two descriptions</a></li>
 <li><a href="/onpage/no-h1">No H1</a></li><li><a href="/onpage/multiple-h1">Multiple H1</a></li>
 <li><a href="/onpage/empty-h1">Empty H1</a></li><li><a href="/onpage/thin">Thin</a></li>
-<li><a href="/onpage/headings">Headings</a></li>
+<li><a href="/onpage/headings">Headings</a></li><li><a href="/onpage/soft-404">Soft 404</a></li>
 </ul>`))
 
 	// ---- Robots directives that limit a page's appearance ------------

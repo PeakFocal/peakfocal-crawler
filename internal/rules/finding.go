@@ -147,6 +147,24 @@ const (
 	EvidenceResponse = "response"
 )
 
+// Confidence labels of deterministic findings. Some rules need two
+// signals to report a URL, such as SOFT_404's error text and short main
+// content. When the data for the second signal is missing, the rule
+// still reports the URL and labels the hit with one more evidence item:
+// Field EvidenceConfidence and Value ConfidenceOneSignal plus the reason
+// (ConfidenceEvidence). A deterministic finding never carries the
+// Confidence number, which belongs to inferred findings (Check).
+const (
+	EvidenceConfidence  = "confidence"
+	ConfidenceOneSignal = "one signal"
+)
+
+// ConfidenceEvidence labels a hit that rests on one signal because the
+// data for the other was missing, and says why.
+func ConfidenceEvidence(url, source, reason string) Evidence {
+	return Evidence{URL: url, Source: source, Field: EvidenceConfidence, Value: ConfidenceOneSignal + ": " + reason}
+}
+
 // Evidence is one piece of proof: the extracted value, header, robots
 // line or DOM snippet, and where it came from.
 type Evidence struct {

@@ -174,6 +174,15 @@ func TestFixtureFindings(t *testing.T) {
 			assert.NotContains(t, got[id], p, "%s should not name %s", id, p)
 		}
 	}
+	// Soft 404: the one fixture page that answers 200 with a "not found"
+	// title and H1 and a short main content; both signals are measured,
+	// so no confidence label. Thin pages and real 404s stay out.
+	assert.Equal(t, []string{"/onpage/soft-404"}, got["SOFT_404"])
+	assert.Contains(t, ev["SOFT_404"], `its title reads "Page not found", and its main content has`)
+	assert.NotContains(t, ev["SOFT_404"], rules.EvidenceConfidence)
+	for _, p := range []string{"/", "/onpage/thin", "/status/404", "/does-not-exist"} {
+		assert.NotContains(t, got["SOFT_404"], p)
+	}
 	// Rendering is off: no JavaScript rule can fire.
 	for _, id := range []string{"TITLE_CHANGED_BY_JS", "CANONICAL_CHANGED_BY_JS", "ROBOTS_CHANGED_BY_JS", "H1_CHANGED_BY_JS",
 		"LINKS_ONLY_AFTER_JS", "JS_CONSOLE_ERRORS", "BLOCKED_RESOURCES"} {

@@ -152,7 +152,7 @@ func Default() (*Catalogue, error) {
 
 // catalogue declares every rule. Phase 2 shipped 43, Phase 3 added 15 AI
 // access rules and Phase 4 adds MIXED_CONTENT, HTML_LANG_MISSING and
-// STRUCTURED_DATA_MISSING (61); v0.2.0 adds 24 (85, catalogue_v02.go).
+// STRUCTURED_DATA_MISSING (61), and SOFT_404 (62); v0.2.0 adds 24 (86, catalogue_v02.go).
 func catalogueV01() []Rule {
 	return []Rule{
 		// Response and links.
@@ -174,6 +174,13 @@ func catalogueV01() []Rule {
 			Why:       "Google does not index URLs that return a 4xx status code, and drops indexed URLs that start returning one. 429 is reported with server errors, as Google treats it that way.",
 			Fix:       "Restore the page, redirect it to its replacement with a 301 or 308, or remove the internal links and sitemap entries that lead to it.",
 			Validate:  "Re-crawl: the URL answers 2xx (or redirects to a 2xx page), or nothing on the site links to it any more."}, checkClientError),
+		page(Meta{ID: "SOFT_404", Title: "Page answers 2xx but reads as a \"not found\" error page",
+			Category: CategoryResponseLinks, Severity: SeverityWarning,
+			Rationale:  links(linkStatusCodes),
+			Thresholds: []Threshold{{Name: "max_main_words", Default: 100, Unit: "words", Doc: "A review default only: Google names an empty page or an error message but gives no word count. A page whose main content is longer is taken to have real content and is not reported."}},
+			Why:        "Google states that when a URL answers with a 2xx status but its content suggests an error, such as an empty page or an error message, Search Console reports a soft 404. This rule is a heuristic of this tool, not Google's test: it needs a \"not found\" message (English phrases only) in the title or H1, and a main content of at most max_main_words words. When the main content was not measured, the URL is reported on the message alone and its evidence is labelled \"one signal\".",
+			Fix:        "If the page is gone, make the URL answer 404 or 410, or redirect it to its replacement with a 301 or 308. If the page is real, change the title or heading that reads as an error and give the page its content.",
+			Validate:   "Re-crawl: the URL answers 404 or 410 or redirects, or its title and H1 no longer read as a \"not found\" message, or its main content is longer than max_main_words."}, checkSoft404),
 		page(Meta{ID: "SERVER_ERROR_5XX", Title: "Internal URL answers with a 5xx server error or 429",
 			Category: CategoryResponseLinks, Severity: SeverityError,
 			Rationale: links(linkStatusCodes),
@@ -567,7 +574,7 @@ func rulePriorities() map[string][2]Level {
 	l, m, h := LevelLow, LevelMedium, LevelHigh
 	return map[string][2]Level{
 		// Response and links.
-		"BROKEN_INTERNAL_LINK": {l, h}, "BROKEN_EXTERNAL_LINK": {l, l}, "CLIENT_ERROR_4XX": {m, h}, "SERVER_ERROR_5XX": {h, h},
+		"BROKEN_INTERNAL_LINK": {l, h}, "BROKEN_EXTERNAL_LINK": {l, l}, "CLIENT_ERROR_4XX": {m, h}, "SOFT_404": {l, m}, "SERVER_ERROR_5XX": {h, h},
 		"REDIRECT_CHAIN": {l, m}, "REDIRECT_LOOP": {l, h}, "REDIRECT_TO_ERROR": {l, h}, "MIXED_CONTENT": {l, m},
 		// Indexability.
 		"NOINDEX": {l, m}, "BLOCKED_BY_ROBOTS": {l, m}, "CANONICALISED": {l, m}, "CANONICAL_TO_NON_200": {l, m},

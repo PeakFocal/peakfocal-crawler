@@ -9,6 +9,8 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"unicode"
+	"unicode/utf8"
 
 	"github.com/PeakFocal/peakfocal-crawler/internal/store"
 )
@@ -66,6 +68,109 @@ func checkClientError(in PageInput, _ Params) []Hit {
 		return nil
 	}
 	return one(in, fmt.Sprintf("The URL answered %d.", s), Evidence{Source: EvidenceResponse, Field: "status", Value: strconv.Itoa(s)})
+}
+
+// notFoundPhrases are the error messages SOFT_404 looks for in a title
+// or H1, matched as whole words regardless of case. English only: the
+// list is this tool's heuristic, not Google's.
+var notFoundPhrases = []string{"404", "not found", "page does not exist", "page doesn't exist", "page cannot be found",
+	"page can't be found", "page could not be found", "page no longer exists"}
+
+// notFoundPhrase returns the first not-found phrase in s.
+func notFoundPhrase(s string) (string, bool) {
+	s = strings.ToLower(strings.Join(strings.Fields(strings.ReplaceAll(s, "\u2019", "'")), " "))
+	for _, ph := range notFoundPhrases {
+		for from := 0; from < len(s); {
+			i := strings.Index(s[from:], ph)
+			if i < 0 {
+				break
+			}
+			start, end := from+i, from+i+len(ph)
+			before, _ := utf8.DecodeLastRuneInString(s[:start])
+			after, _ := utf8.DecodeRuneInString(s[end:])
+			if !wordRune(before) && !wordRune(after) {
+				return ph, true
+			}
+			from = start + 1
+		}
+	}
+	return "", false
+}
+
+func wordRune(r rune) bool {
+	return r != utf8.RuneError && (unicode.IsLetter(r) || unicode.IsDigit(r))
+}
+
+// checkSoft404 needs two signals: a not-found message in the title or
+// H1, and a short main content. The main-content word count is
+// the extraction's when one was made from the same document and found
+// words; failing that, a whole page no longer than the limit confirms
+// it too. When neither measures the main content, the URL is reported
+// on the message alone with a confidence label; a measured main content
+// over the limit means the page has real content and is not reported.
+func checkSoft404(in PageInput, p Params) []Hit {
+	if !in.IsHTML() || in.R.Indexable == nil || !*in.R.Indexable {
+		return nil
+	}
+	f, src := in.R.Raw, EvidenceRaw
+	if r := in.R.Rendered; r != nil {
+		f, src = r, EvidenceRendered
+	}
+	var field, text string
+	for _, c := range []struct {
+		field string
+		v     *string
+	}{{"title", f.Title}, {"h1", f.H1}} {
+		if _, ok := notFoundPhrase(deref(c.v)); ok {
+			field, text = c.field, strings.TrimSpace(deref(c.v))
+			break
+		}
+	}
+	if field == "" {
+		return nil
+	}
+	limit := int(p["max_main_words"])
+	msg := fmt.Sprintf("The URL answered %d and its %s reads %s", in.Status(), field, quote(text))
+	ev := []Evidence{{Source: src, Field: field, Value: quote(text)}}
+	words, reason := mainWords(in.R, src)
+	switch {
+	case reason == "" && words > limit:
+		return nil
+	case reason == "":
+		return one(in, fmt.Sprintf("%s, and its main content has %d words (at most %d).", msg, words, limit),
+			append(ev, Evidence{Source: src, Field: "main_content_words", Value: strconv.Itoa(words)})...)
+	case f.WordCount != nil && *f.WordCount <= limit:
+		return one(in, fmt.Sprintf("%s, and the whole page has %d words of visible text (at most %d).", msg, *f.WordCount, limit),
+			append(ev, Evidence{Source: src, Field: "word_count", Value: strconv.Itoa(*f.WordCount)})...)
+	}
+	return one(in, fmt.Sprintf("%s. One signal only: %s.", msg, reason),
+		append(ev, ConfidenceEvidence(in.URL, src, reason))...)
+}
+
+// mainWords returns the main content's word count of the document src
+// names, or why it was not measured.
+func mainWords(r *store.Result, src string) (int, string) {
+	e := r.Extraction
+	if e == nil {
+		return 0, "no main-content extraction was stored for the page"
+	}
+	from := string(store.SourceRaw) // the only document extracted
+	if e.Source != nil {
+		from = *e.Source
+	}
+	switch {
+	case e.Words == nil:
+		return 0, "the crawl file has no main-content word count"
+	case from != src:
+		return 0, fmt.Sprintf("the main content was extracted from the %s document, not the %s one", from, src)
+	case *e.Words == 0:
+		var warnings []string
+		if e.Warnings != nil && json.Unmarshal([]byte(*e.Warnings), &warnings) == nil && len(warnings) > 0 {
+			return 0, "the main-content extraction found no words (" + warnings[0] + ")"
+		}
+		return 0, "the main-content extraction found no words"
+	}
+	return *e.Words, ""
 }
 
 func checkServerError(in PageInput, _ Params) []Hit {

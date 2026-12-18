@@ -135,6 +135,44 @@ func pageCases() map[string][]pageCase {
 			neg("200", status(200)), neg("429 is a server error", status(429)), neg("500", status(500)),
 			neg("external", extStatus),
 		},
+		"SOFT_404": {
+			pos("not-found title, short main content", soft404(func(r *store.Result) { r.Extraction.Words = p(12) }),
+				`its title reads "Page not found", and its main content has 12 words (at most 100)`),
+			pos("404 in the H1, whole page short, no extraction", soft404(func(r *store.Result) {
+				r.Raw.Title, r.Raw.H1, r.Raw.WordCount, r.Extraction = p("Acme shop"), p("Error 404"), p(30), nil
+			}), `its h1 reads "Error 404", and the whole page has 30 words of visible text`),
+			pos("curly apostrophe, at the limit", soft404(func(r *store.Result) {
+				r.Raw.Title, r.Raw.H1, r.Extraction.Words = p("Acme shop"), p("This page doesn\u2019t exist"), p(100)
+			}), "main content has 100 words"),
+			pos("one signal: no extraction stored", soft404(func(r *store.Result) { r.Extraction = nil }),
+				"One signal only: no main-content extraction was stored for the page."),
+			pos("one signal: the extraction found no words", soft404(func(r *store.Result) {
+				r.Extraction.Words, r.Extraction.LowConfidence, r.Extraction.Warnings = p(0), true, p(`["no main content was found"]`)
+			}), "One signal only: the main-content extraction found no words (no main content was found)."),
+			pos("one signal: no word count in the crawl file", soft404(func(r *store.Result) { r.Extraction.Words = nil }),
+				"the crawl file has no main-content word count"),
+			pos("one signal: rendered title, raw extraction", soft404(func(r *store.Result) {
+				r.Raw.Title = p("Acme shop")
+				rendered(r)
+				r.Rendered.Title = p("Not Found")
+			}), "One signal only: the main content was extracted from the raw document, not the rendered one."),
+			neg("clean page", with(func(*store.Result) {})),
+			neg("not-found title, long main content", soft404(func(r *store.Result) { r.Extraction.Words = p(800) })),
+			neg("long main content beats a short page count", soft404(func(r *store.Result) {
+				r.Raw.WordCount, r.Extraction.Words = p(40), p(101)
+			})),
+			{name: "custom limit", in: soft404(func(r *store.Result) { r.Extraction.Words = p(80) }), params: Params{"max_main_words": 50}},
+			neg("phrase inside other words", soft404(func(r *store.Result) {
+				r.Raw.Title, r.Raw.H1 = p("Route 4040 timetable"), p("Not foundry work")
+			})),
+			neg("answers 404", soft404(func(r *store.Result) { r.StatusCode = p(404) })),
+			neg("noindex", soft404(func(r *store.Result) { r.Indexable = p(false) })),
+			neg("not HTML", soft404(func(r *store.Result) { r.Raw = nil })),
+			neg("rendered title is fine", soft404(func(r *store.Result) {
+				rendered(r)
+				r.Rendered.Title, r.Rendered.H1 = p("Acme shop"), p("Welcome")
+			})),
+		},
 		"SERVER_ERROR_5XX": {
 			pos("500", status(500), "500"), pos("503", status(503), "503"), pos("429", status(429), "429"),
 			neg("404", status(404)), neg("200", status(200)),
@@ -334,6 +372,72 @@ func pageCases() map[string][]pageCase {
 				r.RenderDiag.Requests = p(`[{"url":"http://h.test/x.js","outcome":"failed","status":404}]`)
 			})),
 		},
+	}
+}
+
+// soft404 is an indexable 200 page titled "Page not found" with a raw
+// main-content extraction of 20 words, which mut changes.
+func soft404(mut func(r *store.Result)) PageInput {
+	return with(func(r *store.Result) {
+		r.Raw.Title, r.Raw.H1 = p("Page not found"), p("Sorry")
+		r.Extraction = &store.ExtractionRow{Method: "readability", Version: "1", LowConfidence: true,
+			Source: p(string(store.SourceRaw)), Words: p(20)}
+		mut(r)
+	})
+}
+
+// TestSoft404ConfidenceLabel: a hit that rests on one signal carries the
+// "one signal" evidence label, a hit with both signals does not, and
+// neither gives the deterministic finding a confidence number.
+func TestSoft404ConfidenceLabel(t *testing.T) {
+	c, err := Default()
+	require.NoError(t, err)
+	r, ok := c.Get("SOFT_404")
+	require.True(t, ok)
+	pr, ok := r.(PageRule)
+	require.True(t, ok)
+	params := c.Params("SOFT_404", nil)
+	label := func(h Hit) (string, bool) {
+		for _, e := range h.Evidence {
+			if e.Field == EvidenceConfidence {
+				return e.Value, true
+			}
+		}
+		return "", false
+	}
+	one := pr.CheckPage(t.Context(), soft404(func(r *store.Result) { r.Extraction = nil }), params)
+	require.Len(t, one, 1)
+	v, ok := label(one[0])
+	require.True(t, ok)
+	assert.Equal(t, ConfidenceOneSignal+": no main-content extraction was stored for the page", v)
+	two := pr.CheckPage(t.Context(), soft404(func(*store.Result) {}), params)
+	require.Len(t, two, 1)
+	_, ok = label(two[0])
+	assert.False(t, ok, "two signals need no label")
+	for _, hits := range [][]Hit{one, two} {
+		f := Build(r.Meta(), params, hits)
+		require.NoError(t, f.Check())
+		assert.Nil(t, f.Confidence, "deterministic findings carry no confidence number")
+		assert.Equal(t, KindDeterministic, f.Kind)
+	}
+	assert.Equal(t, Evidence{URL: "u", Source: EvidenceRaw, Field: "confidence", Value: "one signal: why"},
+		ConfidenceEvidence("u", EvidenceRaw, "why"))
+}
+
+func TestNotFoundPhrase(t *testing.T) {
+	for s, want := range map[string]string{
+		"404": "404", "Error 404 - Acme": "404", "PAGE NOT FOUND": "not found", "Not  found": "not found",
+		"Sorry, this page doesn\u2019t exist": "page doesn't exist", "The page could not be found.": "page could not be found",
+		"(404)": "404", "Page no longer exists": "page no longer exists",
+	} {
+		got, ok := notFoundPhrase(s)
+		assert.True(t, ok, s)
+		assert.Equal(t, want, got, s)
+	}
+	for _, s := range []string{"", "Acme shop", "Route 4040", "Not foundry work", "A404B", "Found it", "Lost and found",
+		"Notfound", "Café 404x"} {
+		_, ok := notFoundPhrase(s)
+		assert.False(t, ok, s)
 	}
 }
 

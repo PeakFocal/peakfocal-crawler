@@ -48,9 +48,9 @@ nav ol{columns:2}
 <main id="main">
 <section aria-labelledby="overview">
 <h2 id="overview">1. Crawl overview</h2>
-<p>The crawl found 187 URLs: 179 URLs on this site and 8 URLs on other sites. It fetched 163 internal URLs, 159 of them with the HTML content type; 118 of those 159 (74%) are indexable.</p>
+<p>The crawl found 188 URLs: 180 URLs on this site and 8 URLs on other sites. It fetched 164 internal URLs, 160 of them with the HTML content type; 119 of those 160 (74%) are indexable.</p>
 <p>17 URLs could not be fetched or answered with an error (5 client errors, 4 server errors, 8 fetch errors).</p>
-<p>63 issue types found: 5 errors, 28 warnings and 30 notices.</p>
+<p>64 issue types found: 5 errors, 29 warnings and 30 notices.</p>
 
 <table>
 <caption>Site health</caption>
@@ -84,7 +84,7 @@ nav ol{columns:2}
 <tbody>
 <tr><th scope="row">Depth 0</th><td>1</td></tr>
 <tr><th scope="row">Depth 1</th><td>72</td></tr>
-<tr><th scope="row">Depth 2</th><td>77</td></tr>
+<tr><th scope="row">Depth 2</th><td>78</td></tr>
 <tr><th scope="row">Depth 3</th><td>9</td></tr>
 </tbody>
 </table>
@@ -98,8 +98,8 @@ nav ol{columns:2}
 <div class="bar" aria-hidden="true"><span style="width:75%"></span></div>
 <div>AI Readiness score<br><span class="note">Coverage 81%; rubric version 1 (embedded)</span></div>
 </div>
-<p>This crawl fetched 163 internal URLs, 137 of them HTML pages that answered successfully. It produced 63 findings: 5 errors, 28 warnings and 30 notices.</p>
-<p>The AI Readiness score summarises four areas: whether AI crawlers may fetch the site, whether its content can be extracted as text, whether it carries structured data, and whether its pages can be found through internal links and sitemaps. 40 technical findings (titles, descriptions, images, hreflang and similar) are counted beside the score and do not change it.</p>
+<p>This crawl fetched 164 internal URLs, 138 of them HTML pages that answered successfully. It produced 64 findings: 5 errors, 29 warnings and 30 notices.</p>
+<p>The AI Readiness score summarises four areas: whether AI crawlers may fetch the site, whether its content can be extracted as text, whether it carries structured data, and whether its pages can be found through internal links and sitemaps. 41 technical findings (titles, descriptions, images, hreflang and similar) are counted beside the score and do not change it.</p>
 <p>Start with the blockers (section 4), then the quick wins (section 3). Every finding says why it matters, how to fix it and how to confirm the fix with a new crawl.</p>
 <p>The score is this tool&#39;s own diagnostic framework. It predicts neither search rankings nor AI citations.</p>
 
@@ -113,7 +113,7 @@ nav ol{columns:2}
 <tr><th scope="row">Internal discoverability</th><td>25</td><td>93</td><td>11 of 12</td><td>90%</td></tr>
 </tbody>
 </table>
-<p>Technical findings (not in the score): 40 (0 errors, 16 warnings, 24 notices).</p>
+<p>Technical findings (not in the score): 41 (0 errors, 17 warnings, 24 notices).</p>
 <h3>Checks not assessed</h3>
 <p>These checks could not run on this crawl. They count as not assessed, not as failed, and are left out of the score.</p>
 <table><caption>Checks not assessed</caption>
@@ -415,6 +415,29 @@ nav ol{columns:2}
 <tr><td><code>{{BASE}}/redirect/too-many</code></td><td>response</td><td>final_url</td><td><code>{{BASE}}/redirect/hop/11</code></td></tr>
 </tbody></table>
 <p><strong>URLs by path pattern</strong>: <code>{{BASE}}/redirect/*</code> (4).</p>
+</div>
+<div class="finding sev-warning">
+<h4 id="rule-SOFT_404">SOFT_404: Page answers 2xx but reads as a &#34;not found&#34; error page</h4>
+<dl class="meta">
+<dt>Severity</dt><dd>warning</dd>
+<dt>Counts toward</dt><dd>technical finding (not in the score)</dd>
+<dt>Effort and impact</dt><dd>effort low, impact medium</dd>
+<dt>URLs affected</dt><dd>1</dd>
+<dt>Threshold</dt><dd>max_main_words = 100 words (a configurable default)</dd>
+<dt>What we found</dt><dd><code>The URL answered 200 and its title reads &#34;Page not found&#34;, and its main content has 15 words (at most 100).</code></dd>
+<dt>Why it matters</dt><dd>Google states that when a URL answers with a 2xx status but its content suggests an error, such as an empty page or an error message, Search Console reports a soft 404. This rule is a heuristic of this tool, not Google&#39;s test: it needs a &#34;not found&#34; message (English phrases only) in the title or H1, and a main content of at most max_main_words words. When the main content was not measured, the URL is reported on the message alone and its evidence is labelled &#34;one signal&#34;.</dd>
+<dt>Fix</dt><dd>If the page is gone, make the URL answer 404 or 410, or redirect it to its replacement with a 301 or 308. If the page is real, change the title or heading that reads as an error and give the page its content.</dd>
+<dt>How to confirm</dt><dd>Re-crawl: the URL answers 404 or 410 or redirects, or its title and H1 no longer read as a &#34;not found&#34; message, or its main content is longer than max_main_words.</dd>
+<dt>Based on</dt><dd><a href="https://developers.google.com/crawling/docs/troubleshooting/http-status-codes">Google Crawling Infrastructure: How HTTP status codes, and network and DNS errors affect Google Search</a></dd>
+</dl>
+<p><strong>Example URLs</strong></p>
+<ul><li><code>{{BASE}}/onpage/soft-404</code></li></ul>
+<table><caption>Evidence for SOFT_404</caption>
+<thead><tr><th scope="col">URL</th><th scope="col">Source</th><th scope="col">Field</th><th scope="col">Value</th></tr></thead><tbody>
+<tr><td><code>{{BASE}}/onpage/soft-404</code></td><td>raw</td><td>title</td><td><code>&#34;Page not found&#34;</code></td></tr>
+<tr><td><code>{{BASE}}/onpage/soft-404</code></td><td>raw</td><td>main_content_words</td><td><code>15</code></td></tr>
+</tbody></table>
+
 </div>
 <div class="finding sev-notice">
 <h4 id="rule-INTERNAL_LINK_TO_REDIRECT">INTERNAL_LINK_TO_REDIRECT: Page links to an internal URL that redirects</h4>
@@ -1010,16 +1033,16 @@ nav ol{columns:2}
 <dt>Severity</dt><dd>notice</dd>
 <dt>Counts toward</dt><dd>technical finding (not in the score)</dd>
 <dt>Effort and impact</dt><dd>effort high, impact medium</dd>
-<dt>URLs affected</dt><dd>96</dd>
+<dt>URLs affected</dt><dd>97</dd>
 <dt>Threshold</dt><dd>min_words = 200 words (a configurable default)</dd>
-<dt>What we found</dt><dd><code>Page has fewer words than the configured minimum (96 URLs)</code></dd>
+<dt>What we found</dt><dd><code>Page has fewer words than the configured minimum (97 URLs)</code></dd>
 <dt>Why it matters</dt><dd>Google states it has no preferred word count; its guidance asks whether content provides substantial, complete information. A page with very little text may not, so it is listed for review.</dd>
 <dt>Fix</dt><dd>Check whether the page fully serves its purpose; add the information a visitor needs, merge it with a related page, or keep it if it is complete as it is.</dd>
 <dt>How to confirm</dt><dd>Re-crawl: the page has at least min_words words of visible text, or a person has confirmed it is complete.</dd>
 <dt>Based on</dt><dd><a href="https://developers.google.com/search/docs/fundamentals/creating-helpful-content">Google Search Central: Creating helpful, reliable, people-first content</a></dd>
 </dl>
 <p><strong>Example URLs</strong></p>
-<ul><li><code>{{BASE}}/a11y/controls</code></li><li><code>{{BASE}}/about</code></li><li><code>{{BASE}}/about?utm_source=newsletter&amp;utm_medium=email</code></li><li><code>{{BASE}}/ai/content-usage</code></li><li><code>{{BASE}}/ai/content-usage-invalid</code></li><li>and 91 more</li></ul>
+<ul><li><code>{{BASE}}/a11y/controls</code></li><li><code>{{BASE}}/about</code></li><li><code>{{BASE}}/about?utm_source=newsletter&amp;utm_medium=email</code></li><li><code>{{BASE}}/ai/content-usage</code></li><li><code>{{BASE}}/ai/content-usage-invalid</code></li><li>and 92 more</li></ul>
 <table><caption>Evidence for LOW_WORD_COUNT</caption>
 <thead><tr><th scope="col">URL</th><th scope="col">Source</th><th scope="col">Field</th><th scope="col">Value</th></tr></thead><tbody>
 <tr><td><code>{{BASE}}/a11y/controls</code></td><td>raw</td><td>word_count</td><td><code>136</code></td></tr>
@@ -1028,7 +1051,7 @@ nav ol{columns:2}
 <tr><td><code>{{BASE}}/ai/content-usage</code></td><td>raw</td><td>word_count</td><td><code>161</code></td></tr>
 <tr><td><code>{{BASE}}/ai/content-usage-invalid</code></td><td>raw</td><td>word_count</td><td><code>161</code></td></tr>
 </tbody></table>
-<p><strong>URLs by path pattern</strong>: <code>{{BASE}}/onpage/*</code> (15), <code>{{BASE}}/js/*</code> (9), <code>{{BASE}}/gen/*</code> (7), <code>{{BASE}}/intl/*</code> (7), <code>{{BASE}}/blog/*</code> (6), <code>{{BASE}}/charset/*</code> (6), <code>{{BASE}}/malformed/*</code> (6), <code>{{BASE}}/structured/*</code> (6), <code>{{BASE}}/canonical/*</code> (5), <code>{{BASE}}/directives/*</code> (4), 20 more patterns.</p>
+<p><strong>URLs by path pattern</strong>: <code>{{BASE}}/onpage/*</code> (16), <code>{{BASE}}/js/*</code> (9), <code>{{BASE}}/gen/*</code> (7), <code>{{BASE}}/intl/*</code> (7), <code>{{BASE}}/blog/*</code> (6), <code>{{BASE}}/charset/*</code> (6), <code>{{BASE}}/malformed/*</code> (6), <code>{{BASE}}/structured/*</code> (6), <code>{{BASE}}/canonical/*</code> (5), <code>{{BASE}}/directives/*</code> (4), 20 more patterns.</p>
 </div>
 <div class="finding sev-notice">
 <h4 id="rule-NEAR_DUPLICATE">NEAR_DUPLICATE: Several pages have nearly the same content</h4>
@@ -1227,16 +1250,16 @@ nav ol{columns:2}
 <dt>Severity</dt><dd>notice</dd>
 <dt>Counts toward</dt><dd>technical finding (not in the score)</dd>
 <dt>Effort and impact</dt><dd>effort low, impact medium</dd>
-<dt>URLs affected</dt><dd>114</dd>
+<dt>URLs affected</dt><dd>115</dd>
 
-<dt>What we found</dt><dd><code>Indexable page has no canonical URL (114 URLs)</code></dd>
+<dt>What we found</dt><dd><code>Indexable page has no canonical URL (115 URLs)</code></dd>
 <dt>Why it matters</dt><dd>Google recommends a rel=&#34;canonical&#34; link on the canonical page itself (a self-referential canonical), so that the page keeps its preferred URL when it is also reachable with other parameters or paths.</dd>
 <dt>Fix</dt><dd>Add &lt;link rel=&#34;canonical&#34; href=&#34;...&#34;&gt; with the page&#39;s preferred absolute URL to the &lt;head&gt;.</dd>
 <dt>How to confirm</dt><dd>Re-crawl: the page names a canonical URL in its &lt;head&gt; or in a Link header.</dd>
 <dt>Based on</dt><dd><a href="https://developers.google.com/search/docs/crawling-indexing/consolidate-duplicate-urls">Google Search Central: How to specify a canonical URL with rel=&#34;canonical&#34; and other methods</a></dd>
 </dl>
 <p><strong>Example URLs</strong></p>
-<ul><li><code>{{BASE}}/</code></li><li><code>{{BASE}}/a11y/controls</code></li><li><code>{{BASE}}/about</code></li><li><code>{{BASE}}/about?utm_source=newsletter&amp;utm_medium=email</code></li><li><code>{{BASE}}/ai/content-usage</code></li><li>and 109 more</li></ul>
+<ul><li><code>{{BASE}}/</code></li><li><code>{{BASE}}/a11y/controls</code></li><li><code>{{BASE}}/about</code></li><li><code>{{BASE}}/about?utm_source=newsletter&amp;utm_medium=email</code></li><li><code>{{BASE}}/ai/content-usage</code></li><li>and 110 more</li></ul>
 <table><caption>Evidence for CANONICAL_MISSING</caption>
 <thead><tr><th scope="col">URL</th><th scope="col">Source</th><th scope="col">Field</th><th scope="col">Value</th></tr></thead><tbody>
 <tr><td><code>{{BASE}}/</code></td><td>raw</td><td>canonical</td><td><code>(none)</code></td></tr>
@@ -1245,7 +1268,7 @@ nav ol{columns:2}
 <tr><td><code>{{BASE}}/about?utm_source=newsletter&amp;utm_medium=email</code></td><td>raw</td><td>canonical</td><td><code>(none)</code></td></tr>
 <tr><td><code>{{BASE}}/ai/content-usage</code></td><td>raw</td><td>canonical</td><td><code>(none)</code></td></tr>
 </tbody></table>
-<p><strong>URLs by path pattern</strong>: <code>{{BASE}}/onpage/*</code> (15), <code>{{BASE}}/js/*</code> (8), <code>{{BASE}}/structured/*</code> (8), <code>{{BASE}}/gen/*</code> (7), <code>{{BASE}}/intl/*</code> (7), <code>{{BASE}}/blog/*</code> (6), <code>{{BASE}}/charset/*</code> (6), <code>{{BASE}}/dup/*</code> (6), <code>{{BASE}}/malformed/*</code> (6), <code>{{BASE}}/directives/*</code> (4), 31 more patterns.</p>
+<p><strong>URLs by path pattern</strong>: <code>{{BASE}}/onpage/*</code> (16), <code>{{BASE}}/js/*</code> (8), <code>{{BASE}}/structured/*</code> (8), <code>{{BASE}}/gen/*</code> (7), <code>{{BASE}}/intl/*</code> (7), <code>{{BASE}}/blog/*</code> (6), <code>{{BASE}}/charset/*</code> (6), <code>{{BASE}}/dup/*</code> (6), <code>{{BASE}}/malformed/*</code> (6), <code>{{BASE}}/directives/*</code> (4), 31 more patterns.</p>
 </div>
 <div class="finding sev-notice">
 <h4 id="rule-HREFLANG_MISSING_SELF">HREFLANG_MISSING_SELF: hreflang annotations do not include the page itself</h4>
@@ -1462,16 +1485,16 @@ nav ol{columns:2}
 <dt>Severity</dt><dd>notice</dd>
 <dt>Counts toward</dt><dd>AI Readiness score, Internal discoverability</dd>
 <dt>Effort and impact</dt><dd>effort low, impact medium</dd>
-<dt>URLs affected</dt><dd>104</dd>
+<dt>URLs affected</dt><dd>105</dd>
 
-<dt>What we found</dt><dd><code>Indexable page is missing from the sitemaps (104 URLs)</code></dd>
+<dt>What we found</dt><dd><code>Indexable page is missing from the sitemaps (105 URLs)</code></dd>
 <dt>Why it matters</dt><dd>The site has sitemaps, but this indexable page is not in any of them. A sitemap tells search engines which pages you think are important and helps them discover URLs; it does not guarantee crawling or indexing.</dd>
 <dt>Fix</dt><dd>Add the page&#39;s canonical URL to a sitemap, or make it non-indexable if it should not be in search.</dd>
 <dt>How to confirm</dt><dd>Re-crawl: the page is listed in a sitemap.</dd>
 <dt>Based on</dt><dd><a href="https://developers.google.com/search/docs/crawling-indexing/sitemaps/overview">Google Search Central: Learn about sitemaps</a>; <a href="https://developers.google.com/search/docs/crawling-indexing/sitemaps/build-sitemap">Google Search Central: Build and submit a sitemap</a></dd>
 </dl>
 <p><strong>Example URLs</strong></p>
-<ul><li><code>{{BASE}}/a11y/controls</code></li><li><code>{{BASE}}/about?utm_source=newsletter&amp;utm_medium=email</code></li><li><code>{{BASE}}/ai/content-usage</code></li><li><code>{{BASE}}/ai/content-usage-invalid</code></li><li><code>{{BASE}}/blog/?page=2</code></li><li>and 99 more</li></ul>
+<ul><li><code>{{BASE}}/a11y/controls</code></li><li><code>{{BASE}}/about?utm_source=newsletter&amp;utm_medium=email</code></li><li><code>{{BASE}}/ai/content-usage</code></li><li><code>{{BASE}}/ai/content-usage-invalid</code></li><li><code>{{BASE}}/blog/?page=2</code></li><li>and 100 more</li></ul>
 <table><caption>Evidence for NOT_IN_SITEMAP</caption>
 <thead><tr><th scope="col">URL</th><th scope="col">Source</th><th scope="col">Field</th><th scope="col">Value</th></tr></thead><tbody>
 <tr><td><code>{{BASE}}/a11y/controls</code></td><td>sitemap</td><td>in_sitemap</td><td><code>false</code></td></tr>
@@ -1480,7 +1503,7 @@ nav ol{columns:2}
 <tr><td><code>{{BASE}}/ai/content-usage-invalid</code></td><td>sitemap</td><td>in_sitemap</td><td><code>false</code></td></tr>
 <tr><td><code>{{BASE}}/blog/?page=2</code></td><td>sitemap</td><td>in_sitemap</td><td><code>false</code></td></tr>
 </tbody></table>
-<p><strong>URLs by path pattern</strong>: <code>{{BASE}}/onpage/*</code> (15), <code>{{BASE}}/js/*</code> (9), <code>{{BASE}}/structured/*</code> (8), <code>{{BASE}}/malformed/*</code> (7), <code>{{BASE}}/charset/*</code> (6), <code>{{BASE}}/dup/*</code> (6), <code>{{BASE}}/canonical/*</code> (5), <code>{{BASE}}/intl/*</code> (5), <code>{{BASE}}/markdown/*</code> (5), <code>{{BASE}}/directives/*</code> (4), 26 more patterns.</p>
+<p><strong>URLs by path pattern</strong>: <code>{{BASE}}/onpage/*</code> (16), <code>{{BASE}}/js/*</code> (9), <code>{{BASE}}/structured/*</code> (8), <code>{{BASE}}/malformed/*</code> (7), <code>{{BASE}}/charset/*</code> (6), <code>{{BASE}}/dup/*</code> (6), <code>{{BASE}}/canonical/*</code> (5), <code>{{BASE}}/intl/*</code> (5), <code>{{BASE}}/markdown/*</code> (5), <code>{{BASE}}/directives/*</code> (4), 26 more patterns.</p>
 </div>
 <div class="finding sev-notice">
 <h4 id="rule-SITEMAP_LASTMOD_INVALID">SITEMAP_LASTMOD_INVALID: Sitemap has an invalid lastmod date</h4>
@@ -1533,16 +1556,16 @@ nav ol{columns:2}
 <dt>Severity</dt><dd>notice</dd>
 <dt>Counts toward</dt><dd>AI Readiness score, Structured data</dd>
 <dt>Effort and impact</dt><dd>effort medium, impact medium</dd>
-<dt>URLs affected</dt><dd>113</dd>
+<dt>URLs affected</dt><dd>114</dd>
 
-<dt>What we found</dt><dd><code>Indexable page has no structured data (113 URLs)</code></dd>
+<dt>What we found</dt><dd><code>Indexable page has no structured data (114 URLs)</code></dd>
 <dt>Why it matters</dt><dd>Neither the raw HTML nor the rendered DOM has a JSON-LD, microdata or RDFa block. Google uses structured data it finds to understand the content of a page and to make it eligible for rich results; structured data is optional and its absence is not an error, but a page without it gives search engines and other machines no explicit description of what it is about.</dd>
 <dt>Fix</dt><dd>Where a structured data type fits the page (for example Article, Product, Organization or BreadcrumbList), add it as JSON-LD that describes content visible on the page.</dd>
 <dt>How to confirm</dt><dd>Re-crawl: the page has at least one structured data block that parses.</dd>
 <dt>Based on</dt><dd><a href="https://developers.google.com/search/docs/appearance/structured-data/intro-structured-data">Google Search Central: Introduction to structured data markup in Google Search</a></dd>
 </dl>
 <p><strong>Example URLs</strong></p>
-<ul><li><code>{{BASE}}/</code></li><li><code>{{BASE}}/a11y/controls</code></li><li><code>{{BASE}}/about</code></li><li><code>{{BASE}}/about?utm_source=newsletter&amp;utm_medium=email</code></li><li><code>{{BASE}}/ai/content-usage</code></li><li>and 108 more</li></ul>
+<ul><li><code>{{BASE}}/</code></li><li><code>{{BASE}}/a11y/controls</code></li><li><code>{{BASE}}/about</code></li><li><code>{{BASE}}/about?utm_source=newsletter&amp;utm_medium=email</code></li><li><code>{{BASE}}/ai/content-usage</code></li><li>and 109 more</li></ul>
 <table><caption>Evidence for STRUCTURED_DATA_MISSING</caption>
 <thead><tr><th scope="col">URL</th><th scope="col">Source</th><th scope="col">Field</th><th scope="col">Value</th></tr></thead><tbody>
 <tr><td><code>{{BASE}}/</code></td><td>raw</td><td>structured_data</td><td><code>0 blocks in the raw HTML</code></td></tr>
@@ -1551,7 +1574,7 @@ nav ol{columns:2}
 <tr><td><code>{{BASE}}/about?utm_source=newsletter&amp;utm_medium=email</code></td><td>raw</td><td>structured_data</td><td><code>0 blocks in the raw HTML</code></td></tr>
 <tr><td><code>{{BASE}}/ai/content-usage</code></td><td>raw</td><td>structured_data</td><td><code>0 blocks in the raw HTML</code></td></tr>
 </tbody></table>
-<p><strong>URLs by path pattern</strong>: <code>{{BASE}}/onpage/*</code> (15), <code>{{BASE}}/js/*</code> (9), <code>{{BASE}}/gen/*</code> (7), <code>{{BASE}}/intl/*</code> (7), <code>{{BASE}}/blog/*</code> (6), <code>{{BASE}}/charset/*</code> (6), <code>{{BASE}}/dup/*</code> (6), <code>{{BASE}}/malformed/*</code> (6), <code>{{BASE}}/canonical/*</code> (5), <code>{{BASE}}/directives/*</code> (4), 31 more patterns.</p>
+<p><strong>URLs by path pattern</strong>: <code>{{BASE}}/onpage/*</code> (16), <code>{{BASE}}/js/*</code> (9), <code>{{BASE}}/gen/*</code> (7), <code>{{BASE}}/intl/*</code> (7), <code>{{BASE}}/blog/*</code> (6), <code>{{BASE}}/charset/*</code> (6), <code>{{BASE}}/dup/*</code> (6), <code>{{BASE}}/malformed/*</code> (6), <code>{{BASE}}/canonical/*</code> (5), <code>{{BASE}}/directives/*</code> (4), 31 more patterns.</p>
 </div>
 <h3>AI access</h3>
 <div class="finding sev-warning">
@@ -1760,12 +1783,12 @@ nav ol{columns:2}
 <tr><td>5</td><td>blocker</td><td>CLIENT_ERROR_4XX: Internal URL answers with a 4xx client error</td><td>3</td><td>about &#43;0.1 points</td><td>medium</td><td>high</td></tr>
 <tr><td>6</td><td>quick win</td><td>AI_SEARCH_BLOCKED_TRAINING_ALLOWED: robots.txt blocks a vendor&#39;s AI search crawler but allows its training crawler</td><td>1</td><td>about &#43;7.1 points</td><td>low</td><td>high</td></tr>
 <tr><td>7</td><td>quick win</td><td>TITLE_MISSING: Page has no title or an empty title</td><td>4</td><td>about &#43;0.2 points</td><td>low</td><td>high</td></tr>
-<tr><td>8</td><td>other</td><td>STRUCTURED_DATA_MISSING: Indexable page has no structured data</td><td>113</td><td>about &#43;7.1 points</td><td>medium</td><td>medium</td></tr>
+<tr><td>8</td><td>other</td><td>STRUCTURED_DATA_MISSING: Indexable page has no structured data</td><td>114</td><td>about &#43;7.1 points</td><td>medium</td><td>medium</td></tr>
 <tr><td>9</td><td>other</td><td>USAGE_PREF_UNRECOGNISED: robots.txt has usage preferences that are not recognised</td><td>1</td><td>about &#43;2.9 points</td><td>low</td><td>medium</td></tr>
 <tr><td>10</td><td>other</td><td>MARKDOWN_PARITY_GAP: Served Markdown leaves out content of the HTML page</td><td>1</td><td>about &#43;2.5 points</td><td>medium</td><td>medium</td></tr>
 <tr><td>11</td><td>other</td><td>USAGE_PREF_CONFLICT: robots.txt usage preferences contradict each other or have no effect</td><td>1</td><td>about &#43;1.4 points</td><td>low</td><td>medium</td></tr>
 <tr><td>12</td><td>other</td><td>MARKDOWN_NO_VARY: Markdown served by content negotiation without Vary: Accept</td><td>1</td><td>about &#43;1.3 points</td><td>low</td><td>medium</td></tr>
-<tr><td>13</td><td>other</td><td>NOT_IN_SITEMAP: Indexable page is missing from the sitemaps</td><td>104</td><td>about &#43;1.2 points</td><td>low</td><td>medium</td></tr>
+<tr><td>13</td><td>other</td><td>NOT_IN_SITEMAP: Indexable page is missing from the sitemaps</td><td>105</td><td>about &#43;1.2 points</td><td>low</td><td>medium</td></tr>
 <tr><td>14</td><td>other</td><td>HTML_LANG_MISSING: Page does not declare its language</td><td>11</td><td>about &#43;0.3 points</td><td>low</td><td>medium</td></tr>
 <tr><td>15</td><td>other</td><td>H1_MISSING: Page has no H1 heading</td><td>6</td><td>about &#43;0.2 points</td><td>low</td><td>medium</td></tr>
 <tr><td>16</td><td>other</td><td>ORPHAN_PAGE: Page is not linked from any crawled page</td><td>3</td><td>about &#43;0.1 points</td><td>medium</td><td>high</td></tr>
@@ -1785,37 +1808,38 @@ nav ol{columns:2}
 <tr><td>30</td><td>other</td><td>SITEMAP_EMPTY: Sitemap lists no URLs</td><td>1</td><td>technical (not in the score)</td><td>low</td><td>medium</td></tr>
 <tr><td>31</td><td>other</td><td>SITEMAP_INVALID: Sitemap cannot be read</td><td>1</td><td>technical (not in the score)</td><td>low</td><td>medium</td></tr>
 <tr><td>32</td><td>other</td><td>SITEMAP_TOO_MANY_URLS: Sitemap has more than 50,000 URLs</td><td>1</td><td>technical (not in the score)</td><td>low</td><td>medium</td></tr>
-<tr><td>33</td><td>other</td><td>CANONICAL_MISSING: Indexable page has no canonical URL</td><td>114</td><td>technical (not in the score)</td><td>low</td><td>medium</td></tr>
-<tr><td>34</td><td>other</td><td>CANONICALISED: Page names another URL as canonical</td><td>9</td><td>technical (not in the score)</td><td>low</td><td>medium</td></tr>
-<tr><td>35</td><td>other</td><td>NOINDEX: Page has a noindex rule</td><td>9</td><td>technical (not in the score)</td><td>low</td><td>medium</td></tr>
-<tr><td>36</td><td>other</td><td>BLOCKED_BY_ROBOTS: Internal URL is disallowed by robots.txt</td><td>6</td><td>technical (not in the score)</td><td>low</td><td>medium</td></tr>
-<tr><td>37</td><td>other</td><td>NOFOLLOW: Page has a nofollow robots rule</td><td>3</td><td>technical (not in the score)</td><td>low</td><td>medium</td></tr>
-<tr><td>38</td><td>other</td><td>CONTENT_DUPLICATE: Several indexable pages have exactly the same content</td><td>12</td><td>technical (not in the score)</td><td>medium</td><td>medium</td></tr>
-<tr><td>39</td><td>other</td><td>TITLE_DUPLICATE: Several indexable pages share the same title</td><td>11</td><td>technical (not in the score)</td><td>medium</td><td>medium</td></tr>
-<tr><td>40</td><td>other</td><td>HREFLANG_NO_RETURN: hreflang annotation has no return link</td><td>3</td><td>technical (not in the score)</td><td>medium</td><td>medium</td></tr>
-<tr><td>41</td><td>other</td><td>IMAGE_MISSING_ALT: Image has no alt attribute</td><td>1</td><td>technical (not in the score)</td><td>medium</td><td>medium</td></tr>
-<tr><td>42</td><td>other</td><td>NEAR_DUPLICATE: Several pages have nearly the same content</td><td>4</td><td>technical (not in the score)</td><td>medium</td><td>medium</td></tr>
-<tr><td>43</td><td>other</td><td>LOW_WORD_COUNT: Page has fewer words than the configured minimum</td><td>96</td><td>technical (not in the score)</td><td>high</td><td>medium</td></tr>
-<tr><td>44</td><td>other</td><td>BROKEN_EXTERNAL_LINK: Page links to an external URL that answers with an error</td><td>1</td><td>technical (not in the score)</td><td>low</td><td>low</td></tr>
-<tr><td>45</td><td>other</td><td>DESCRIPTION_MULTIPLE: Page has more than one meta description</td><td>1</td><td>technical (not in the score)</td><td>low</td><td>low</td></tr>
-<tr><td>46</td><td>other</td><td>TITLE_MULTIPLE: Page has more than one &lt;title&gt; element</td><td>1</td><td>technical (not in the score)</td><td>low</td><td>low</td></tr>
-<tr><td>47</td><td>other</td><td>DESCRIPTION_MISSING: Page has no meta description</td><td>14</td><td>technical (not in the score)</td><td>low</td><td>low</td></tr>
-<tr><td>48</td><td>other</td><td>TITLE_TOO_SHORT: Title is shorter than the configured minimum</td><td>14</td><td>technical (not in the score)</td><td>low</td><td>low</td></tr>
-<tr><td>49</td><td>other</td><td>HREFLANG_NO_XDEFAULT: hreflang annotations have no x-default</td><td>5</td><td>technical (not in the score)</td><td>low</td><td>low</td></tr>
-<tr><td>50</td><td>other</td><td>LLMS_TXT_LINK_ERROR: llms.txt lists a URL that does not answer 200</td><td>2</td><td>technical (not in the score)</td><td>low</td><td>low</td></tr>
-<tr><td>51</td><td>other</td><td>DESCRIPTION_TOO_LONG: Meta description is longer than the configured maximum</td><td>1</td><td>technical (not in the score)</td><td>low</td><td>low</td></tr>
-<tr><td>52</td><td>other</td><td>H1_MULTIPLE: Page has more than one H1 heading</td><td>1</td><td>technical (not in the score)</td><td>low</td><td>low</td></tr>
-<tr><td>53</td><td>other</td><td>HEADING_LEVEL_SKIPPED: Heading level skips a rank</td><td>1</td><td>technical (not in the score)</td><td>low</td><td>low</td></tr>
-<tr><td>54</td><td>other</td><td>HREFLANG_MISSING_SELF: hreflang annotations do not include the page itself</td><td>1</td><td>technical (not in the score)</td><td>low</td><td>low</td></tr>
-<tr><td>55</td><td>other</td><td>INTERNAL_LINK_TO_REDIRECT: Page links to an internal URL that redirects</td><td>1</td><td>technical (not in the score)</td><td>low</td><td>low</td></tr>
-<tr><td>56</td><td>other</td><td>LLMS_TXT_LINK_NOT_INDEXABLE: llms.txt lists a URL that is not indexable</td><td>1</td><td>technical (not in the score)</td><td>low</td><td>low</td></tr>
-<tr><td>57</td><td>other</td><td>NOIMAGEINDEX: Page has a noimageindex rule</td><td>1</td><td>technical (not in the score)</td><td>low</td><td>low</td></tr>
-<tr><td>58</td><td>other</td><td>NOTRANSLATE: Page has a notranslate rule</td><td>1</td><td>technical (not in the score)</td><td>low</td><td>low</td></tr>
-<tr><td>59</td><td>other</td><td>PAGE_EXPIRY: Page has an unavailable_after rule</td><td>1</td><td>technical (not in the score)</td><td>low</td><td>low</td></tr>
-<tr><td>60</td><td>other</td><td>SITEMAP_LASTMOD_INVALID: Sitemap has an invalid lastmod date</td><td>1</td><td>technical (not in the score)</td><td>low</td><td>low</td></tr>
-<tr><td>61</td><td>other</td><td>SNIPPET_RESTRICTED: Page restricts its snippet</td><td>1</td><td>technical (not in the score)</td><td>low</td><td>low</td></tr>
-<tr><td>62</td><td>other</td><td>TITLE_TOO_LONG: Title is longer than the configured maximum</td><td>1</td><td>technical (not in the score)</td><td>low</td><td>low</td></tr>
-<tr><td>63</td><td>other</td><td>DESCRIPTION_DUPLICATE: Several indexable pages share the same meta description</td><td>9</td><td>technical (not in the score)</td><td>medium</td><td>low</td></tr>
+<tr><td>33</td><td>other</td><td>SOFT_404: Page answers 2xx but reads as a &#34;not found&#34; error page</td><td>1</td><td>technical (not in the score)</td><td>low</td><td>medium</td></tr>
+<tr><td>34</td><td>other</td><td>CANONICAL_MISSING: Indexable page has no canonical URL</td><td>115</td><td>technical (not in the score)</td><td>low</td><td>medium</td></tr>
+<tr><td>35</td><td>other</td><td>CANONICALISED: Page names another URL as canonical</td><td>9</td><td>technical (not in the score)</td><td>low</td><td>medium</td></tr>
+<tr><td>36</td><td>other</td><td>NOINDEX: Page has a noindex rule</td><td>9</td><td>technical (not in the score)</td><td>low</td><td>medium</td></tr>
+<tr><td>37</td><td>other</td><td>BLOCKED_BY_ROBOTS: Internal URL is disallowed by robots.txt</td><td>6</td><td>technical (not in the score)</td><td>low</td><td>medium</td></tr>
+<tr><td>38</td><td>other</td><td>NOFOLLOW: Page has a nofollow robots rule</td><td>3</td><td>technical (not in the score)</td><td>low</td><td>medium</td></tr>
+<tr><td>39</td><td>other</td><td>CONTENT_DUPLICATE: Several indexable pages have exactly the same content</td><td>12</td><td>technical (not in the score)</td><td>medium</td><td>medium</td></tr>
+<tr><td>40</td><td>other</td><td>TITLE_DUPLICATE: Several indexable pages share the same title</td><td>11</td><td>technical (not in the score)</td><td>medium</td><td>medium</td></tr>
+<tr><td>41</td><td>other</td><td>HREFLANG_NO_RETURN: hreflang annotation has no return link</td><td>3</td><td>technical (not in the score)</td><td>medium</td><td>medium</td></tr>
+<tr><td>42</td><td>other</td><td>IMAGE_MISSING_ALT: Image has no alt attribute</td><td>1</td><td>technical (not in the score)</td><td>medium</td><td>medium</td></tr>
+<tr><td>43</td><td>other</td><td>NEAR_DUPLICATE: Several pages have nearly the same content</td><td>4</td><td>technical (not in the score)</td><td>medium</td><td>medium</td></tr>
+<tr><td>44</td><td>other</td><td>LOW_WORD_COUNT: Page has fewer words than the configured minimum</td><td>97</td><td>technical (not in the score)</td><td>high</td><td>medium</td></tr>
+<tr><td>45</td><td>other</td><td>BROKEN_EXTERNAL_LINK: Page links to an external URL that answers with an error</td><td>1</td><td>technical (not in the score)</td><td>low</td><td>low</td></tr>
+<tr><td>46</td><td>other</td><td>DESCRIPTION_MULTIPLE: Page has more than one meta description</td><td>1</td><td>technical (not in the score)</td><td>low</td><td>low</td></tr>
+<tr><td>47</td><td>other</td><td>TITLE_MULTIPLE: Page has more than one &lt;title&gt; element</td><td>1</td><td>technical (not in the score)</td><td>low</td><td>low</td></tr>
+<tr><td>48</td><td>other</td><td>DESCRIPTION_MISSING: Page has no meta description</td><td>14</td><td>technical (not in the score)</td><td>low</td><td>low</td></tr>
+<tr><td>49</td><td>other</td><td>TITLE_TOO_SHORT: Title is shorter than the configured minimum</td><td>14</td><td>technical (not in the score)</td><td>low</td><td>low</td></tr>
+<tr><td>50</td><td>other</td><td>HREFLANG_NO_XDEFAULT: hreflang annotations have no x-default</td><td>5</td><td>technical (not in the score)</td><td>low</td><td>low</td></tr>
+<tr><td>51</td><td>other</td><td>LLMS_TXT_LINK_ERROR: llms.txt lists a URL that does not answer 200</td><td>2</td><td>technical (not in the score)</td><td>low</td><td>low</td></tr>
+<tr><td>52</td><td>other</td><td>DESCRIPTION_TOO_LONG: Meta description is longer than the configured maximum</td><td>1</td><td>technical (not in the score)</td><td>low</td><td>low</td></tr>
+<tr><td>53</td><td>other</td><td>H1_MULTIPLE: Page has more than one H1 heading</td><td>1</td><td>technical (not in the score)</td><td>low</td><td>low</td></tr>
+<tr><td>54</td><td>other</td><td>HEADING_LEVEL_SKIPPED: Heading level skips a rank</td><td>1</td><td>technical (not in the score)</td><td>low</td><td>low</td></tr>
+<tr><td>55</td><td>other</td><td>HREFLANG_MISSING_SELF: hreflang annotations do not include the page itself</td><td>1</td><td>technical (not in the score)</td><td>low</td><td>low</td></tr>
+<tr><td>56</td><td>other</td><td>INTERNAL_LINK_TO_REDIRECT: Page links to an internal URL that redirects</td><td>1</td><td>technical (not in the score)</td><td>low</td><td>low</td></tr>
+<tr><td>57</td><td>other</td><td>LLMS_TXT_LINK_NOT_INDEXABLE: llms.txt lists a URL that is not indexable</td><td>1</td><td>technical (not in the score)</td><td>low</td><td>low</td></tr>
+<tr><td>58</td><td>other</td><td>NOIMAGEINDEX: Page has a noimageindex rule</td><td>1</td><td>technical (not in the score)</td><td>low</td><td>low</td></tr>
+<tr><td>59</td><td>other</td><td>NOTRANSLATE: Page has a notranslate rule</td><td>1</td><td>technical (not in the score)</td><td>low</td><td>low</td></tr>
+<tr><td>60</td><td>other</td><td>PAGE_EXPIRY: Page has an unavailable_after rule</td><td>1</td><td>technical (not in the score)</td><td>low</td><td>low</td></tr>
+<tr><td>61</td><td>other</td><td>SITEMAP_LASTMOD_INVALID: Sitemap has an invalid lastmod date</td><td>1</td><td>technical (not in the score)</td><td>low</td><td>low</td></tr>
+<tr><td>62</td><td>other</td><td>SNIPPET_RESTRICTED: Page restricts its snippet</td><td>1</td><td>technical (not in the score)</td><td>low</td><td>low</td></tr>
+<tr><td>63</td><td>other</td><td>TITLE_TOO_LONG: Title is longer than the configured maximum</td><td>1</td><td>technical (not in the score)</td><td>low</td><td>low</td></tr>
+<tr><td>64</td><td>other</td><td>DESCRIPTION_DUPLICATE: Several indexable pages share the same meta description</td><td>9</td><td>technical (not in the score)</td><td>medium</td><td>low</td></tr>
 </tbody></table>
 
 </section>
@@ -1833,19 +1857,19 @@ nav ol{columns:2}
 <tr><td>AI_BOT_BLOCKED_BY_WILDCARD</td><td>25</td><td>25</td><td>passed</td><td>no finding</td></tr>
 <tr><td>AI_SEARCH_BLOCKED_TRAINING_ALLOWED</td><td>25</td><td>0</td><td>failed</td><td>1 URL affected</td></tr>
 <tr><td>AI_SEARCH_BLOCKED_SEARCH_ALLOWED</td><td>15</td><td>15</td><td>passed</td><td>no finding</td></tr>
-<tr><td>SERVER_ERROR_5XX</td><td>20</td><td>19.51</td><td>partly passed</td><td>4 of 163 pages affected</td></tr>
+<tr><td>SERVER_ERROR_5XX</td><td>20</td><td>19.51</td><td>partly passed</td><td>4 of 164 pages affected</td></tr>
 <tr><td>USAGE_PREF_UNRECOGNISED</td><td>10</td><td>0</td><td>failed</td><td>1 URL affected</td></tr>
 <tr><td>USAGE_PREF_CONFLICT</td><td>5</td><td>0</td><td>failed</td><td>1 URL affected</td></tr>
-<tr><td>USAGE_PREF_HEADER_UNRECOGNISED</td><td>5</td><td>4.96</td><td>partly passed</td><td>1 of 137 pages affected</td></tr>
+<tr><td>USAGE_PREF_HEADER_UNRECOGNISED</td><td>5</td><td>4.96</td><td>partly passed</td><td>1 of 138 pages affected</td></tr>
 </tbody></table>
 <h4>Content extractability (weight 30): 85</h4>
 <p>Once a page is fetched, what an agent can use is what it can extract; many AI fetchers do not run JavaScript, and agents that browse act through the accessibility tree. Equal to access because an accessible page that yields no usable text is worth as little to an agent as a blocked one.</p>
 <table><caption>Content extractability: checks</caption>
 <thead><tr><th scope="col">Check</th><th scope="col">Points</th><th scope="col">Earned</th><th scope="col">Result</th><th scope="col">Note</th></tr></thead>
 <tbody>
-<tr><td>TITLE_MISSING</td><td>10</td><td>9.71</td><td>partly passed</td><td>4 of 137 pages affected</td></tr>
-<tr><td>H1_MISSING</td><td>5</td><td>4.78</td><td>partly passed</td><td>6 of 137 pages affected</td></tr>
-<tr><td>HTML_LANG_MISSING</td><td>5</td><td>4.6</td><td>partly passed</td><td>11 of 137 pages affected</td></tr>
+<tr><td>TITLE_MISSING</td><td>10</td><td>9.71</td><td>partly passed</td><td>4 of 138 pages affected</td></tr>
+<tr><td>H1_MISSING</td><td>5</td><td>4.78</td><td>partly passed</td><td>6 of 138 pages affected</td></tr>
+<tr><td>HTML_LANG_MISSING</td><td>5</td><td>4.6</td><td>partly passed</td><td>11 of 138 pages affected</td></tr>
 <tr><td>MIXED_CONTENT</td><td>5</td><td>0</td><td>not assessed</td><td>no HTML page was fetched over https (mixed content applies to https pages only)</td></tr>
 <tr><td>BLOCKED_RESOURCES</td><td>10</td><td>0</td><td>not assessed</td><td>no page was rendered (rendering off or failed)</td></tr>
 <tr><td>TITLE_CHANGED_BY_JS</td><td>5</td><td>0</td><td>not assessed</td><td>no page was rendered (rendering off or failed)</td></tr>
@@ -1864,26 +1888,26 @@ nav ol{columns:2}
 <table><caption>Structured data: checks</caption>
 <thead><tr><th scope="col">Check</th><th scope="col">Points</th><th scope="col">Earned</th><th scope="col">Result</th><th scope="col">Note</th></tr></thead>
 <tbody>
-<tr><td>STRUCTURED_DATA_PARSE_ERROR</td><td>50</td><td>49.64</td><td>partly passed</td><td>1 of 137 pages affected</td></tr>
-<tr><td>STRUCTURED_DATA_MISSING</td><td>50</td><td>2.52</td><td>partly passed</td><td>113 of 119 pages affected</td></tr>
+<tr><td>STRUCTURED_DATA_PARSE_ERROR</td><td>50</td><td>49.64</td><td>partly passed</td><td>1 of 138 pages affected</td></tr>
+<tr><td>STRUCTURED_DATA_MISSING</td><td>50</td><td>2.5</td><td>partly passed</td><td>114 of 120 pages affected</td></tr>
 </tbody></table>
 <h4>Internal discoverability (weight 25): 93</h4>
 <p>Pages a crawler cannot reach through links or sitemaps are rarely fetched at all. Slightly below access and extractability because search engines and agents also find URLs from outside the site (external links, user prompts), but broken internal paths and orphans still hide content from every crawler.</p>
 <table><caption>Internal discoverability: checks</caption>
 <thead><tr><th scope="col">Check</th><th scope="col">Points</th><th scope="col">Earned</th><th scope="col">Result</th><th scope="col">Note</th></tr></thead>
 <tbody>
-<tr><td>BROKEN_INTERNAL_LINK</td><td>20</td><td>19.71</td><td>partly passed</td><td>2 of 137 pages affected</td></tr>
-<tr><td>CLIENT_ERROR_4XX</td><td>10</td><td>9.82</td><td>partly passed</td><td>3 of 163 pages affected</td></tr>
-<tr><td>REDIRECT_LOOP</td><td>10</td><td>9.82</td><td>partly passed</td><td>3 of 163 pages affected</td></tr>
-<tr><td>REDIRECT_TO_ERROR</td><td>10</td><td>9.82</td><td>partly passed</td><td>3 of 163 pages affected</td></tr>
-<tr><td>REDIRECT_CHAIN</td><td>5</td><td>4.88</td><td>partly passed</td><td>4 of 163 pages affected</td></tr>
-<tr><td>ORPHAN_PAGE</td><td>10</td><td>9.78</td><td>partly passed</td><td>3 of 137 pages affected</td></tr>
+<tr><td>BROKEN_INTERNAL_LINK</td><td>20</td><td>19.71</td><td>partly passed</td><td>2 of 138 pages affected</td></tr>
+<tr><td>CLIENT_ERROR_4XX</td><td>10</td><td>9.82</td><td>partly passed</td><td>3 of 164 pages affected</td></tr>
+<tr><td>REDIRECT_LOOP</td><td>10</td><td>9.82</td><td>partly passed</td><td>3 of 164 pages affected</td></tr>
+<tr><td>REDIRECT_TO_ERROR</td><td>10</td><td>9.82</td><td>partly passed</td><td>3 of 164 pages affected</td></tr>
+<tr><td>REDIRECT_CHAIN</td><td>5</td><td>4.88</td><td>partly passed</td><td>4 of 164 pages affected</td></tr>
+<tr><td>ORPHAN_PAGE</td><td>10</td><td>9.78</td><td>partly passed</td><td>3 of 138 pages affected</td></tr>
 <tr><td>LINKS_ONLY_AFTER_JS</td><td>10</td><td>0</td><td>not assessed</td><td>no page was rendered (rendering off or failed)</td></tr>
-<tr><td>CANONICAL_TO_NON_200</td><td>5</td><td>4.93</td><td>partly passed</td><td>2 of 137 pages affected</td></tr>
-<tr><td>CANONICAL_CHAIN</td><td>3</td><td>2.98</td><td>partly passed</td><td>1 of 137 pages affected</td></tr>
-<tr><td>NOT_IN_SITEMAP</td><td>5</td><td>0.63</td><td>partly passed</td><td>104 of 119 pages affected</td></tr>
-<tr><td>SITEMAP_NON_200</td><td>5</td><td>4.94</td><td>partly passed</td><td>2 of 163 pages affected</td></tr>
-<tr><td>SITEMAP_NON_INDEXABLE</td><td>5</td><td>4.94</td><td>partly passed</td><td>2 of 163 pages affected</td></tr>
+<tr><td>CANONICAL_TO_NON_200</td><td>5</td><td>4.93</td><td>partly passed</td><td>2 of 138 pages affected</td></tr>
+<tr><td>CANONICAL_CHAIN</td><td>3</td><td>2.98</td><td>partly passed</td><td>1 of 138 pages affected</td></tr>
+<tr><td>NOT_IN_SITEMAP</td><td>5</td><td>0.63</td><td>partly passed</td><td>105 of 120 pages affected</td></tr>
+<tr><td>SITEMAP_NON_200</td><td>5</td><td>4.94</td><td>partly passed</td><td>2 of 164 pages affected</td></tr>
+<tr><td>SITEMAP_NON_INDEXABLE</td><td>5</td><td>4.94</td><td>partly passed</td><td>2 of 164 pages affected</td></tr>
 </tbody></table>
 
 <h3>Prioritisation</h3>
@@ -1906,8 +1930,8 @@ nav ol{columns:2}
 <tr><th scope="row">Image checks</th><td><code>off</code></td></tr>
 <tr><th scope="row">External link checks</th><td><code>on</code></td></tr>
 <tr><th scope="row">Sitemap URLs read</th><td><code>50039</code></td></tr>
-<tr><th scope="row">Pages fetched</th><td><code>163</code></td></tr>
-<tr><th scope="row">HTML pages (2xx)</th><td><code>137</code></td></tr>
+<tr><th scope="row">Pages fetched</th><td><code>164</code></td></tr>
+<tr><th scope="row">HTML pages (2xx)</th><td><code>138</code></td></tr>
 <tr><th scope="row">Pages rendered</th><td><code>0</code></td></tr>
 <tr><th scope="row">URLs failed</th><td><code>0</code></td></tr>
 <tr><th scope="row">URLs skipped</th><td><code>16</code></td></tr>
