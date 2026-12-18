@@ -215,7 +215,7 @@ These checks could not run on this crawl. They count as not assessed, not as fai
 | `{{BASE}}/status/404` | response | `status` | `404` |
 | `{{BASE}}/status/410` | response | `status` | `410` |
 
-**URLs by path pattern**: `{{BASE}}/status/*` (2), `{{BASE}}/does-not-exist` (1).
+**URLs by path pattern**: `{{BASE}}/status/*` (2), `{{BASE}}/*` (1).
 
 #### REDIRECT_LOOP: Internal URL is caught in a redirect loop
 
@@ -1300,7 +1300,7 @@ These checks could not run on this crawl. They count as not assessed, not as fai
 | `{{BASE}}/malformed/nul-bytes` | raw | `title` | `NUL�bytes` |
 | `{{BASE}}/markdown/html-only` | raw | `title` | `HTML only` |
 
-**URLs by path pattern**: `{{BASE}}/onpage/*` (3), `{{BASE}}/products/*` (2), `{{BASE}}/blog/` (1), `{{BASE}}/caf%C3%A9` (1), `{{BASE}}/charset/*` (1), `{{BASE}}/malformed/*` (1), `{{BASE}}/markdown/*` (1), `{{BASE}}/products/` (1), `{{BASE}}/redirects/` (1), `{{BASE}}/search?*` (1), 1 more patterns.
+**URLs by path pattern**: `{{BASE}}/onpage/*` (3), `{{BASE}}/products/*` (2), `{{BASE}}/*` (1), `{{BASE}}/blog/` (1), `{{BASE}}/charset/*` (1), `{{BASE}}/malformed/*` (1), `{{BASE}}/markdown/*` (1), `{{BASE}}/products/` (1), `{{BASE}}/redirects/` (1), `{{BASE}}/search?*` (1), 1 more patterns.
 
 ### Canonicals and international
 
@@ -2228,7 +2228,7 @@ Pages a crawler cannot reach through links or sitemaps are rarely fetched at all
 - Quick wins are the other findings whose rule is graded low effort and high impact in the rule catalogue (docs/RULES.md). The grades are this tool's editorial judgement, not facts.
 - The prioritised action list orders every deterministic finding by tier (blockers, then quick wins, then the rest), then by the estimated score points a fix would regain, then by impact (higher first), effort (lower first), severity (higher first), number of URLs (more first) and rule id. The order is deterministic.
 - The estimated gain of a score check is its lost points divided by its category's assessed points, times 100, times the category's share of the shown weights. It is an estimate: fixing several findings, or checks becoming assessable, moves the score differently.
-- A finding's URLs are grouped by shared path pattern: the host and the first path segment, with any deeper path shown as /\*, a numeric segment as {n} and a query as ?\*. Groups are listed largest first; at most 5000 URLs of a finding, in URL order, are read for grouping, and the report says when a finding has more.
+- A finding's URLs are grouped by shared path pattern, a stand-in for the page template: the host and the first path segment, with any deeper path shown as /\*, a numeric segment as {n}, a single slug-like segment (words joined by hyphens or underscores, letters mixed with digits, or encoded characters, such as /my-first-post) as /\* and a query as ?\*. Groups are listed largest first; at most 5000 URLs of a finding, in URL order, are read for grouping, and the report says when a finding has more.
 
 ### Crawl configuration
 
