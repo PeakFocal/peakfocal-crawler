@@ -2,6 +2,29 @@
 
 All notable changes to this project are recorded here. The format follows [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/), and the project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+Work towards 0.2.0, the first minor release after 0.1.0 ([docs/MINOR_RELEASES.md](docs/MINOR_RELEASES.md)).
+
+### Added
+
+- 24 rules, taking the catalogue from 61 to 85. Titles and descriptions: `TITLE_MULTIPLE`, `DESCRIPTION_MULTIPLE`. Headings: `HEADING_LEVEL_SKIPPED`. Canonicals: `CANONICAL_MISSING`, `CANONICAL_OUTSIDE_HEAD`, `CANONICAL_HTTPS_TO_HTTP`, `CANONICAL_TO_NONINDEXABLE`. Duplicates: `NEAR_DUPLICATE` (the near-duplicate groups the analysis already built). Robots rules: `NOFOLLOW`, `SNIPPET_RESTRICTED`, `PAGE_EXPIRY`, `NOIMAGEINDEX`, `NOTRANSLATE`. Redirects: `META_REFRESH_REDIRECT`, `INTERNAL_LINK_TO_REDIRECT`. Hreflang: `HREFLANG_NO_XDEFAULT`. robots.txt: `ROBOTS_TXT_UNREACHABLE`, `ROBOTS_TXT_SYNTAX`. Sitemap files: `SITEMAP_INVALID`, `SITEMAP_EMPTY`, `SITEMAP_NOT_IN_ROBOTS`, `SITEMAP_HTTP_URLS`, `SITEMAP_LASTMOD_INVALID`, `SITEMAP_TOO_MANY_URLS`. Each links the document it rests on ([docs/RULES.md](docs/RULES.md)).
+- The fixture site has cases for 20 of them. The other four (`CANONICAL_HTTPS_TO_HTTP`, `SITEMAP_HTTP_URLS`, `SITEMAP_NOT_IN_ROBOTS`, `ROBOTS_TXT_UNREACHABLE`) are covered by unit tests, and the last also by an end-to-end test: they need an https site or a sitemap that robots.txt does not name.
+
+### Changed
+
+- **Crawl-file schema 7.** Two new columns: `page_fields.body_canonicals` and `sitemaps.truncated`. A 0.1.0 crawl file is upgraded when opened read-write; read-only opens report that an upgrade is needed, as for earlier schemas. Pages and sitemaps stored before schema 7 have NULL there, and the two rules that read them (`CANONICAL_OUTSIDE_HEAD`, `SITEMAP_TOO_MANY_URLS`) give no finding for them: not recorded is not the same as none found.
+- The robots.txt parser lists the lines it ignores (`File.Problems`). Matching is unchanged.
+- The rationale links were fetched again on 18 Dec 2026 and all returned 200.
+
+### Scores
+
+- **The AI Readiness score does not change.** None of the new rules is in the rubric, so their findings are counted beside the score (docs/RUBRIC.md). Rubric version 1 stays. The finding counts of a report do grow.
+
+### Not built
+
+Nine rules proposed in docs/MINOR_RELEASES.md were dropped because no search engine or standard document read for this release supports them: `H1_DUPLICATE`, `DESCRIPTION_TOO_SHORT`, `CANONICAL_AND_NOINDEX`, `SITEMAP_URL_BLOCKED`, `HREFLANG_NON_200`, `HREFLANG_NONCANONICAL`, `HREFLANG_NOINDEX_RETURN`, `HREFLANG_DUPLICATE_ENTRY`, `HREFLANG_LANG_MISMATCH`. `CANONICAL_SCHEME_MISMATCH` became `CANONICAL_HTTPS_TO_HTTP`: Google prefers https as canonical, so an http page naming its https address is not reported.
+
 ## [0.1.0] - 2026-12-15
 
 The first release. Its scope and the tests behind each feature are in [docs/FEATURE_MATRIX.md](docs/FEATURE_MATRIX.md).
