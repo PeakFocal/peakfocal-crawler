@@ -28,6 +28,11 @@ type Options struct {
 	// Wrap, when set, wraps the main host's handler, so a test can change
 	// pages between two crawls of one site (the findings diff).
 	Wrap func(http.Handler) http.Handler
+	// HugeSitemap lists /sitemaps/huge.xml.gz (50,001 entries) in the
+	// sitemap index. It is off by default because parsing and storing that
+	// many entries slows every crawl of the fixture, which most tests do
+	// not want. The file itself is always served.
+	HugeSitemap bool
 }
 
 // DefaultOptions returns the options NewServer uses when none are given.

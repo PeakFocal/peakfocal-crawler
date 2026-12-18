@@ -21,7 +21,7 @@ import (
 )
 
 func fastOptions() *Options {
-	return &Options{SlowDelay: 50 * time.Millisecond, HangDelay: 2 * time.Second, OversizeBytes: 64 << 10, GeneratedPages: 20}
+	return &Options{SlowDelay: 50 * time.Millisecond, HangDelay: 2 * time.Second, OversizeBytes: 64 << 10, GeneratedPages: 20, HugeSitemap: true}
 }
 
 // client never follows redirects, so tests see each hop.
