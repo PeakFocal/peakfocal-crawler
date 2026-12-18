@@ -174,6 +174,23 @@ describe("findings", () => {
     noMarkup(container);
   });
 
+  it("lists one path pattern that covers several URLs", async () => {
+    const api = new FakeApi();
+    api.findingDetail = {
+      ...api.findingDetail,
+      patterns: {
+        groups: [{ pattern: "https://site.test/blog/*", count: 4, example: "https://site.test/blog/a" }],
+        grouped: 4,
+        total: 4,
+      },
+    };
+    await mount(api, <FindingsScreen />);
+    expect(screen.getByText("URLs by path pattern")).toBeTruthy();
+    expect(screen.getByText("https://site.test/blog/*")).toBeTruthy();
+    expect(screen.queryByText(/more patterns/)).toBeNull();
+    expect(screen.queryByText(/Grouped from the first/)).toBeNull();
+  });
+
   it("lists no path patterns for a finding on one URL", async () => {
     const api = new FakeApi();
     api.findingDetail = {

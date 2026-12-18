@@ -60,6 +60,8 @@ func TestPathPattern(t *testing.T) {
 		{"https://h.test/item42", "https://h.test/*"},
 		{"https://h.test/a3f9c2e1", "https://h.test/*"},
 		{"https://h.test/my-post.html", "https://h.test/*"},
+		{"https://h.test/12.html", "https://h.test/*"},
+		{"https://h.test/500.html", "https://h.test/*"},
 		{"https://h.test/%E6%97%A5%E6%9C%AC", "https://h.test/*"},
 		// Kept.
 		{"https://h.test/", "https://h.test/"},

@@ -93,7 +93,8 @@ export function Duplicates(id: service$0.CrawlID, kind: string, offset: number, 
 }
 
 /**
- * Finding returns one finding with its first example URLs.
+ * Finding returns one finding with its first example URLs and its URLs
+ * grouped by path pattern.
  */
 export function Finding(id: service$0.CrawlID, findingID: number): $CancellablePromise<$models.FindingDetail> {
     return $Call.ByID(2379198136, id, findingID);
