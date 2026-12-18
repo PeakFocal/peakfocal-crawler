@@ -90,7 +90,7 @@ About 4 issues from content and images, and up to 20 from share tags if the owne
 
 | Area | Proposed rules | Notes |
 | --- | --- | --- |
-| Soft 404 | `SOFT_404` | A heuristic (status 200, no content or "not found" text). Google documents soft 404s. The rule text states it is a heuristic. |
+| Soft 404 | `SOFT_404` | A heuristic (status 200, no content or "not found" text). Google documents soft 404s. The rule text states it is a heuristic. Built ahead of this release on branch `up-1-second-signal` (19 Dec 2026), pending owner review: see [DECISIONS.md](DECISIONS.md). |
 | Images | `IMAGE_CSS_BACKGROUND`, `IMAGE_MISSING_DIMENSIONS`, `IMAGE_INCORRECTLY_SIZED` | Google's image guidance says CSS images are not indexed. The last two are layout checks and need rendering; **Proposed**. |
 | Share tags | `OG_*` and `X_CARD_*` rules (about 12 each in Screaming Frog) | **Proposed.** Sources are ogp.me and the X Cards docs, which are not search engine docs. Value for the AI readiness positioning is low. Build only if the owner asks. |
 
