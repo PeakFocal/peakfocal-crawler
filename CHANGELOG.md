@@ -4,6 +4,10 @@ All notable changes to this project are recorded here. The format follows [Keep 
 
 ## [Unreleased]
 
+### Added
+
+- `SOFT_404` (response and links, warning): an indexable page answers 2xx, but its title or H1 reads as a "not found" message and its main content is short (`max_main_words`, 100 by default). It is a heuristic with English phrases only. When the main content was not measured, the URL is still reported on the message alone. Its evidence then carries a `confidence` item labelled "one signal", with the reason. The rule is not in the score, so scores do not change, but the finding count of a crawl can.
+
 ## [0.2.0] - 2026-12-20
 
 The first minor release after 0.1.0 ([docs/MINOR_RELEASES.md](docs/MINOR_RELEASES.md)).
