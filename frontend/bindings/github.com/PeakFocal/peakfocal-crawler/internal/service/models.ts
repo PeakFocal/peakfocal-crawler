@@ -491,6 +491,16 @@ export interface PageUsageSignals {
 }
 
 /**
+ * PathGroup is one path pattern of a finding's URLs: the pattern, how
+ * many of the grouped URLs share it, and the first of them.
+ */
+export interface PathGroup {
+    "pattern": string;
+    "count": number;
+    "example": string;
+}
+
+/**
  * RecordField is one field of the page record with its provenance:
  * what the raw HTML says, what the rendered DOM says (when the page was
  * rendered) and which of them the value comes from.
@@ -689,6 +699,17 @@ export interface TokenEstimates {
     "main_start_bytes"?: number | null;
     "main_start_tokens"?: number | null;
     "main_start_ratio"?: number | null;
+}
+
+/**
+ * URLGroups are a finding's URLs grouped by path pattern, largest group
+ * first (report.PathPattern documents the rule). Grouped says how many
+ * URLs were read, in URL order, and Total how many the finding names.
+ */
+export interface URLGroups {
+    "groups": PathGroup[] | null;
+    "grouped": number;
+    "total": number;
 }
 
 /**

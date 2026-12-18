@@ -121,6 +121,9 @@ type FindingQueries interface {
 	// FindingURLEvidence returns a window of a finding's URLs with the
 	// evidence of each.
 	FindingURLEvidence(ctx context.Context, id CrawlID, findingID int64, offset, limit int) (query.Window[FindingURL], error)
+	// FindingGroups groups a finding's URLs by path pattern (PRD F12),
+	// reading at most the first score.MaxGroupURLs in URL order.
+	FindingGroups(ctx context.Context, id CrawlID, findingID int64) (URLGroups, error)
 	// RerunRules runs every rule again on a crawl that is not running,
 	// with changed rule settings; running it twice gives the same
 	// findings.

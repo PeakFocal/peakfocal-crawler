@@ -223,6 +223,14 @@ export class FakeApi implements Api {
       },
     ],
     examples_total: 4,
+    patterns: {
+      groups: [
+        { pattern: "https://site.test/blog/*", count: 3, example: "https://site.test/blog/a" },
+        { pattern: "https://site.test/", count: 1, example: "https://site.test/" },
+      ],
+      grouped: 4,
+      total: 4,
+    },
   };
   findingUrls: FindingURL[] = [];
   comparison: Comparison = {

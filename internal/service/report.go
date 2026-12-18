@@ -357,16 +357,12 @@ func reportFindings(ctx context.Context, st *store.Store, cat *rules.Catalogue, 
 			if err != nil {
 				return nil, nil, err
 			}
-			all, _, err := st.FindingURLs(ctx, row.ID, 0, score.MaxGroupURLs)
+			groups, grouped, _, err := groupFindingURLs(ctx, st, row.ID)
 			if err != nil {
 				return nil, nil, err
 			}
-			urls := make([]string, len(all))
-			for i, u := range all {
-				urls[i] = u.URL
-			}
 			rf := report.Finding{Finding: f, Title: deref(row.Title), ScoreCategory: rub.CategoryOf(row.RuleID),
-				Groups: report.GroupURLs(urls), GroupedURLs: len(urls)}
+				Groups: groups, GroupedURLs: grouped}
 			if r, ok := cat.Get(row.RuleID); ok {
 				m := r.Meta()
 				rf.Effort, rf.Impact = m.Effort, m.Impact

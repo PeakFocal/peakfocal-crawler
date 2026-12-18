@@ -102,7 +102,7 @@ This matrix maps every feature ID in [PRD section 5](PRD.md#5-features-and-prior
 | F9 | One LLM provider adapter behind an interface | P0 | built | `internal/llm/llm.go`, `internal/llm/anthropic.go`, `internal/llm/key.go` | `llm.TestRequestShape`, `llm.TestRetries`, `llm.TestKeyNeverLeaks` | verified locally (Phase 4 checklist) against a fake only; the real API and the OS keychain tools were not exercised |
 | F10 | Markdown output from `findings` | Proposed | proposed and built | `internal/service/findings_md.go`, `cmd/peakfocal/findings.go` | `cmd/peakfocal.TestFindingsCommand` | verified locally (Phase 2 checklist); awaits owner approval |
 | F11 | Findings-only diff of two crawl files | Proposed | proposed and built | `internal/service/diff.go`, `cmd/peakfocal/diff.go` | `service.TestDiff`, `service.TestDiffRuleConditions`, `cmd/peakfocal.TestDiffCommand` | verified locally (Phase 4 checklist); awaits owner approval |
-| F12 | Finding URLs grouped by path pattern | Proposed | proposed and built | `internal/report/group.go` | `report.TestGroupURLs` | verified locally (Phase 4 checklist); awaits owner approval |
+| F12 | Finding URLs grouped by path pattern | Proposed | proposed and built | `internal/report/group.go`, `internal/service/findings.go` (`FindingGroups`), `frontend/src/analysis/FindingsScreen.tsx` | `report.TestGroupURLs`, `report.TestPathPattern`, `service.TestFindings`, `desktop.TestAnalysisScreensOnTheFixtureSite`; `frontend/src/analysis/analysis.test.tsx` | verified locally (Phase 4 checklist; Issues screen on branch `up-2-group-by-pattern`, 19 Dec 2026); awaits owner approval |
 
 ## 5.7 Exports
 

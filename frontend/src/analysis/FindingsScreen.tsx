@@ -17,6 +17,8 @@ import { Chip, Empty, Heading, Pager, percent, ScreenHeader, SeverityLabel } fro
 
 const PAGE = 100;
 const URL_PAGE = 50;
+/** Path patterns listed per finding, as many as the report lists (report.MaxGroups). */
+const MAX_PATTERNS = 10;
 
 export function FindingsScreen() {
   const api = useApi();
@@ -251,12 +253,47 @@ function Explanation({ f }: { f: FindingDetail }) {
           </ul>
         </>
       ) : null}
+      <PathPatterns f={f} />
       <Heading>
         Examples · {count((f.examples ?? []).length)} of {count(f.examples_total)}
       </Heading>
       {(f.examples ?? []).map((ex) => (
         <Example key={ex.url} ex={ex} />
       ))}
+    </>
+  );
+}
+
+/**
+ * The finding's URLs grouped by path pattern (Go derives the patterns),
+ * listed as the report lists them: largest first, at most ten, and only
+ * when the patterns cover more than one URL.
+ */
+function PathPatterns({ f }: { f: FindingDetail }) {
+  const groups = f.patterns?.groups ?? [];
+  const first = groups[0];
+  if (!first || (groups.length === 1 && first.count < 2)) return null;
+  return (
+    <>
+      <Heading>URLs by path pattern</Heading>
+      <ul className="space-y-1 text-xs">
+        {groups.slice(0, MAX_PATTERNS).map((g) => (
+          <li key={g.pattern} className="flex items-baseline justify-between gap-3">
+            <span data-selectable className="min-w-0 font-mono break-all">
+              {g.pattern}
+            </span>
+            <span className="shrink-0 font-mono text-muted">{count(g.count)}</span>
+          </li>
+        ))}
+      </ul>
+      {groups.length > MAX_PATTERNS ? (
+        <p className="mt-1 text-xs text-muted">{count(groups.length - MAX_PATTERNS)} more patterns</p>
+      ) : null}
+      {f.patterns.grouped < f.url_count ? (
+        <p className="mt-1 text-xs text-muted">
+          Grouped from the first {count(f.patterns.grouped)} of {count(f.url_count)} URLs.
+        </p>
+      ) : null}
     </>
   );
 }

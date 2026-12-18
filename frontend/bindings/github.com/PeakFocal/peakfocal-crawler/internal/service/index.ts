@@ -39,6 +39,7 @@ export type {
     PageData,
     PageRecord,
     PageUsageSignals,
+    PathGroup,
     RecordField,
     RecordImage,
     RecordStructuredData,
@@ -49,6 +50,7 @@ export type {
     Severity,
     Status,
     TokenEstimates,
+    URLGroups,
     UpdateInfo,
     UsageConflict,
     UsageSignal

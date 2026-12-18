@@ -13,7 +13,9 @@ import (
 
 	"github.com/PeakFocal/peakfocal-crawler/internal/config"
 	"github.com/PeakFocal/peakfocal-crawler/internal/query"
+	"github.com/PeakFocal/peakfocal-crawler/internal/report"
 	"github.com/PeakFocal/peakfocal-crawler/internal/rules"
+	"github.com/PeakFocal/peakfocal-crawler/internal/score"
 	"github.com/PeakFocal/peakfocal-crawler/internal/store"
 )
 
@@ -210,6 +212,60 @@ func (l *Local) FindingURLEvidence(ctx context.Context, id CrawlID, findingID in
 		w.Items = append(w.Items, FindingURL{URL: u.URL, Source: deref(u.Source), Observed: obs, Evidence: ev})
 	}
 	return w, nil
+}
+
+// PathGroup is one path pattern of a finding's URLs: the pattern, how
+// many of the grouped URLs share it, and the first of them.
+type PathGroup struct {
+	Pattern string `json:"pattern"`
+	Count   int    `json:"count"`
+	Example string `json:"example"`
+}
+
+// URLGroups are a finding's URLs grouped by path pattern, largest group
+// first (report.PathPattern documents the rule). Grouped says how many
+// URLs were read, in URL order, and Total how many the finding names.
+type URLGroups struct {
+	Groups  []PathGroup `json:"groups"`
+	Grouped int         `json:"grouped"`
+	Total   int64       `json:"total"`
+}
+
+// FindingGroups implements FindingQueries.
+func (l *Local) FindingGroups(ctx context.Context, id CrawlID, findingID int64) (URLGroups, error) {
+	h, err := l.get(id)
+	if err != nil {
+		return URLGroups{}, err
+	}
+	if _, err := h.st.FindingByID(ctx, findingID); err != nil {
+		if errors.Is(err, store.ErrNotFound) {
+			return URLGroups{}, fmt.Errorf("finding %d: %w", findingID, ErrNotFound)
+		}
+		return URLGroups{}, err
+	}
+	groups, grouped, total, err := groupFindingURLs(ctx, h.st, findingID)
+	if err != nil {
+		return URLGroups{}, err
+	}
+	out := URLGroups{Groups: make([]PathGroup, 0, len(groups)), Grouped: grouped, Total: total}
+	for _, g := range groups {
+		out.Groups = append(out.Groups, PathGroup{Pattern: g.Pattern, Count: g.Count, Example: g.Example})
+	}
+	return out, nil
+}
+
+// groupFindingURLs groups the first score.MaxGroupURLs URLs of a finding,
+// in URL order, by path pattern; the report and FindingGroups share it.
+func groupFindingURLs(ctx context.Context, st *store.Store, findingID int64) (groups []report.Group, grouped int, total int64, err error) {
+	all, total, err := st.FindingURLs(ctx, findingID, 0, score.MaxGroupURLs)
+	if err != nil {
+		return nil, 0, 0, err
+	}
+	urls := make([]string, len(all))
+	for i, u := range all {
+		urls[i] = u.URL
+	}
+	return report.GroupURLs(urls), len(urls), total, nil
 }
 
 // RerunRules runs every rule again on a crawl whose crawl is not running,

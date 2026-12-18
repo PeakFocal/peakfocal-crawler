@@ -7,6 +7,11 @@ All notable changes to this project are recorded here. The format follows [Keep 
 ### Added
 
 - `SOFT_404` (response and links, warning): an indexable page answers 2xx, but its title or H1 reads as a "not found" message and its main content is short (`max_main_words`, 100 by default). It is a heuristic with English phrases only. When the main content was not measured, the URL is still reported on the message alone. Its evidence then carries a `confidence` item labelled "one signal", with the reason. The rule is not in the score, so scores do not change, but the finding count of a crawl can.
+- The Issues screen lists the selected finding's URLs by path pattern, as the report does: the ten largest patterns with their counts.
+
+### Changed
+
+- Path patterns: a one-segment path that reads as a slug (words joined by hyphens or underscores, letters mixed with digits, or encoded characters) now groups as `/*`, so posts at the site root share a pattern; a plain page name such as `/about` keeps its own.
 
 ## [0.2.0] - 2026-12-20
 

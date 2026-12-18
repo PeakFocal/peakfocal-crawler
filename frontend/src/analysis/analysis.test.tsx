@@ -156,6 +156,40 @@ describe("findings", () => {
     expect(api.callsOf("exportFindingURLs")[0]?.args).toEqual(["c1", 1, "/out/issue.csv"]);
   });
 
+  it("groups a finding's URLs by path pattern, as the report does", async () => {
+    const api = new FakeApi();
+    const groups = Array.from({ length: 12 }, (_, i) => ({
+      pattern: i === 0 ? hostile : `https://site.test/p${i}/*`,
+      count: 12 - i,
+      example: `https://site.test/p${i}/x`,
+    }));
+    api.findingDetail = { ...api.findingDetail, url_count: 6000, patterns: { groups, grouped: 5000, total: 6000 } };
+    const { container } = await mount(api, <FindingsScreen />);
+    expect(screen.getByText("URLs by path pattern")).toBeTruthy();
+    expect(screen.getByText(hostile)).toBeTruthy();
+    expect(screen.getByText("https://site.test/p9/*")).toBeTruthy();
+    expect(screen.queryByText("https://site.test/p10/*"), "ten patterns, as the report").toBeNull();
+    expect(screen.getByText("2 more patterns")).toBeTruthy();
+    expect(screen.getByText(/Grouped from the first 5,000 of 6,000 URLs/)).toBeTruthy();
+    noMarkup(container);
+  });
+
+  it("lists no path patterns for a finding on one URL", async () => {
+    const api = new FakeApi();
+    api.findingDetail = {
+      ...api.findingDetail,
+      url_count: 1,
+      patterns: {
+        groups: [{ pattern: "https://site.test/*", count: 1, example: "https://site.test/a-b" }],
+        grouped: 1,
+        total: 1,
+      },
+    };
+    await mount(api, <FindingsScreen />);
+    expect(screen.queryByText("URLs by path pattern")).toBeNull();
+    expect(screen.getByText(/Examples/)).toBeTruthy();
+  });
+
   it("windows a finding's URLs", async () => {
     const api = new FakeApi();
     api.findingUrls = [{ url: "https://site.test/u1", evidence: [] }];

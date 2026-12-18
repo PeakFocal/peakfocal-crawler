@@ -409,3 +409,16 @@ Phase 4 is split in two: this part builds the rules to about 60, the AI Readines
 - **For merging.** Branch `up-3-diff` requires a `recheckNeeds` entry for every rule. With both branches merged, `SOFT_404` needs `needHTML|need200|needIndexable`, because it reads the HTML fields, the status and indexability, and it also uses the extraction.
   - The catch: with `need200`, a soft 404 fixed the recommended way (the URL now answers 404 or 410) shows in the diff as "not rechecked", not resolved.
   - `needHTML` alone would show it as resolved, but it would also count a page that became noindex as resolved. The owner chooses.
+
+## URLs grouped by path pattern on the Issues screen (UP-2, 19 Dec 2026, branch `up-2-group-by-pattern`)
+
+- **What.** The finding detail of the desktop app (`desktop.FindingDetail.patterns`) carries the finding's URLs grouped by path pattern, from a new service method, `FindingGroups`. The report and that method share one helper (`groupFindingURLs`): at most `score.MaxGroupURLs` (5,000) URLs, read in URL order. The Issues screen lists the patterns as the report does: the ten largest with their counts, "N more patterns", and a note when fewer URLs were grouped than the finding has. Done on branch `up-2-group-by-pattern`, pending the owner's review. F12 keeps its Proposed label.
+- **The rule** (`report.PathPattern`, documented there and in the report methodology):
+  - A pattern depends on one URL only, never on the other URLs, so any subset of a finding's URLs gives the same patterns, whether the 5,000 the report reads or the window the screen pages through.
+  - Scheme and host stay as they are.
+  - The first path segment stays, or becomes `{n}` when it is all digits, and any deeper path becomes `/*`.
+  - New: a path of one segment that is slug-like also becomes `/*`. Slug-like means, after a file extension is set aside, words joined by `-` or `_`, letters mixed with digits, or percent-encoded characters. So posts at the site root (`/my-first-post`) share a pattern, and a plain page name (`/about`, `/robots.txt`) keeps its own.
+  - A trailing slash stays on a path that is not collapsed, and a query adds `?*`.
+  - This is the tool's rule, not a standard. Deeper paths already collapsed, so `/blog/*` and `/products/*` are unchanged. The golden reports changed only for `/does-not-exist` and `/caf%C3%A9`, which are now `/*`.
+- **Placement (own choice, for review).** The list sits in the finding's explanation, after Sources and before Examples, under the heading "URLs by path pattern". It is built from the classes of the Sources list and adds no new interaction or visual element. It is shown only when the patterns cover more than one URL, as in the report.
+- **Bindings edited by hand.** `wails3` is not installed here, and its modules are not in the local cache, so `frontend/bindings` (`desktop/models.ts`, `service/models.ts`, `service/index.ts`) was edited to match the generator's output: interfaces in name order, JSON names, Go doc comments. Run `make bindings` to confirm that the generated files come out the same.

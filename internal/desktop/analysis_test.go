@@ -87,6 +87,13 @@ func TestAnalysisScreensOnTheFixtureSite(t *testing.T) {
 	assert.NotEmpty(t, d.Rule.Rationale, "every finding links its rationale")
 	assert.LessOrEqual(t, len(d.Examples), MaxExamples)
 	assert.Equal(t, top.URLCount, d.ExamplesTotal)
+	require.NotEmpty(t, d.Patterns.Groups, "URLs grouped by path pattern")
+	assert.EqualValues(t, top.URLCount, d.Patterns.Total)
+	grouped := 0
+	for _, g := range d.Patterns.Groups {
+		grouped += g.Count
+	}
+	assert.Equal(t, d.Patterns.Grouped, grouped)
 	urls, err := an.FindingURLs(t.Context(), id, top.FindingID, 0, 2)
 	require.NoError(t, err)
 	assert.LessOrEqual(t, len(urls.Items), 2)

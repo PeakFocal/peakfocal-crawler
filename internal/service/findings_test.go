@@ -11,6 +11,7 @@ import (
 
 	"github.com/PeakFocal/peakfocal-crawler/internal/config"
 	"github.com/PeakFocal/peakfocal-crawler/internal/query"
+	"github.com/PeakFocal/peakfocal-crawler/internal/report"
 	"github.com/PeakFocal/peakfocal-crawler/internal/store"
 )
 
@@ -80,6 +81,32 @@ func TestFindings(t *testing.T) {
 	require.NotEmpty(t, ev.Items)
 	assert.Equal(t, "response", ev.Items[0].Source)
 	assert.NotEmpty(t, ev.Items[0].Observed)
+
+	// URLs by path pattern: every URL in one group, the same patterns as
+	// the report's.
+	gr, err := l.FindingGroups(ctx, id, f.FindingID)
+	require.NoError(t, err)
+	assert.EqualValues(t, f.URLCount, gr.Total)
+	assert.Equal(t, f.URLCount, gr.Grouped, "under the bound, every URL is grouped")
+	all4xx, err := l.FindingURLs(ctx, id, f.FindingID, 0, query.MaxLimit)
+	require.NoError(t, err)
+	sum := 0
+	for i, g := range gr.Groups {
+		sum += g.Count
+		assert.Contains(t, all4xx.Items, g.Example)
+		assert.Equal(t, report.PathPattern(g.Example), g.Pattern)
+		if i > 0 {
+			assert.GreaterOrEqual(t, gr.Groups[i-1].Count, g.Count, "largest first")
+		}
+	}
+	assert.Equal(t, gr.Grouped, sum)
+	want := report.GroupURLs(all4xx.Items)
+	require.Len(t, gr.Groups, len(want))
+	for i, g := range want {
+		assert.Equal(t, PathGroup{Pattern: g.Pattern, Count: g.Count, Example: g.Example}, gr.Groups[i])
+	}
+	_, err = l.FindingGroups(ctx, id, 999999)
+	require.ErrorIs(t, err, ErrNotFound)
 
 	for name, err := range map[string]error{
 		"bad severity": func() error { _, err := l.Findings(ctx, id, FindingFilter{MinSeverity: "fatal"}); return err }(),

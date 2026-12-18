@@ -211,6 +211,12 @@ export interface FindingDetail {
     "confidence"?: number | null;
     "examples": service$0.FindingURL[] | null;
     "examples_total": number;
+
+    /**
+     * Patterns are the finding's URLs grouped by path pattern, largest
+     * first, from the first Patterns.Grouped of them.
+     */
+    "patterns": service$0.URLGroups;
 }
 
 /**
