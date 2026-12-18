@@ -4,11 +4,11 @@ Site: `{{BASE}}/`. Generated at {{TIME}} by PeakFocal Crawler dev.
 
 ## 1. Crawl overview
 
-The crawl found 187 URLs: 179 URLs on this site and 8 URLs on other sites. It fetched 163 internal URLs, 159 of them with the HTML content type; 118 of those 159 (74%) are indexable.
+The crawl found 188 URLs: 180 URLs on this site and 8 URLs on other sites. It fetched 164 internal URLs, 160 of them with the HTML content type; 119 of those 160 (74%) are indexable.
 
 17 URLs could not be fetched or answered with an error (5 client errors, 4 server errors, 8 fetch errors).
 
-63 issue types found: 5 errors, 28 warnings and 30 notices.
+64 issue types found: 5 errors, 29 warnings and 30 notices.
 
 | Site health | URLs |
 | --- | --- |
@@ -36,7 +36,7 @@ The full list is in sections 3 to 7.
 | --- | --- |
 | Depth 0 | 1 |
 | Depth 1 | 72 |
-| Depth 2 | 77 |
+| Depth 2 | 78 |
 | Depth 3 | 9 |
 
 ## 2. Summary and AI Readiness score
@@ -45,9 +45,9 @@ The full list is in sections 3 to 7.
 
 Coverage: 81% of the rubric's weighted checks could be assessed. Scored with rubric version 1 (embedded).
 
-This crawl fetched 163 internal URLs, 137 of them HTML pages that answered successfully. It produced 63 findings: 5 errors, 28 warnings and 30 notices.
+This crawl fetched 164 internal URLs, 138 of them HTML pages that answered successfully. It produced 64 findings: 5 errors, 29 warnings and 30 notices.
 
-The AI Readiness score summarises four areas: whether AI crawlers may fetch the site, whether its content can be extracted as text, whether it carries structured data, and whether its pages can be found through internal links and sitemaps. 40 technical findings (titles, descriptions, images, hreflang and similar) are counted beside the score and do not change it.
+The AI Readiness score summarises four areas: whether AI crawlers may fetch the site, whether its content can be extracted as text, whether it carries structured data, and whether its pages can be found through internal links and sitemaps. 41 technical findings (titles, descriptions, images, hreflang and similar) are counted beside the score and do not change it.
 
 Start with the blockers (section 4), then the quick wins (section 3). Every finding says why it matters, how to fix it and how to confirm the fix with a new crawl.
 
@@ -60,7 +60,7 @@ The score is this tool's own diagnostic framework. It predicts neither search ra
 | Structured data | 15 | 52 | 2 of 2 | 100% |
 | Internal discoverability | 25 | 93 | 11 of 12 | 90% |
 
-Technical findings (not in the score): 40 (0 errors, 16 warnings, 24 notices).
+Technical findings (not in the score): 41 (0 errors, 17 warnings, 24 notices).
 
 ### Checks not assessed
 
@@ -400,6 +400,33 @@ These checks could not run on this crawl. They count as not assessed, not as fai
 | `{{BASE}}/redirect/too-many` | response | `final_url` | `{{BASE}}/redirect/hop/11` |
 
 **URLs by path pattern**: `{{BASE}}/redirect/*` (4).
+
+#### SOFT_404: Page answers 2xx but reads as a "not found" error page
+
+- Severity: warning
+- Counts toward: technical finding (not in the score)
+- Effort: low; impact: medium
+- URLs affected: 1
+- Threshold (a configurable default): max\_main\_words = 100 words
+
+**What we found:** `The URL answered 200 and its title reads "Page not found", and its main content has 15 words (at most 100).`
+
+**Why it matters:** Google states that when a URL answers with a 2xx status but its content suggests an error, such as an empty page or an error message, Search Console reports a soft 404. This rule is a heuristic of this tool, not Google's test: it needs a "not found" message (English phrases only) in the title or H1, and a main content of at most max\_main\_words words. When the main content was not measured, the URL is reported on the message alone and its evidence is labelled "one signal".
+
+**Fix:** If the page is gone, make the URL answer 404 or 410, or redirect it to its replacement with a 301 or 308. If the page is real, change the title or heading that reads as an error and give the page its content.
+
+**How to confirm:** Re-crawl: the URL answers 404 or 410 or redirects, or its title and H1 no longer read as a "not found" message, or its main content is longer than max\_main\_words.
+
+**Based on:** [Google Crawling Infrastructure: How HTTP status codes, and network and DNS errors affect Google Search](https://developers.google.com/crawling/docs/troubleshooting/http-status-codes)
+
+**Example URLs:**
+
+- `{{BASE}}/onpage/soft-404`
+
+| URL | Source | Field | Value |
+| --- | --- | --- | --- |
+| `{{BASE}}/onpage/soft-404` | raw | `title` | `"Page not found"` |
+| `{{BASE}}/onpage/soft-404` | raw | `main_content_words` | `15` |
 
 #### INTERNAL_LINK_TO_REDIRECT: Page links to an internal URL that redirects
 
@@ -1147,10 +1174,10 @@ These checks could not run on this crawl. They count as not assessed, not as fai
 - Severity: notice
 - Counts toward: technical finding (not in the score)
 - Effort: high; impact: medium
-- URLs affected: 96
+- URLs affected: 97
 - Threshold (a configurable default): min\_words = 200 words
 
-**What we found:** `Page has fewer words than the configured minimum (96 URLs)`
+**What we found:** `Page has fewer words than the configured minimum (97 URLs)`
 
 **Why it matters:** Google states it has no preferred word count; its guidance asks whether content provides substantial, complete information. A page with very little text may not, so it is listed for review.
 
@@ -1167,7 +1194,7 @@ These checks could not run on this crawl. They count as not assessed, not as fai
 - `{{BASE}}/about?utm_source=newsletter&utm_medium=email`
 - `{{BASE}}/ai/content-usage`
 - `{{BASE}}/ai/content-usage-invalid`
-- and 91 more
+- and 92 more
 
 | URL | Source | Field | Value |
 | --- | --- | --- | --- |
@@ -1177,7 +1204,7 @@ These checks could not run on this crawl. They count as not assessed, not as fai
 | `{{BASE}}/ai/content-usage` | raw | `word_count` | `161` |
 | `{{BASE}}/ai/content-usage-invalid` | raw | `word_count` | `161` |
 
-**URLs by path pattern**: `{{BASE}}/onpage/*` (15), `{{BASE}}/js/*` (9), `{{BASE}}/gen/*` (7), `{{BASE}}/intl/*` (7), `{{BASE}}/blog/*` (6), `{{BASE}}/charset/*` (6), `{{BASE}}/malformed/*` (6), `{{BASE}}/structured/*` (6), `{{BASE}}/canonical/*` (5), `{{BASE}}/directives/*` (4), 20 more patterns.
+**URLs by path pattern**: `{{BASE}}/onpage/*` (16), `{{BASE}}/js/*` (9), `{{BASE}}/gen/*` (7), `{{BASE}}/intl/*` (7), `{{BASE}}/blog/*` (6), `{{BASE}}/charset/*` (6), `{{BASE}}/malformed/*` (6), `{{BASE}}/structured/*` (6), `{{BASE}}/canonical/*` (5), `{{BASE}}/directives/*` (4), 20 more patterns.
 
 #### NEAR_DUPLICATE: Several pages have nearly the same content
 
@@ -1418,9 +1445,9 @@ These checks could not run on this crawl. They count as not assessed, not as fai
 - Severity: notice
 - Counts toward: technical finding (not in the score)
 - Effort: low; impact: medium
-- URLs affected: 114
+- URLs affected: 115
 
-**What we found:** `Indexable page has no canonical URL (114 URLs)`
+**What we found:** `Indexable page has no canonical URL (115 URLs)`
 
 **Why it matters:** Google recommends a rel="canonical" link on the canonical page itself (a self-referential canonical), so that the page keeps its preferred URL when it is also reachable with other parameters or paths.
 
@@ -1437,7 +1464,7 @@ These checks could not run on this crawl. They count as not assessed, not as fai
 - `{{BASE}}/about`
 - `{{BASE}}/about?utm_source=newsletter&utm_medium=email`
 - `{{BASE}}/ai/content-usage`
-- and 109 more
+- and 110 more
 
 | URL | Source | Field | Value |
 | --- | --- | --- | --- |
@@ -1447,7 +1474,7 @@ These checks could not run on this crawl. They count as not assessed, not as fai
 | `{{BASE}}/about?utm_source=newsletter&utm_medium=email` | raw | `canonical` | `(none)` |
 | `{{BASE}}/ai/content-usage` | raw | `canonical` | `(none)` |
 
-**URLs by path pattern**: `{{BASE}}/onpage/*` (15), `{{BASE}}/js/*` (8), `{{BASE}}/structured/*` (8), `{{BASE}}/gen/*` (7), `{{BASE}}/intl/*` (7), `{{BASE}}/blog/*` (6), `{{BASE}}/charset/*` (6), `{{BASE}}/dup/*` (6), `{{BASE}}/malformed/*` (6), `{{BASE}}/directives/*` (4), 31 more patterns.
+**URLs by path pattern**: `{{BASE}}/onpage/*` (16), `{{BASE}}/js/*` (8), `{{BASE}}/structured/*` (8), `{{BASE}}/gen/*` (7), `{{BASE}}/intl/*` (7), `{{BASE}}/blog/*` (6), `{{BASE}}/charset/*` (6), `{{BASE}}/dup/*` (6), `{{BASE}}/malformed/*` (6), `{{BASE}}/directives/*` (4), 31 more patterns.
 
 #### HREFLANG_MISSING_SELF: hreflang annotations do not include the page itself
 
@@ -1708,9 +1735,9 @@ These checks could not run on this crawl. They count as not assessed, not as fai
 - Severity: notice
 - Counts toward: AI Readiness score, Internal discoverability
 - Effort: low; impact: medium
-- URLs affected: 104
+- URLs affected: 105
 
-**What we found:** `Indexable page is missing from the sitemaps (104 URLs)`
+**What we found:** `Indexable page is missing from the sitemaps (105 URLs)`
 
 **Why it matters:** The site has sitemaps, but this indexable page is not in any of them. A sitemap tells search engines which pages you think are important and helps them discover URLs; it does not guarantee crawling or indexing.
 
@@ -1727,7 +1754,7 @@ These checks could not run on this crawl. They count as not assessed, not as fai
 - `{{BASE}}/ai/content-usage`
 - `{{BASE}}/ai/content-usage-invalid`
 - `{{BASE}}/blog/?page=2`
-- and 99 more
+- and 100 more
 
 | URL | Source | Field | Value |
 | --- | --- | --- | --- |
@@ -1737,7 +1764,7 @@ These checks could not run on this crawl. They count as not assessed, not as fai
 | `{{BASE}}/ai/content-usage-invalid` | sitemap | `in_sitemap` | `false` |
 | `{{BASE}}/blog/?page=2` | sitemap | `in_sitemap` | `false` |
 
-**URLs by path pattern**: `{{BASE}}/onpage/*` (15), `{{BASE}}/js/*` (9), `{{BASE}}/structured/*` (8), `{{BASE}}/malformed/*` (7), `{{BASE}}/charset/*` (6), `{{BASE}}/dup/*` (6), `{{BASE}}/canonical/*` (5), `{{BASE}}/intl/*` (5), `{{BASE}}/markdown/*` (5), `{{BASE}}/directives/*` (4), 26 more patterns.
+**URLs by path pattern**: `{{BASE}}/onpage/*` (16), `{{BASE}}/js/*` (9), `{{BASE}}/structured/*` (8), `{{BASE}}/malformed/*` (7), `{{BASE}}/charset/*` (6), `{{BASE}}/dup/*` (6), `{{BASE}}/canonical/*` (5), `{{BASE}}/intl/*` (5), `{{BASE}}/markdown/*` (5), `{{BASE}}/directives/*` (4), 26 more patterns.
 
 #### SITEMAP_LASTMOD_INVALID: Sitemap has an invalid lastmod date
 
@@ -1796,9 +1823,9 @@ These checks could not run on this crawl. They count as not assessed, not as fai
 - Severity: notice
 - Counts toward: AI Readiness score, Structured data
 - Effort: medium; impact: medium
-- URLs affected: 113
+- URLs affected: 114
 
-**What we found:** `Indexable page has no structured data (113 URLs)`
+**What we found:** `Indexable page has no structured data (114 URLs)`
 
 **Why it matters:** Neither the raw HTML nor the rendered DOM has a JSON-LD, microdata or RDFa block. Google uses structured data it finds to understand the content of a page and to make it eligible for rich results; structured data is optional and its absence is not an error, but a page without it gives search engines and other machines no explicit description of what it is about.
 
@@ -1815,7 +1842,7 @@ These checks could not run on this crawl. They count as not assessed, not as fai
 - `{{BASE}}/about`
 - `{{BASE}}/about?utm_source=newsletter&utm_medium=email`
 - `{{BASE}}/ai/content-usage`
-- and 108 more
+- and 109 more
 
 | URL | Source | Field | Value |
 | --- | --- | --- | --- |
@@ -1825,7 +1852,7 @@ These checks could not run on this crawl. They count as not assessed, not as fai
 | `{{BASE}}/about?utm_source=newsletter&utm_medium=email` | raw | `structured_data` | `0 blocks in the raw HTML` |
 | `{{BASE}}/ai/content-usage` | raw | `structured_data` | `0 blocks in the raw HTML` |
 
-**URLs by path pattern**: `{{BASE}}/onpage/*` (15), `{{BASE}}/js/*` (9), `{{BASE}}/gen/*` (7), `{{BASE}}/intl/*` (7), `{{BASE}}/blog/*` (6), `{{BASE}}/charset/*` (6), `{{BASE}}/dup/*` (6), `{{BASE}}/malformed/*` (6), `{{BASE}}/canonical/*` (5), `{{BASE}}/directives/*` (4), 31 more patterns.
+**URLs by path pattern**: `{{BASE}}/onpage/*` (16), `{{BASE}}/js/*` (9), `{{BASE}}/gen/*` (7), `{{BASE}}/intl/*` (7), `{{BASE}}/blog/*` (6), `{{BASE}}/charset/*` (6), `{{BASE}}/dup/*` (6), `{{BASE}}/malformed/*` (6), `{{BASE}}/canonical/*` (5), `{{BASE}}/directives/*` (4), 31 more patterns.
 
 ### AI access
 
@@ -2058,12 +2085,12 @@ Not enabled. Inferred (LLM) assessments are optional, off by default and need th
 | 5 | blocker | CLIENT_ERROR_4XX: Internal URL answers with a 4xx client error | 3 | about +0.1 points | medium | high |
 | 6 | quick win | AI_SEARCH_BLOCKED_TRAINING_ALLOWED: robots.txt blocks a vendor's AI search crawler but allows its training crawler | 1 | about +7.1 points | low | high |
 | 7 | quick win | TITLE_MISSING: Page has no title or an empty title | 4 | about +0.2 points | low | high |
-| 8 | other | STRUCTURED_DATA_MISSING: Indexable page has no structured data | 113 | about +7.1 points | medium | medium |
+| 8 | other | STRUCTURED_DATA_MISSING: Indexable page has no structured data | 114 | about +7.1 points | medium | medium |
 | 9 | other | USAGE_PREF_UNRECOGNISED: robots.txt has usage preferences that are not recognised | 1 | about +2.9 points | low | medium |
 | 10 | other | MARKDOWN_PARITY_GAP: Served Markdown leaves out content of the HTML page | 1 | about +2.5 points | medium | medium |
 | 11 | other | USAGE_PREF_CONFLICT: robots.txt usage preferences contradict each other or have no effect | 1 | about +1.4 points | low | medium |
 | 12 | other | MARKDOWN_NO_VARY: Markdown served by content negotiation without Vary: Accept | 1 | about +1.3 points | low | medium |
-| 13 | other | NOT_IN_SITEMAP: Indexable page is missing from the sitemaps | 104 | about +1.2 points | low | medium |
+| 13 | other | NOT_IN_SITEMAP: Indexable page is missing from the sitemaps | 105 | about +1.2 points | low | medium |
 | 14 | other | HTML_LANG_MISSING: Page does not declare its language | 11 | about +0.3 points | low | medium |
 | 15 | other | H1_MISSING: Page has no H1 heading | 6 | about +0.2 points | low | medium |
 | 16 | other | ORPHAN_PAGE: Page is not linked from any crawled page | 3 | about +0.1 points | medium | high |
@@ -2083,37 +2110,38 @@ Not enabled. Inferred (LLM) assessments are optional, off by default and need th
 | 30 | other | SITEMAP_EMPTY: Sitemap lists no URLs | 1 | technical (not in the score) | low | medium |
 | 31 | other | SITEMAP_INVALID: Sitemap cannot be read | 1 | technical (not in the score) | low | medium |
 | 32 | other | SITEMAP_TOO_MANY_URLS: Sitemap has more than 50,000 URLs | 1 | technical (not in the score) | low | medium |
-| 33 | other | CANONICAL_MISSING: Indexable page has no canonical URL | 114 | technical (not in the score) | low | medium |
-| 34 | other | CANONICALISED: Page names another URL as canonical | 9 | technical (not in the score) | low | medium |
-| 35 | other | NOINDEX: Page has a noindex rule | 9 | technical (not in the score) | low | medium |
-| 36 | other | BLOCKED_BY_ROBOTS: Internal URL is disallowed by robots.txt | 6 | technical (not in the score) | low | medium |
-| 37 | other | NOFOLLOW: Page has a nofollow robots rule | 3 | technical (not in the score) | low | medium |
-| 38 | other | CONTENT_DUPLICATE: Several indexable pages have exactly the same content | 12 | technical (not in the score) | medium | medium |
-| 39 | other | TITLE_DUPLICATE: Several indexable pages share the same title | 11 | technical (not in the score) | medium | medium |
-| 40 | other | HREFLANG_NO_RETURN: hreflang annotation has no return link | 3 | technical (not in the score) | medium | medium |
-| 41 | other | IMAGE_MISSING_ALT: Image has no alt attribute | 1 | technical (not in the score) | medium | medium |
-| 42 | other | NEAR_DUPLICATE: Several pages have nearly the same content | 4 | technical (not in the score) | medium | medium |
-| 43 | other | LOW_WORD_COUNT: Page has fewer words than the configured minimum | 96 | technical (not in the score) | high | medium |
-| 44 | other | BROKEN_EXTERNAL_LINK: Page links to an external URL that answers with an error | 1 | technical (not in the score) | low | low |
-| 45 | other | DESCRIPTION_MULTIPLE: Page has more than one meta description | 1 | technical (not in the score) | low | low |
-| 46 | other | TITLE_MULTIPLE: Page has more than one &lt;title&gt; element | 1 | technical (not in the score) | low | low |
-| 47 | other | DESCRIPTION_MISSING: Page has no meta description | 14 | technical (not in the score) | low | low |
-| 48 | other | TITLE_TOO_SHORT: Title is shorter than the configured minimum | 14 | technical (not in the score) | low | low |
-| 49 | other | HREFLANG_NO_XDEFAULT: hreflang annotations have no x-default | 5 | technical (not in the score) | low | low |
-| 50 | other | LLMS_TXT_LINK_ERROR: llms.txt lists a URL that does not answer 200 | 2 | technical (not in the score) | low | low |
-| 51 | other | DESCRIPTION_TOO_LONG: Meta description is longer than the configured maximum | 1 | technical (not in the score) | low | low |
-| 52 | other | H1_MULTIPLE: Page has more than one H1 heading | 1 | technical (not in the score) | low | low |
-| 53 | other | HEADING_LEVEL_SKIPPED: Heading level skips a rank | 1 | technical (not in the score) | low | low |
-| 54 | other | HREFLANG_MISSING_SELF: hreflang annotations do not include the page itself | 1 | technical (not in the score) | low | low |
-| 55 | other | INTERNAL_LINK_TO_REDIRECT: Page links to an internal URL that redirects | 1 | technical (not in the score) | low | low |
-| 56 | other | LLMS_TXT_LINK_NOT_INDEXABLE: llms.txt lists a URL that is not indexable | 1 | technical (not in the score) | low | low |
-| 57 | other | NOIMAGEINDEX: Page has a noimageindex rule | 1 | technical (not in the score) | low | low |
-| 58 | other | NOTRANSLATE: Page has a notranslate rule | 1 | technical (not in the score) | low | low |
-| 59 | other | PAGE_EXPIRY: Page has an unavailable\_after rule | 1 | technical (not in the score) | low | low |
-| 60 | other | SITEMAP_LASTMOD_INVALID: Sitemap has an invalid lastmod date | 1 | technical (not in the score) | low | low |
-| 61 | other | SNIPPET_RESTRICTED: Page restricts its snippet | 1 | technical (not in the score) | low | low |
-| 62 | other | TITLE_TOO_LONG: Title is longer than the configured maximum | 1 | technical (not in the score) | low | low |
-| 63 | other | DESCRIPTION_DUPLICATE: Several indexable pages share the same meta description | 9 | technical (not in the score) | medium | low |
+| 33 | other | SOFT_404: Page answers 2xx but reads as a "not found" error page | 1 | technical (not in the score) | low | medium |
+| 34 | other | CANONICAL_MISSING: Indexable page has no canonical URL | 115 | technical (not in the score) | low | medium |
+| 35 | other | CANONICALISED: Page names another URL as canonical | 9 | technical (not in the score) | low | medium |
+| 36 | other | NOINDEX: Page has a noindex rule | 9 | technical (not in the score) | low | medium |
+| 37 | other | BLOCKED_BY_ROBOTS: Internal URL is disallowed by robots.txt | 6 | technical (not in the score) | low | medium |
+| 38 | other | NOFOLLOW: Page has a nofollow robots rule | 3 | technical (not in the score) | low | medium |
+| 39 | other | CONTENT_DUPLICATE: Several indexable pages have exactly the same content | 12 | technical (not in the score) | medium | medium |
+| 40 | other | TITLE_DUPLICATE: Several indexable pages share the same title | 11 | technical (not in the score) | medium | medium |
+| 41 | other | HREFLANG_NO_RETURN: hreflang annotation has no return link | 3 | technical (not in the score) | medium | medium |
+| 42 | other | IMAGE_MISSING_ALT: Image has no alt attribute | 1 | technical (not in the score) | medium | medium |
+| 43 | other | NEAR_DUPLICATE: Several pages have nearly the same content | 4 | technical (not in the score) | medium | medium |
+| 44 | other | LOW_WORD_COUNT: Page has fewer words than the configured minimum | 97 | technical (not in the score) | high | medium |
+| 45 | other | BROKEN_EXTERNAL_LINK: Page links to an external URL that answers with an error | 1 | technical (not in the score) | low | low |
+| 46 | other | DESCRIPTION_MULTIPLE: Page has more than one meta description | 1 | technical (not in the score) | low | low |
+| 47 | other | TITLE_MULTIPLE: Page has more than one &lt;title&gt; element | 1 | technical (not in the score) | low | low |
+| 48 | other | DESCRIPTION_MISSING: Page has no meta description | 14 | technical (not in the score) | low | low |
+| 49 | other | TITLE_TOO_SHORT: Title is shorter than the configured minimum | 14 | technical (not in the score) | low | low |
+| 50 | other | HREFLANG_NO_XDEFAULT: hreflang annotations have no x-default | 5 | technical (not in the score) | low | low |
+| 51 | other | LLMS_TXT_LINK_ERROR: llms.txt lists a URL that does not answer 200 | 2 | technical (not in the score) | low | low |
+| 52 | other | DESCRIPTION_TOO_LONG: Meta description is longer than the configured maximum | 1 | technical (not in the score) | low | low |
+| 53 | other | H1_MULTIPLE: Page has more than one H1 heading | 1 | technical (not in the score) | low | low |
+| 54 | other | HEADING_LEVEL_SKIPPED: Heading level skips a rank | 1 | technical (not in the score) | low | low |
+| 55 | other | HREFLANG_MISSING_SELF: hreflang annotations do not include the page itself | 1 | technical (not in the score) | low | low |
+| 56 | other | INTERNAL_LINK_TO_REDIRECT: Page links to an internal URL that redirects | 1 | technical (not in the score) | low | low |
+| 57 | other | LLMS_TXT_LINK_NOT_INDEXABLE: llms.txt lists a URL that is not indexable | 1 | technical (not in the score) | low | low |
+| 58 | other | NOIMAGEINDEX: Page has a noimageindex rule | 1 | technical (not in the score) | low | low |
+| 59 | other | NOTRANSLATE: Page has a notranslate rule | 1 | technical (not in the score) | low | low |
+| 60 | other | PAGE_EXPIRY: Page has an unavailable\_after rule | 1 | technical (not in the score) | low | low |
+| 61 | other | SITEMAP_LASTMOD_INVALID: Sitemap has an invalid lastmod date | 1 | technical (not in the score) | low | low |
+| 62 | other | SNIPPET_RESTRICTED: Page restricts its snippet | 1 | technical (not in the score) | low | low |
+| 63 | other | TITLE_TOO_LONG: Title is longer than the configured maximum | 1 | technical (not in the score) | low | low |
+| 64 | other | DESCRIPTION_DUPLICATE: Several indexable pages share the same meta description | 9 | technical (not in the score) | medium | low |
 
 ## 8. Methodology and limitations
 
@@ -2139,10 +2167,10 @@ Access is the precondition for everything else: content an AI crawler is not all
 | AI_BOT_BLOCKED_BY_WILDCARD | 25 | 25 | passed | no finding |
 | AI_SEARCH_BLOCKED_TRAINING_ALLOWED | 25 | 0 | failed | 1 URL affected |
 | AI_SEARCH_BLOCKED_SEARCH_ALLOWED | 15 | 15 | passed | no finding |
-| SERVER_ERROR_5XX | 20 | 19.51 | partly passed | 4 of 163 pages affected |
+| SERVER_ERROR_5XX | 20 | 19.51 | partly passed | 4 of 164 pages affected |
 | USAGE_PREF_UNRECOGNISED | 10 | 0 | failed | 1 URL affected |
 | USAGE_PREF_CONFLICT | 5 | 0 | failed | 1 URL affected |
-| USAGE_PREF_HEADER_UNRECOGNISED | 5 | 4.96 | partly passed | 1 of 137 pages affected |
+| USAGE_PREF_HEADER_UNRECOGNISED | 5 | 4.96 | partly passed | 1 of 138 pages affected |
 
 #### Content extractability (weight 30): 85
 
@@ -2150,9 +2178,9 @@ Once a page is fetched, what an agent can use is what it can extract; many AI fe
 
 | Check | Points | Earned | Result | Note |
 | --- | --- | --- | --- | --- |
-| TITLE_MISSING | 10 | 9.71 | partly passed | 4 of 137 pages affected |
-| H1_MISSING | 5 | 4.78 | partly passed | 6 of 137 pages affected |
-| HTML_LANG_MISSING | 5 | 4.6 | partly passed | 11 of 137 pages affected |
+| TITLE_MISSING | 10 | 9.71 | partly passed | 4 of 138 pages affected |
+| H1_MISSING | 5 | 4.78 | partly passed | 6 of 138 pages affected |
+| HTML_LANG_MISSING | 5 | 4.6 | partly passed | 11 of 138 pages affected |
 | MIXED_CONTENT | 5 | 0 | not assessed | no HTML page was fetched over https (mixed content applies to https pages only) |
 | BLOCKED_RESOURCES | 10 | 0 | not assessed | no page was rendered (rendering off or failed) |
 | TITLE_CHANGED_BY_JS | 5 | 0 | not assessed | no page was rendered (rendering off or failed) |
@@ -2172,8 +2200,8 @@ Structured data gives machines an explicit description of a page, but it is opti
 
 | Check | Points | Earned | Result | Note |
 | --- | --- | --- | --- | --- |
-| STRUCTURED_DATA_PARSE_ERROR | 50 | 49.64 | partly passed | 1 of 137 pages affected |
-| STRUCTURED_DATA_MISSING | 50 | 2.52 | partly passed | 113 of 119 pages affected |
+| STRUCTURED_DATA_PARSE_ERROR | 50 | 49.64 | partly passed | 1 of 138 pages affected |
+| STRUCTURED_DATA_MISSING | 50 | 2.5 | partly passed | 114 of 120 pages affected |
 
 #### Internal discoverability (weight 25): 93
 
@@ -2181,18 +2209,18 @@ Pages a crawler cannot reach through links or sitemaps are rarely fetched at all
 
 | Check | Points | Earned | Result | Note |
 | --- | --- | --- | --- | --- |
-| BROKEN_INTERNAL_LINK | 20 | 19.71 | partly passed | 2 of 137 pages affected |
-| CLIENT_ERROR_4XX | 10 | 9.82 | partly passed | 3 of 163 pages affected |
-| REDIRECT_LOOP | 10 | 9.82 | partly passed | 3 of 163 pages affected |
-| REDIRECT_TO_ERROR | 10 | 9.82 | partly passed | 3 of 163 pages affected |
-| REDIRECT_CHAIN | 5 | 4.88 | partly passed | 4 of 163 pages affected |
-| ORPHAN_PAGE | 10 | 9.78 | partly passed | 3 of 137 pages affected |
+| BROKEN_INTERNAL_LINK | 20 | 19.71 | partly passed | 2 of 138 pages affected |
+| CLIENT_ERROR_4XX | 10 | 9.82 | partly passed | 3 of 164 pages affected |
+| REDIRECT_LOOP | 10 | 9.82 | partly passed | 3 of 164 pages affected |
+| REDIRECT_TO_ERROR | 10 | 9.82 | partly passed | 3 of 164 pages affected |
+| REDIRECT_CHAIN | 5 | 4.88 | partly passed | 4 of 164 pages affected |
+| ORPHAN_PAGE | 10 | 9.78 | partly passed | 3 of 138 pages affected |
 | LINKS_ONLY_AFTER_JS | 10 | 0 | not assessed | no page was rendered (rendering off or failed) |
-| CANONICAL_TO_NON_200 | 5 | 4.93 | partly passed | 2 of 137 pages affected |
-| CANONICAL_CHAIN | 3 | 2.98 | partly passed | 1 of 137 pages affected |
-| NOT_IN_SITEMAP | 5 | 0.63 | partly passed | 104 of 119 pages affected |
-| SITEMAP_NON_200 | 5 | 4.94 | partly passed | 2 of 163 pages affected |
-| SITEMAP_NON_INDEXABLE | 5 | 4.94 | partly passed | 2 of 163 pages affected |
+| CANONICAL_TO_NON_200 | 5 | 4.93 | partly passed | 2 of 138 pages affected |
+| CANONICAL_CHAIN | 3 | 2.98 | partly passed | 1 of 138 pages affected |
+| NOT_IN_SITEMAP | 5 | 0.63 | partly passed | 105 of 120 pages affected |
+| SITEMAP_NON_200 | 5 | 4.94 | partly passed | 2 of 164 pages affected |
+| SITEMAP_NON_INDEXABLE | 5 | 4.94 | partly passed | 2 of 164 pages affected |
 
 ### Prioritisation
 
@@ -2222,8 +2250,8 @@ Pages a crawler cannot reach through links or sitemaps are rarely fetched at all
 | Image checks | `off` |
 | External link checks | `on` |
 | Sitemap URLs read | `50039` |
-| Pages fetched | `163` |
-| HTML pages (2xx) | `137` |
+| Pages fetched | `164` |
+| HTML pages (2xx) | `138` |
 | Pages rendered | `0` |
 | URLs failed | `0` |
 | URLs skipped | `16` |

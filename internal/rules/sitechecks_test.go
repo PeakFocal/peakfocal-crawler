@@ -408,7 +408,7 @@ func TestCatalogueSize(t *testing.T) {
 		}
 	}
 	assert.Equal(t, 15, ai, "AI access rules (Phase 3)")
-	assert.Len(t, c.Rules(), 85, "61 rules of v0.1.0 and the 24 of v0.2.0")
+	assert.Len(t, c.Rules(), 86, "61 rules of v0.1.0, the 24 of v0.2.0 and SOFT_404")
 }
 
 // TestRationaleLinksVerified: every rationale link is one of the links

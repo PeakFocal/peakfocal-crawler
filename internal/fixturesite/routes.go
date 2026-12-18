@@ -75,6 +75,7 @@ func Routes() []Route {
 		r("on-page", "/onpage/no-description", ok), r("on-page", "/onpage/empty-description", ok), r("on-page", "/onpage/long-description", ok),
 		r("on-page", "/onpage/two-descriptions", ok), r("on-page", "/onpage/no-h1", ok), r("on-page", "/onpage/multiple-h1", ok),
 		r("on-page", "/onpage/empty-h1", ok), r("on-page", "/onpage/thin", ok), r("on-page", "/onpage/headings", ok),
+		r("on-page", "/onpage/soft-404", ok),
 		r("malformed HTML", "/malformed/unclosed", ok), r("malformed HTML", "/malformed/head-in-body", ok), r("malformed HTML", "/malformed/bare", ok),
 		r("malformed HTML", "/malformed/broken-attributes", ok), r("malformed HTML", "/malformed/nul-bytes", ok),
 		r("malformed HTML", "/malformed/text-plain", ok), r("malformed HTML", "/malformed/no-content-type", ok),

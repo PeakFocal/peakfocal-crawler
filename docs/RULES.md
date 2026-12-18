@@ -2,7 +2,7 @@
 
 Generated from internal/rules/catalogue.go by `go generate ./internal/rules` (or `make rules-doc`). Do not edit by hand.
 
-85 rules. Every rule links to the documentation or standard it is based on; every link returned HTTP 200 when checked on 2026-12-18. Thresholds are configurable defaults, not facts: override them with `rules.thresholds` ("RULE_ID.threshold_name" = value) in a profile, and turn rules off with `rules.disabled`. Page rules run as each result is written; site rules run in the analysis pass. No rule claims that a robots.txt setting guarantees inclusion, exclusion, training behaviour or AI citation. Effort (the typical work to fix) and impact (how much the problem can hold back crawling, indexing or extraction) are this tool's editorial grades; the audit report orders quick wins and actions by them (docs/RUBRIC.md).
+86 rules. Every rule links to the documentation or standard it is based on; every link returned HTTP 200 when checked on 2026-12-18. Thresholds are configurable defaults, not facts: override them with `rules.thresholds` ("RULE_ID.threshold_name" = value) in a profile, and turn rules off with `rules.disabled`. Page rules run as each result is written; site rules run in the analysis pass. No rule claims that a robots.txt setting guarantees inclusion, exclusion, training behaviour or AI citation. Effort (the typical work to fix) and impact (how much the problem can hold back crawling, indexing or extraction) are this tool's editorial grades; the audit report orders quick wins and actions by them (docs/RUBRIC.md).
 
 ## response_links
 
@@ -145,6 +145,21 @@ Internal URL answers with a 5xx server error or 429.
 - Why: Google ignores content from URLs that answer 5xx, slows its crawling of the site, and eventually drops indexed URLs that keep answering 5xx; it treats 429 as a server error too.
 - Fix: Find out why the server fails for this URL (logs, timeouts, capacity) and make it answer 200 with the page, or a deliberate 404 or 410 if the page is gone.
 - Validate: Re-crawl: the URL answers a status below 500 and not 429.
+- Rationale: [Google Crawling Infrastructure: How HTTP status codes, and network and DNS errors affect Google Search](https://developers.google.com/crawling/docs/troubleshooting/http-status-codes)
+
+### SOFT_404
+
+Page answers 2xx but reads as a "not found" error page.
+
+- Severity: warning
+- Kind: deterministic
+- Scope: page
+- Effort: low
+- Impact: medium
+- Threshold max_main_words: 100 words (default). A review default only: Google names an empty page or an error message but gives no word count. A page whose main content is longer is taken to have real content and is not reported.
+- Why: Google states that when a URL answers with a 2xx status but its content suggests an error, such as an empty page or an error message, Search Console reports a soft 404. This rule is a heuristic of this tool, not Google's test: it needs a "not found" message (English phrases only) in the title or H1, and a main content of at most max_main_words words. When the main content was not measured, the URL is reported on the message alone and its evidence is labelled "one signal".
+- Fix: If the page is gone, make the URL answer 404 or 410, or redirect it to its replacement with a 301 or 308. If the page is real, change the title or heading that reads as an error and give the page its content.
+- Validate: Re-crawl: the URL answers 404 or 410 or redirects, or its title and H1 no longer read as a "not found" message, or its main content is longer than max_main_words.
 - Rationale: [Google Crawling Infrastructure: How HTTP status codes, and network and DNS errors affect Google Search](https://developers.google.com/crawling/docs/troubleshooting/http-status-codes)
 
 ## indexability
