@@ -8,6 +8,7 @@ import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { App } from "./App";
 import { wailsApi } from "./api/wails";
+import { noExtensions } from "./extensions/registry";
 import { brand } from "./generated/brand";
 import { createAppStore } from "./store/app";
 import { StoresProvider } from "./store/context";
@@ -21,7 +22,13 @@ for (const type of ["dragover", "drop"] as const) {
   window.addEventListener(type, (e) => e.preventDefault());
 }
 
-const stores = { api: wailsApi, app: createAppStore(wailsApi), grid: createGridStore(wailsApi) };
+// This app registers no screens, navigation entries or finding actions.
+const stores = {
+  api: wailsApi,
+  app: createAppStore(wailsApi),
+  grid: createGridStore(wailsApi),
+  extensions: noExtensions,
+};
 void stores.app.getState().init();
 
 const root = document.getElementById("root");

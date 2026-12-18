@@ -2,6 +2,7 @@
 import { createContext, type ReactNode, useContext } from "react";
 import { useStore } from "zustand";
 import type { Api } from "../api/api";
+import { type Extensions, noExtensions } from "../extensions/registry";
 import type { AppState, AppStore } from "./app";
 import type { GridState, GridStore } from "./grid";
 
@@ -9,6 +10,8 @@ interface Stores {
   api: Api;
   app: AppStore;
   grid: GridStore;
+  /** Screens, navigation entries and finding actions another app registers; none when absent. */
+  extensions?: Extensions;
 }
 
 const Ctx = createContext<Stores | null>(null);
@@ -25,6 +28,10 @@ function useStores(): Stores {
 
 export function useApi(): Api {
   return useStores().api;
+}
+
+export function useExtensions(): Extensions {
+  return useStores().extensions ?? noExtensions;
 }
 
 export function useApp<T>(select: (s: AppState) => T): T {

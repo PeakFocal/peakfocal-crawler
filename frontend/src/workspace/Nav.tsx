@@ -1,14 +1,19 @@
 // SPDX-License-Identifier: Apache-2.0
 import { cx } from "../components/ui";
+import type { NavGroup } from "../extensions/registry";
 import { count } from "../lib/format";
-import { useGrid } from "../store/context";
+import { useExtensions, useGrid } from "../store/context";
 
 export function Nav() {
   const sections = useGrid((s) => s.sections);
   const counts = useGrid((s) => s.counts);
   const current = useGrid((s) => s.sectionId);
   const setSection = useGrid((s) => s.setSection);
-  const groups: [string, string][] = [
+  // Registered entries follow Go's sections in their group; a section
+  // Go lists under the same id wins.
+  const registered = useExtensions().nav.filter((n) => !sections.some((s) => s.id === n.id));
+  const entries: { id: string; label: string; group: string }[] = [...sections, ...registered];
+  const groups: [NavGroup, string][] = [
     ["overview", ""],
     ["crawl", "Crawl data"],
     ["analysis", "Analysis"],
@@ -20,7 +25,7 @@ export function Nav() {
         <div key={g} className="mb-5">
           {title ? <h2 className="mb-2 px-3 text-xs font-semibold text-muted">{title}</h2> : null}
           <ul>
-            {sections
+            {entries
               .filter((s) => s.group === g)
               .map((s) => {
                 const n = counts[s.id];

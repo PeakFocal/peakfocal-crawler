@@ -10,7 +10,7 @@ import { OverviewScreen } from "../analysis/OverviewScreen";
 import { ReportScreen } from "../analysis/ReportScreen";
 import { StructureScreen } from "../analysis/StructureScreen";
 import { Notice } from "../components/Notice";
-import { useApp, useAppStore, useGrid, useGridStore } from "../store/context";
+import { useApp, useAppStore, useExtensions, useGrid, useGridStore } from "../store/context";
 import { GridPane } from "./GridPane";
 import { Inspector } from "./Inspector";
 import { Nav } from "./Nav";
@@ -25,6 +25,7 @@ function Handle() {
 
 /** The screen of a navigation entry that is not a grid. */
 function AnalysisScreen({ screen }: { screen: string }) {
+  const routes = useExtensions().routes;
   switch (screen) {
     case "overview":
       return <OverviewScreen />;
@@ -42,8 +43,10 @@ function AnalysisScreen({ screen }: { screen: string }) {
       return <StructureScreen />;
     case "duplicates":
       return <DuplicatesScreen />;
-    default:
-      return null;
+    default: {
+      const route = routes.find((r) => r.screen === screen);
+      return route ? <route.Screen /> : null;
+    }
   }
 }
 
@@ -52,7 +55,11 @@ export function Workspace() {
   const grid = useGridStore();
   const app = useAppStore();
   const crawlState = useApp((s) => s.crawl?.state);
-  const screen = useGrid((s) => s.section()?.screen ?? "grid");
+  // A section from Go names its screen; a registered entry names a registered route.
+  const nav = useExtensions().nav;
+  const sectionScreen = useGrid((s) => s.section()?.screen);
+  const sectionId = useGrid((s) => s.sectionId);
+  const screen = sectionScreen ?? nav.find((n) => n.id === sectionId)?.screen ?? "grid";
 
   // Alt+Left is Back, as in a browser; the visible control is BackButton.
   useEffect(() => {

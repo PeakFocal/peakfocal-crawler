@@ -12,7 +12,7 @@ import { Pending, useLoad } from "../components/load";
 import { Button, cx } from "../components/ui";
 import { count } from "../lib/format";
 import { errorText } from "../store/app";
-import { useApi, useApp, useGrid } from "../store/context";
+import { useApi, useApp, useExtensions, useGrid } from "../store/context";
 import { Chip, Empty, Heading, Pager, percent, ScreenHeader, SeverityLabel } from "./common";
 
 const PAGE = 100;
@@ -177,6 +177,8 @@ function IssueRow({ f, active, onSelect }: { f: FindingRow; active: boolean; onS
 function FindingPanel({ crawlId, findingId, version }: { crawlId: string; findingId: number; version: string }) {
   const api = useApi();
   const setNotice = useApp((s) => s.setNotice);
+  // Actions another app registers for a finding; none in this app.
+  const actions = useExtensions().findingActions;
   const [showUrls, setShowUrls] = useState(false);
   const d = useLoad<FindingDetail>(`${crawlId}|${findingId}|${version}`, () => api.finding(crawlId, findingId));
   const exportCsv = async (f: FindingDetail) => {
@@ -203,6 +205,9 @@ function FindingPanel({ crawlId, findingId, version }: { crawlId: string; findin
               <Button onClick={() => void exportCsv(f)}>
                 <Download className="size-4" aria-hidden /> Export CSV
               </Button>
+              {actions.map(({ id, Action }) => (
+                <Action key={id} crawlId={crawlId} finding={f} />
+              ))}
             </div>
             {showUrls ? <FindingUrls crawlId={crawlId} findingId={findingId} /> : <Explanation f={f} />}
           </>

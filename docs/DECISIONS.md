@@ -374,3 +374,16 @@ Phase 4 is split in two: this part builds the rules to about 60, the AI Readines
 - **Why.** The macOS app and the disk image volume were called `peakfocal-desktop`, the binary name. The window and the installed app showed that name. A second problem: the disk image looks its background up by volume name (`/Volumes/<name>` in its `.DS_Store`), so when an older build's image with the same volume name is still mounted, Finder loads that volume's background. This happened with rc.4: the image held the PeakFocal background, but the Wails one showed until the older volumes were ejected.
 - **What changed.** A `BUNDLE_NAME` variable (`PeakFocal Crawler`, in the root `Taskfile.yml`) names the `.app` bundle and the volume; the macOS tasks and the release workflow's signing step use it. The executable inside the bundle stays `peakfocal-desktop` (`CFBundleExecutable` is unchanged), as do the bundle identifier and the Linux and Windows names. The `.dmg` is still renamed to `PeakFocal-Crawler_<version>_macos_universal.dmg` by the workflow. The quarantine command in `docs/user/install.md` uses the new path.
 - **Not checked.** A real `.app` and `.dmg` have not been built with the new name on macOS. The signing step quotes the path because of the space.
+
+## Front-end extension point (19 Dec 2026, branch `up-5-registry`)
+
+- **What.** A typed registry in `frontend/src/extensions/registry.ts` holds routes (a screen id and a component), left navigation entries and actions on the selected finding of the Issues screen. Another app that embeds this front end builds one with `createExtensions` and passes it to `StoresProvider`. This app passes `noExtensions` and registers nothing. Done on branch `up-5-registry`, pending the owner's review.
+- **Why a value, not a module-level list.** No global mutable state: tests and apps each get their own registry, and the free build cannot pick one up by accident.
+- **Placement (own choice, for review).** Registered entries join one of the four existing groups, after Go's sections. A new group heading would be a design decision and is not offered. Actions render after "Export CSV" in the finding panel's button row and bring their own markup. A section from Go wins an id clash. Registered screens get no grid, counts or columns. Navigating to one makes no row queries.
+- **Tests.** `extensions/registry.test.tsx` covers four cases:
+  - the empty registry renders the navigation and the Issues screen node for node the same as no registry;
+  - a registered entry appears in its group and opens its route;
+  - a registered action is shown with the selected finding;
+  - `createExtensions` refuses bad registrations.
+
+  The existing tests pass unchanged.
