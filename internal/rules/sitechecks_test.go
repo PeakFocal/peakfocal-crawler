@@ -29,6 +29,10 @@ type fakeData struct {
 	sitemap   []store.PageFact
 	entries   int64
 	images    []store.ImageFact
+	// v0.2.0.
+	redirectLinks []store.LinkToRedirect
+	sitemapFiles  []store.SitemapFileFact
+	sitemapRows   []store.SitemapEntryFact
 	// AI access (Phase 3).
 	robots    []store.RobotsFileRow
 	llms      []store.LLMsTxtRow
@@ -43,6 +47,16 @@ func each[T any](list []T, fn func(T) error) error {
 		}
 	}
 	return nil
+}
+
+func (d fakeData) EachLinkToRedirect(_ context.Context, fn func(store.LinkToRedirect) error) error {
+	return each(d.redirectLinks, fn)
+}
+func (d fakeData) EachSitemapFile(_ context.Context, fn func(store.SitemapFileFact) error) error {
+	return each(d.sitemapFiles, fn)
+}
+func (d fakeData) EachSitemapEntry(_ context.Context, fn func(store.SitemapEntryFact) error) error {
+	return each(d.sitemapRows, fn)
 }
 
 func (d fakeData) EachLinkToError(_ context.Context, fn func(store.LinkToError) error) error {
@@ -394,6 +408,7 @@ func TestCatalogueSize(t *testing.T) {
 		}
 	}
 	assert.Equal(t, 15, ai, "AI access rules (Phase 3)")
+	assert.Len(t, c.Rules(), 85, "61 rules of v0.1.0 and the 24 of v0.2.0")
 }
 
 // TestRationaleLinksVerified: every rationale link is one of the links
