@@ -68,8 +68,6 @@ type DiffCounts struct {
 // (most severe first), then by rule id and URL, so the same two files
 // always give the same result.
 type DiffResult struct {
-	// Status marks the feature as proposed.
-	Status string     `json:"status"`
 	Before DiffSide   `json:"before"`
 	After  DiffSide   `json:"after"`
 	Counts DiffCounts `json:"counts"`
@@ -87,9 +85,6 @@ type DiffResult struct {
 	NotRechecked []DiffEntry `json:"not_rechecked"`
 	Notes        []string    `json:"notes"`
 }
-
-// DiffStatus is the status line of the diff.
-const DiffStatus = "proposed (PRD F11), pending owner approval"
 
 type diffFile struct {
 	side     DiffSide
@@ -263,7 +258,7 @@ func (l *Local) Diff(ctx context.Context, req DiffRequest) (DiffResult, error) {
 		return DiffResult{}, err
 	}
 	defer func() { _ = after.st.Close() }()
-	res := DiffResult{Status: DiffStatus, Before: before.side, After: after.side, New: []DiffEntry{}, Resolved: []DiffEntry{},
+	res := DiffResult{Before: before.side, After: after.side, New: []DiffEntry{}, Resolved: []DiffEntry{},
 		Unchanged: []DiffEntry{}, NotRechecked: []DiffEntry{}, Notes: []string{}}
 	for k, e := range after.pairs {
 		if _, ok := before.pairs[k]; ok {
@@ -320,7 +315,7 @@ func (r DiffResult) FailsOn(sev Severity) int {
 func DiffMarkdown(r DiffResult) string {
 	var b strings.Builder
 	p := func(format string, args ...any) { fmt.Fprintf(&b, format, args...) }
-	p("# Findings diff\n\nStatus: %s.\n\n", report.MarkdownText(r.Status))
+	p("# Findings diff\n\n")
 	p("| | Crawl file | Start URL | State | Ended |\n| --- | --- | --- | --- | --- |\n")
 	for _, s := range []struct {
 		name string

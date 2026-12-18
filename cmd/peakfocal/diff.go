@@ -14,8 +14,8 @@ func newDiffCmd(opts *globalOptions) *cobra.Command {
 	var format, failOnNew string
 	cmd := &cobra.Command{
 		Use:   "diff <before> <after>",
-		Short: "Compare the findings of two crawl files (Proposed)",
-		Long: "Proposed (PRD F11), pending owner approval. Compare the deterministic findings of two crawl files by\n" +
+		Short: "Compare the findings of two crawl files",
+		Long: "Compare the deterministic findings of two crawl files by\n" +
 			"rule and URL: new, resolved, unchanged, and not rechecked (the after crawl did not fetch the URL or did\n" +
 			"not run the rule, so whether it is fixed is unknown). Inferred (LLM) assessments are never compared.\n" +
 			"--format md (default) or json (also --json). With --fail-on-new the command exits with code 3 when new\n" +

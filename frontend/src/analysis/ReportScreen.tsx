@@ -10,7 +10,7 @@ import { useState } from "react";
 import type { AssessmentStatus, CategoryResult, ReportPreview } from "../api/types";
 import { ExportFormat } from "../api/types";
 import { Pending, useLoad } from "../components/load";
-import { Button, Checkbox, Code, cx } from "../components/ui";
+import { Button, Checkbox, Code } from "../components/ui";
 import { brand } from "../generated/brand";
 import { count } from "../lib/format";
 import { useApi, useApp } from "../store/context";
@@ -124,7 +124,6 @@ export function ReportScreen() {
 
 function ScoreSummary({ r }: { r: ReportPreview }) {
   const s = r.score;
-  const proposed = s.rubric_status.toLowerCase().includes("proposed");
   return (
     <>
       <p className="text-xs font-semibold text-muted">Score</p>
@@ -133,9 +132,7 @@ function ScoreSummary({ r }: { r: ReportPreview }) {
         <span className="text-xl text-muted"> / 100</span>
       </p>
       {s.withheld ? <p className="mt-1 text-xs text-warn">{s.withheld}</p> : null}
-      <p className={cx("mt-2 text-xs", proposed ? "text-warn" : "text-muted")}>
-        Rubric {s.rubric_version} · {proposed ? "Proposed, pending owner approval" : s.rubric_status}
-      </p>
+      <p className="mt-2 text-xs text-muted">Rubric {s.rubric_version}</p>
       <p className="mt-1 text-xs text-muted">Coverage {Math.round(s.coverage * 100)}% of the checks could run.</p>
       <Heading>Categories</Heading>
       <ul className="space-y-2">

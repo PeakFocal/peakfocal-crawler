@@ -542,7 +542,7 @@ func writeFinding(b *strings.Builder, r *Report, f *Finding) {
 		}
 	}
 	if len(f.Groups) > 1 || (len(f.Groups) == 1 && f.Groups[0].Count > 1) {
-		p("\n**URLs by path pattern** (Proposed): ")
+		p("\n**URLs by path pattern**: ")
 		var parts []string
 		for i, g := range f.Groups {
 			if i == MaxGroups {

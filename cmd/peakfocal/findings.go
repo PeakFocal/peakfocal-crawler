@@ -66,7 +66,7 @@ func newFindingsCmd(opts *globalOptions) *cobra.Command {
 		Short: "List the findings of a crawl file",
 		Long: "List findings, most severe first, filtered by severity, category, rule or URL and windowed with\n" +
 			"--offset and --limit. --urls <finding id> pages through one finding's URLs with their evidence.\n" +
-			"--format md prints Markdown for tickets and pull requests (Proposed, F10). --rerun runs every rule\n" +
+			"--format md prints Markdown for tickets and pull requests. --rerun runs every rule\n" +
 			"again on the file first, with --threshold, --disable and --enable changes, and stores the settings.\n" +
 			"With --fail-on the command exits with code 3 when findings at or above that severity exist.",
 		Args: usageArgs(cobra.ExactArgs(1)),

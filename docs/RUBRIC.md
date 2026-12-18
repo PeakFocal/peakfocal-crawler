@@ -2,7 +2,7 @@
 
 Generated from internal/score/rubric.json by `go generate ./internal/score` (or `make rubric-doc`). Do not edit by hand.
 
-**Status: Approved by the owner, 22 Nov 2026.** Rubric version 1 (2026-11-22). The weights and points below were proposed by the implementation, with the rationale given for each category, and approved by the owner on 22 Nov 2026 (handoff section 4). They live in a data file, so they can change without a code change; every report records the rubric version it used.
+Rubric version 1 (2026-11-22). The weights and points below have a rationale for each category. They live in a data file, so they can change without a code change; every report records the rubric version it used.
 
 ## How the score works
 
@@ -112,4 +112,4 @@ Whether crawlers can find every page through working internal links, redirects, 
 - Quick wins are the other findings whose rule is graded low effort and high impact in the rule catalogue (docs/RULES.md). The grades are this tool's editorial judgement, not facts.
 - The prioritised action list orders every deterministic finding by tier (blockers, then quick wins, then the rest), then by the estimated score points a fix would regain, then by impact (higher first), effort (lower first), severity (higher first), number of URLs (more first) and rule id. The order is deterministic.
 - The estimated gain of a score check is its lost points divided by its category's assessed points, times 100, times the category's share of the shown weights. It is an estimate: fixing several findings, or checks becoming assessable, moves the score differently.
-- Proposed (PRD F12). A finding's URLs are grouped by shared path pattern: the host and the first path segment, with any deeper path shown as /*, a numeric segment as {n} and a query as ?*. Groups are listed largest first; at most 5000 URLs of a finding, in URL order, are read for grouping, and the report says when a finding has more.
+- A finding's URLs are grouped by shared path pattern: the host and the first path segment, with any deeper path shown as /*, a numeric segment as {n} and a query as ?*. Groups are listed largest first; at most 5000 URLs of a finding, in URL order, are read for grouping, and the report says when a finding has more.

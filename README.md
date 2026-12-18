@@ -5,7 +5,7 @@ PeakFocal Crawler is an open-source (Apache-2.0) SEO and AI-readiness crawler. I
 - **Crawling:** spider, list and sitemap modes; scope by host, subdomains or folder; robots.txt respected by default; polite defaults (5 requests at a time, back-off on 429 and 503); pause, resume and crash recovery; optional JavaScript rendering with an installed Chrome, Chromium or Edge.
 - **Analysis:** status codes, redirects, indexability, titles, descriptions, headings, canonicals, hreflang, images, structured data, duplicates and near duplicates, orphans, sitemap comparison, raw versus rendered differences.
 - **Agent readiness:** main-content Markdown, what exists only after JavaScript, Markdown negotiation, token estimates, accessibility-tree checks, the AI bot access matrix, usage-preference signals and llms.txt.
-- **Findings and score:** a rule catalogue tied to published documentation ([docs/RULES.md](docs/RULES.md)), configurable thresholds, and the AI Readiness score from deterministic findings only ([docs/RUBRIC.md](docs/RUBRIC.md); weights approved by the owner, 22 Nov 2026). The score is this tool's own diagnostic framework and predicts neither rankings nor AI citations.
+- **Findings and score:** a rule catalogue tied to published documentation ([docs/RULES.md](docs/RULES.md)), configurable thresholds, and the AI Readiness score from deterministic findings only ([docs/RUBRIC.md](docs/RUBRIC.md)). The score is this tool's own diagnostic framework and predicts neither rankings nor AI citations.
 - **Local and private:** no telemetry, no calls home, no account. The only connections besides your crawls are an optional browser download, optional LLM assessments with your own key, and the desktop app's update check, which you can turn off ([docs/user/faq.md](docs/user/faq.md)).
 
 What is built and how each feature is tested: [docs/FEATURE_MATRIX.md](docs/FEATURE_MATRIX.md). It makes no claim of parity with any commercial crawler.
@@ -42,7 +42,7 @@ claude mcp add peakfocal -- peakfocal mcp --data-dir ~/Crawls   # let an AI agen
 | [docs/FEATURE_MATRIX.md](docs/FEATURE_MATRIX.md) | Every PRD feature with its status and the tests that prove it |
 | [docs/SF_COVERAGE.md](docs/SF_COVERAGE.md) | Which Screaming Frog issues the rule catalogue covers and which it does not. A gap list, not a parity claim. |
 | [docs/COMPETITOR_COVERAGE.md](docs/COMPETITOR_COVERAGE.md) | Issue lists of eight other tools compared with our rules, and the themes they agree on. A gap list, not a parity claim. |
-| [docs/MINOR_RELEASES.md](docs/MINOR_RELEASES.md) | **Proposed** plan for v0.2.0 to v0.4.0, built from the gap list. Waits for the owner. |
+| [docs/MINOR_RELEASES.md](docs/MINOR_RELEASES.md) | Plan for v0.2.0 to v0.4.0, built from the gap list. |
 | [CHANGELOG.md](CHANGELOG.md), [CONTRIBUTING.md](CONTRIBUTING.md), [SECURITY.md](SECURITY.md) | Changes, how to build and release, how to report a vulnerability |
 
 ## Project documents
@@ -59,7 +59,7 @@ The repository started as a documents pack for Claude Code; code was added phase
 | `docs/PHASES.md` | Each finished phase's checklist with pass, fail or not verifiable, and evidence. |
 | `docs/DECISIONS.md` | Running log of decisions taken while building. |
 | `docs/RULES.md` | Rule documentation generated from the rule catalogue. |
-| `docs/RUBRIC.md` | The AI Readiness score rubric (approved by the owner, 22 Nov 2026), generated from `internal/score/rubric.json`. |
+| `docs/RUBRIC.md` | The AI Readiness score rubric (version 1), generated from `internal/score/rubric.json`. |
 | `docs/MCP.md` | The MCP server: flags, client configuration, the six tools, limits and safety. |
 | `docs/adr/` | Architecture decision records: 15 from the settled decisions, 6 added in Phase 0. |
 | `docs/mockups/` | Five desktop-app mockups and a README describing them and what is missing. |
@@ -100,6 +100,6 @@ On a small machine keep `GOFLAGS=-p=4` (the Makefile sets it). Tests never conta
 
 ## Preview features in 0.1.0
 
-Three features are built and tested but not yet approved by the owner, so the docs label them **Proposed**: Markdown output from `findings` (F10), the findings-only `diff` of two crawl files (F11) and a finding's URLs grouped by path pattern (F12), together with `--fail-on` on `crawl` and `findings`. They ship in 0.1.0 as a preview. The decision to keep them as they are, change them or remove them is planned for 0.1.1.
+Three features are built and tested and ship as a preview: Markdown output from `findings` (F10), the findings-only `diff` of two crawl files (F11) and a finding's URLs grouped by path pattern (F12), together with `--fail-on` on `crawl` and `findings`. They ship in 0.1.0 as a preview. The decision to keep them as they are, change them or remove them is planned for 0.1.1.
 
 The answers to the PRD's other open questions (`docs/PRD.md`, section 12) wait for the work they affect.

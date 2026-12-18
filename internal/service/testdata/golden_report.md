@@ -43,7 +43,7 @@ The full list is in sections 3 to 7.
 
 **AI Readiness score: 75 / 100**
 
-Coverage: 81% of the rubric's weighted checks could be assessed. Scored with rubric version 1 (embedded), Approved by the owner, 22 Nov 2026.
+Coverage: 81% of the rubric's weighted checks could be assessed. Scored with rubric version 1 (embedded).
 
 This crawl fetched 158 internal URLs, 132 of them HTML pages that answered successfully. It produced 43 findings: 5 errors, 19 warnings and 19 notices.
 
@@ -184,7 +184,7 @@ These checks could not run on this crawl. They count as not assessed, not as fai
 | `{{BASE}}/links/broken` | raw | `link` | `{{BASE}}/status/500 (500)` |
 | `{{BASE}}/links/broken` | raw | `link` | `{{BASE}}/does-not-exist (404)` |
 
-**URLs by path pattern** (Proposed): `{{BASE}}/` (1), `{{BASE}}/links/*` (1).
+**URLs by path pattern**: `{{BASE}}/` (1), `{{BASE}}/links/*` (1).
 
 #### CLIENT_ERROR_4XX: Internal URL answers with a 4xx client error
 
@@ -215,7 +215,7 @@ These checks could not run on this crawl. They count as not assessed, not as fai
 | `{{BASE}}/status/404` | response | `status` | `404` |
 | `{{BASE}}/status/410` | response | `status` | `410` |
 
-**URLs by path pattern** (Proposed): `{{BASE}}/status/*` (2), `{{BASE}}/does-not-exist` (1).
+**URLs by path pattern**: `{{BASE}}/status/*` (2), `{{BASE}}/does-not-exist` (1).
 
 #### REDIRECT_LOOP: Internal URL is caught in a redirect loop
 
@@ -246,7 +246,7 @@ These checks could not run on this crawl. They count as not assessed, not as fai
 | `{{BASE}}/redirect/loop-b` | response | `redirect_path` | `{{BASE}}/redirect/loop-b -> {{BASE}}/redirect/loop-a -> {{BASE}}/redirect/loop-b` |
 | `{{BASE}}/redirect/self` | response | `redirect_path` | `{{BASE}}/redirect/self -> {{BASE}}/redirect/self` |
 
-**URLs by path pattern** (Proposed): `{{BASE}}/redirect/*` (3).
+**URLs by path pattern**: `{{BASE}}/redirect/*` (3).
 
 #### REDIRECT_TO_ERROR: Internal URL redirects to a URL that does not answer 2xx
 
@@ -277,7 +277,7 @@ These checks could not run on this crawl. They count as not assessed, not as fai
 | `{{BASE}}/redirect/to-404` | response | `redirect` | `{{BASE}}/status/404 answers 404` |
 | `{{BASE}}/redirect/too-many` | response | `redirect` | `the redirect fails: too many redirects` |
 
-**URLs by path pattern** (Proposed): `{{BASE}}/redirect/*` (3).
+**URLs by path pattern**: `{{BASE}}/redirect/*` (3).
 
 #### SERVER_ERROR_5XX: Internal URL answers with a 5xx server error or 429
 
@@ -310,7 +310,7 @@ These checks could not run on this crawl. They count as not assessed, not as fai
 | `{{BASE}}/status/500` | response | `status` | `500` |
 | `{{BASE}}/status/503` | response | `status` | `503` |
 
-**URLs by path pattern** (Proposed): `{{BASE}}/ratelimit/*` (2), `{{BASE}}/status/*` (2).
+**URLs by path pattern**: `{{BASE}}/ratelimit/*` (2), `{{BASE}}/status/*` (2).
 
 #### BROKEN_EXTERNAL_LINK: Page links to an external URL that answers with an error
 
@@ -374,7 +374,7 @@ These checks could not run on this crawl. They count as not assessed, not as fai
 | `{{BASE}}/redirect/too-many` | response | `redirect_hops` | `11` |
 | `{{BASE}}/redirect/too-many` | response | `final_url` | `{{BASE}}/redirect/hop/11` |
 
-**URLs by path pattern** (Proposed): `{{BASE}}/redirect/*` (4).
+**URLs by path pattern**: `{{BASE}}/redirect/*` (4).
 
 ### Indexability
 
@@ -405,7 +405,7 @@ These checks could not run on this crawl. They count as not assessed, not as fai
 | `{{BASE}}/canonical/to-404` | raw | `canonical` | `{{BASE}}/status/404 (answers 404)` |
 | `{{BASE}}/canonical/to-redirect` | raw | `canonical` | `{{BASE}}/redirect/301 (answers 301)` |
 
-**URLs by path pattern** (Proposed): `{{BASE}}/canonical/*` (2).
+**URLs by path pattern**: `{{BASE}}/canonical/*` (2).
 
 #### CONFLICTING_CANONICALS: Page names more than one canonical URL
 
@@ -436,7 +436,7 @@ These checks could not run on this crawl. They count as not assessed, not as fai
 | `{{BASE}}/canonical/multiple` | raw | `canonical` | `{{BASE}}/canonical/target` |
 | `{{BASE}}/canonical/multiple` | raw | `canonical` | `{{BASE}}/canonical/self` |
 
-**URLs by path pattern** (Proposed): `{{BASE}}/canonical/*` (2).
+**URLs by path pattern**: `{{BASE}}/canonical/*` (2).
 
 #### BLOCKED_BY_ROBOTS: Internal URL is disallowed by robots.txt
 
@@ -472,7 +472,7 @@ These checks could not run on this crawl. They count as not assessed, not as fai
 | `{{BASE}}/noindex/pdf.pdf` | robots | `robots_line` | `line 15: Disallow: /*.pdf$` |
 | `{{BASE}}/private/secret` | robots | `robots_line` | `line 12: Disallow: /private/` |
 
-**URLs by path pattern** (Proposed): `{{BASE}}/blocked-for-us/*` (1), `{{BASE}}/blog/*` (1), `{{BASE}}/files/*` (1), `{{BASE}}/noindex/*` (1), `{{BASE}}/private/*` (1), `{{BASE}}/search?*` (1).
+**URLs by path pattern**: `{{BASE}}/blocked-for-us/*` (1), `{{BASE}}/blog/*` (1), `{{BASE}}/files/*` (1), `{{BASE}}/noindex/*` (1), `{{BASE}}/private/*` (1), `{{BASE}}/search?*` (1).
 
 #### CANONICALISED: Page names another URL as canonical
 
@@ -508,7 +508,7 @@ These checks could not run on this crawl. They count as not assessed, not as fai
 | `{{BASE}}/canonical/header` | header | `canonical` | `{{BASE}}/canonical/target` |
 | `{{BASE}}/canonical/relative` | raw | `canonical` | `{{BASE}}/canonical/target` |
 
-**URLs by path pattern** (Proposed): `{{BASE}}/canonical/*` (9).
+**URLs by path pattern**: `{{BASE}}/canonical/*` (9).
 
 #### NOINDEX: Page has a noindex rule
 
@@ -545,7 +545,7 @@ These checks could not run on this crawl. They count as not assessed, not as fai
 | `{{BASE}}/noindex/header-and-meta` | raw | `meta_robots` | `noindex` |
 | `{{BASE}}/noindex/header-and-meta` | header | `x_robots_tag` | `nofollow` |
 
-**URLs by path pattern** (Proposed): `{{BASE}}/noindex/*` (8), `{{BASE}}/js/*` (1).
+**URLs by path pattern**: `{{BASE}}/noindex/*` (8), `{{BASE}}/js/*` (1).
 
 ### On-page content
 
@@ -583,7 +583,7 @@ These checks could not run on this crawl. They count as not assessed, not as fai
 | `{{BASE}}/dup/page-1?sort=asc` | raw | `content_group` | `16` |
 | `{{BASE}}/dup/page-2` | raw | `content_group` | `16` |
 
-**URLs by path pattern** (Proposed): `{{BASE}}/markdown/*` (3), `{{BASE}}/dup/*` (2), `{{BASE}}/js/*` (2), `{{BASE}}/large/*` (2), `{{BASE}}/about` (1), `{{BASE}}/about?*` (1), `{{BASE}}/dup/*?*` (1).
+**URLs by path pattern**: `{{BASE}}/markdown/*` (3), `{{BASE}}/dup/*` (2), `{{BASE}}/js/*` (2), `{{BASE}}/large/*` (2), `{{BASE}}/about` (1), `{{BASE}}/about?*` (1), `{{BASE}}/dup/*?*` (1).
 
 #### TITLE_DUPLICATE: Several indexable pages share the same title
 
@@ -619,7 +619,7 @@ These checks could not run on this crawl. They count as not assessed, not as fai
 | `{{BASE}}/dup/page-1?sort=asc` | raw | `title` | `Duplicate page` |
 | `{{BASE}}/dup/page-2` | raw | `title` | `Duplicate page` |
 
-**URLs by path pattern** (Proposed): `{{BASE}}/dup/*` (3), `{{BASE}}/markdown/*` (3), `{{BASE}}/large/*` (2), `{{BASE}}/about` (1), `{{BASE}}/about?*` (1), `{{BASE}}/dup/*?*` (1).
+**URLs by path pattern**: `{{BASE}}/dup/*` (3), `{{BASE}}/markdown/*` (3), `{{BASE}}/large/*` (2), `{{BASE}}/about` (1), `{{BASE}}/about?*` (1), `{{BASE}}/dup/*?*` (1).
 
 #### TITLE_MISSING: Page has no title or an empty title
 
@@ -652,7 +652,7 @@ These checks could not run on this crawl. They count as not assessed, not as fai
 | `{{BASE}}/onpage/no-title` | raw | `title` | `(none)` |
 | `{{BASE}}/onpage/whitespace-title` | raw | `title` | `""` |
 
-**URLs by path pattern** (Proposed): `{{BASE}}/onpage/*` (3), `{{BASE}}/js/*` (1).
+**URLs by path pattern**: `{{BASE}}/onpage/*` (3), `{{BASE}}/js/*` (1).
 
 #### DESCRIPTION_DUPLICATE: Several indexable pages share the same meta description
 
@@ -688,7 +688,7 @@ These checks could not run on this crawl. They count as not assessed, not as fai
 | `{{BASE}}/dup/page-1?sort=asc` | raw | `meta_description` | `This description is shared by duplicate pages.` |
 | `{{BASE}}/dup/page-2` | raw | `meta_description` | `This description is shared by duplicate pages.` |
 
-**URLs by path pattern** (Proposed): `{{BASE}}/dup/*` (3), `{{BASE}}/markdown/*` (3), `{{BASE}}/about` (1), `{{BASE}}/about?*` (1), `{{BASE}}/dup/*?*` (1).
+**URLs by path pattern**: `{{BASE}}/dup/*` (3), `{{BASE}}/markdown/*` (3), `{{BASE}}/about` (1), `{{BASE}}/about?*` (1), `{{BASE}}/dup/*?*` (1).
 
 #### DESCRIPTION_MISSING: Page has no meta description
 
@@ -724,7 +724,7 @@ These checks could not run on this crawl. They count as not assessed, not as fai
 | `{{BASE}}/charset/utf8-bom` | raw | `meta_description` | `(none)` |
 | `{{BASE}}/charset/windows-1252` | raw | `meta_description` | `(none)` |
 
-**URLs by path pattern** (Proposed): `{{BASE}}/charset/*` (5), `{{BASE}}/malformed/*` (3), `{{BASE}}/js/*` (2), `{{BASE}}/large/*` (2), `{{BASE}}/onpage/*` (2).
+**URLs by path pattern**: `{{BASE}}/charset/*` (5), `{{BASE}}/malformed/*` (3), `{{BASE}}/js/*` (2), `{{BASE}}/large/*` (2), `{{BASE}}/onpage/*` (2).
 
 #### DESCRIPTION_TOO_LONG: Meta description is longer than the configured maximum
 
@@ -786,7 +786,7 @@ These checks could not run on this crawl. They count as not assessed, not as fai
 | `{{BASE}}/onpage/no-h1` | raw | `h1` | `(none)` |
 | `{{BASE}}/redirect/js` | raw | `h1` | `(none)` |
 
-**URLs by path pattern** (Proposed): `{{BASE}}/js/*` (2), `{{BASE}}/onpage/*` (2), `{{BASE}}/redirect/*` (2).
+**URLs by path pattern**: `{{BASE}}/js/*` (2), `{{BASE}}/onpage/*` (2), `{{BASE}}/redirect/*` (2).
 
 #### H1_MULTIPLE: Page has more than one H1 heading
 
@@ -849,7 +849,7 @@ These checks could not run on this crawl. They count as not assessed, not as fai
 | `{{BASE}}/charset/windows-1252` | raw | `html lang` | `absent` |
 | `{{BASE}}/large/chunked` | raw | `html lang` | `absent` |
 
-**URLs by path pattern** (Proposed): `{{BASE}}/malformed/*` (5), `{{BASE}}/charset/*` (4), `{{BASE}}/large/*` (2).
+**URLs by path pattern**: `{{BASE}}/malformed/*` (5), `{{BASE}}/charset/*` (4), `{{BASE}}/large/*` (2).
 
 #### LOW_WORD_COUNT: Page has fewer words than the configured minimum
 
@@ -886,7 +886,7 @@ These checks could not run on this crawl. They count as not assessed, not as fai
 | `{{BASE}}/ai/content-usage` | raw | `word_count` | `161` |
 | `{{BASE}}/ai/content-usage-invalid` | raw | `word_count` | `161` |
 
-**URLs by path pattern** (Proposed): `{{BASE}}/onpage/*` (15), `{{BASE}}/js/*` (9), `{{BASE}}/gen/*` (7), `{{BASE}}/intl/*` (7), `{{BASE}}/blog/*` (6), `{{BASE}}/charset/*` (6), `{{BASE}}/malformed/*` (6), `{{BASE}}/structured/*` (6), `{{BASE}}/canonical/*` (5), `{{BASE}}/ai/*` (2), 18 more patterns.
+**URLs by path pattern**: `{{BASE}}/onpage/*` (15), `{{BASE}}/js/*` (9), `{{BASE}}/gen/*` (7), `{{BASE}}/intl/*` (7), `{{BASE}}/blog/*` (6), `{{BASE}}/charset/*` (6), `{{BASE}}/malformed/*` (6), `{{BASE}}/structured/*` (6), `{{BASE}}/canonical/*` (5), `{{BASE}}/ai/*` (2), 18 more patterns.
 
 #### TITLE_TOO_LONG: Title is longer than the configured maximum
 
@@ -949,7 +949,7 @@ These checks could not run on this crawl. They count as not assessed, not as fai
 | `{{BASE}}/malformed/nul-bytes` | raw | `title` | `NUL�bytes` |
 | `{{BASE}}/markdown/html-only` | raw | `title` | `HTML only` |
 
-**URLs by path pattern** (Proposed): `{{BASE}}/onpage/*` (3), `{{BASE}}/products/*` (2), `{{BASE}}/blog/` (1), `{{BASE}}/caf%C3%A9` (1), `{{BASE}}/charset/*` (1), `{{BASE}}/malformed/*` (1), `{{BASE}}/markdown/*` (1), `{{BASE}}/products/` (1), `{{BASE}}/redirects/` (1), `{{BASE}}/search?*` (1), 1 more patterns.
+**URLs by path pattern**: `{{BASE}}/onpage/*` (3), `{{BASE}}/products/*` (2), `{{BASE}}/blog/` (1), `{{BASE}}/caf%C3%A9` (1), `{{BASE}}/charset/*` (1), `{{BASE}}/malformed/*` (1), `{{BASE}}/markdown/*` (1), `{{BASE}}/products/` (1), `{{BASE}}/redirects/` (1), `{{BASE}}/search?*` (1), 1 more patterns.
 
 ### Canonicals and international
 
@@ -1012,7 +1012,7 @@ These checks could not run on this crawl. They count as not assessed, not as fai
 | `{{BASE}}/intl/invalid` | raw | `hreflang` | `xx {{BASE}}/intl/fr/` |
 | `{{BASE}}/intl/invalid` | raw | `hreflang` | `es {{BASE}}/status/404` |
 
-**URLs by path pattern** (Proposed): `{{BASE}}/intl/*` (3).
+**URLs by path pattern**: `{{BASE}}/intl/*` (3).
 
 #### CANONICAL_CHAIN: Canonical URL names yet another canonical URL
 
@@ -1123,7 +1123,7 @@ These checks could not run on this crawl. They count as not assessed, not as fai
 | `{{BASE}}/canonical/target` | raw | `inlinks` | `0` |
 | `{{BASE}}/markdown/negotiated.md` | raw | `inlinks` | `0` |
 
-**URLs by path pattern** (Proposed): `{{BASE}}/canonical/*` (2), `{{BASE}}/markdown/*` (1).
+**URLs by path pattern**: `{{BASE}}/canonical/*` (2), `{{BASE}}/markdown/*` (1).
 
 #### SITEMAP_NON_200: Sitemap lists a URL that does not answer 200
 
@@ -1152,7 +1152,7 @@ These checks could not run on this crawl. They count as not assessed, not as fai
 | `{{BASE}}/redirect/301` | sitemap | `status` | `301` |
 | `{{BASE}}/status/404` | sitemap | `status` | `404` |
 
-**URLs by path pattern** (Proposed): `{{BASE}}/redirect/*` (1), `{{BASE}}/status/*` (1).
+**URLs by path pattern**: `{{BASE}}/redirect/*` (1), `{{BASE}}/status/*` (1).
 
 #### SITEMAP_NON_INDEXABLE: Sitemap lists a URL that is noindex or canonicalised
 
@@ -1181,7 +1181,7 @@ These checks could not run on this crawl. They count as not assessed, not as fai
 | `{{BASE}}/canonical/to-target` | sitemap | `indexability` | `canonicalised` |
 | `{{BASE}}/noindex/meta` | sitemap | `indexability` | `noindex` |
 
-**URLs by path pattern** (Proposed): `{{BASE}}/canonical/*` (1), `{{BASE}}/noindex/*` (1).
+**URLs by path pattern**: `{{BASE}}/canonical/*` (1), `{{BASE}}/noindex/*` (1).
 
 #### NOT_IN_SITEMAP: Indexable page is missing from the sitemaps
 
@@ -1217,7 +1217,7 @@ These checks could not run on this crawl. They count as not assessed, not as fai
 | `{{BASE}}/ai/content-usage-invalid` | sitemap | `in_sitemap` | `false` |
 | `{{BASE}}/blog/?page=2` | sitemap | `in_sitemap` | `false` |
 
-**URLs by path pattern** (Proposed): `{{BASE}}/onpage/*` (15), `{{BASE}}/js/*` (9), `{{BASE}}/structured/*` (8), `{{BASE}}/malformed/*` (7), `{{BASE}}/charset/*` (6), `{{BASE}}/dup/*` (6), `{{BASE}}/canonical/*` (5), `{{BASE}}/intl/*` (5), `{{BASE}}/markdown/*` (5), `{{BASE}}/blog/*` (3), 24 more patterns.
+**URLs by path pattern**: `{{BASE}}/onpage/*` (15), `{{BASE}}/js/*` (9), `{{BASE}}/structured/*` (8), `{{BASE}}/malformed/*` (7), `{{BASE}}/charset/*` (6), `{{BASE}}/dup/*` (6), `{{BASE}}/canonical/*` (5), `{{BASE}}/intl/*` (5), `{{BASE}}/markdown/*` (5), `{{BASE}}/blog/*` (3), 24 more patterns.
 
 ### Structured data
 
@@ -1280,7 +1280,7 @@ These checks could not run on this crawl. They count as not assessed, not as fai
 | `{{BASE}}/about?utm_source=newsletter&utm_medium=email` | raw | `structured_data` | `0 blocks in the raw HTML` |
 | `{{BASE}}/ai/content-usage` | raw | `structured_data` | `0 blocks in the raw HTML` |
 
-**URLs by path pattern** (Proposed): `{{BASE}}/onpage/*` (15), `{{BASE}}/js/*` (9), `{{BASE}}/gen/*` (7), `{{BASE}}/intl/*` (7), `{{BASE}}/blog/*` (6), `{{BASE}}/charset/*` (6), `{{BASE}}/dup/*` (6), `{{BASE}}/malformed/*` (6), `{{BASE}}/canonical/*` (5), `{{BASE}}/markdown/*` (4), 29 more patterns.
+**URLs by path pattern**: `{{BASE}}/onpage/*` (15), `{{BASE}}/js/*` (9), `{{BASE}}/gen/*` (7), `{{BASE}}/intl/*` (7), `{{BASE}}/blog/*` (6), `{{BASE}}/charset/*` (6), `{{BASE}}/dup/*` (6), `{{BASE}}/malformed/*` (6), `{{BASE}}/canonical/*` (5), `{{BASE}}/markdown/*` (4), 29 more patterns.
 
 ### AI access
 
@@ -1445,7 +1445,7 @@ These checks could not run on this crawl. They count as not assessed, not as fai
 | `{{BASE}}/status/404` | response | `status` | `404` |
 | `{{BASE}}/status/404` | response | `{{BASE}}/llms.txt` | `listed as [Missing page]({{BASE}}/status/404)` |
 
-**URLs by path pattern** (Proposed): `{{BASE}}/redirect/*` (1), `{{BASE}}/status/*` (1).
+**URLs by path pattern**: `{{BASE}}/redirect/*` (1), `{{BASE}}/status/*` (1).
 
 #### LLMS_TXT_LINK_NOT_INDEXABLE: llms.txt lists a URL that is not indexable
 
@@ -1635,7 +1635,7 @@ Pages a crawler cannot reach through links or sitemaps are rarely fetched at all
 - Quick wins are the other findings whose rule is graded low effort and high impact in the rule catalogue (docs/RULES.md). The grades are this tool's editorial judgement, not facts.
 - The prioritised action list orders every deterministic finding by tier (blockers, then quick wins, then the rest), then by the estimated score points a fix would regain, then by impact (higher first), effort (lower first), severity (higher first), number of URLs (more first) and rule id. The order is deterministic.
 - The estimated gain of a score check is its lost points divided by its category's assessed points, times 100, times the category's share of the shown weights. It is an estimate: fixing several findings, or checks becoming assessable, moves the score differently.
-- Proposed (PRD F12). A finding's URLs are grouped by shared path pattern: the host and the first path segment, with any deeper path shown as /\*, a numeric segment as {n} and a query as ?\*. Groups are listed largest first; at most 5000 URLs of a finding, in URL order, are read for grouping, and the report says when a finding has more.
+- A finding's URLs are grouped by shared path pattern: the host and the first path segment, with any deeper path shown as /\*, a numeric segment as {n} and a query as ?\*. Groups are listed largest first; at most 5000 URLs of a finding, in URL order, are read for grouping, and the report says when a finding has more.
 
 ### Crawl configuration
 
@@ -1675,7 +1675,7 @@ Pages a crawler cannot reach through links or sitemaps are rarely fetched at all
 | Crawl file created | `{{TIME}}` |
 | Crawl started | `{{TIME}}` |
 | Crawl ended | `{{TIME}}` |
-| Rubric | `rubric version 1 (embedded), Approved by the owner, 22 Nov 2026` |
+| Rubric | `rubric version 1 (embedded)` |
 
 ### robots.txt
 

@@ -41,7 +41,7 @@ const MaxGroupURLs = 5000
 
 // GroupingText explains the path-pattern grouping of a finding's URLs.
 func GroupingText(bound int) string {
-	return fmt.Sprintf("Proposed (PRD F12). A finding's URLs are grouped by shared path pattern: the host and the first path segment, with any deeper path shown as /*, a numeric segment as {n} and a query as ?*. Groups are listed largest first; at most %d URLs of a finding, in URL order, are read for grouping, and the report says when a finding has more.", bound)
+	return fmt.Sprintf("A finding's URLs are grouped by shared path pattern: the host and the first path segment, with any deeper path shown as /*, a numeric segment as {n} and a query as ?*. Groups are listed largest first; at most %d URLs of a finding, in URL order, are read for grouping, and the report says when a finding has more.", bound)
 }
 
 // WriteMarkdown writes docs/RUBRIC.md. measured names how a rule is
@@ -49,7 +49,7 @@ func GroupingText(bound int) string {
 func (r *Rubric) WriteMarkdown(w io.Writer, measured func(string) string) error {
 	var b strings.Builder
 	b.WriteString("# AI Readiness rubric\n\nGenerated from internal/score/rubric.json by `go generate ./internal/score` (or `make rubric-doc`). Do not edit by hand.\n\n")
-	fmt.Fprintf(&b, "**Status: %s.** Rubric version %s (%s). The weights and points below were proposed by the implementation, with the rationale given for each category, and approved by the owner on 22 Nov 2026 (handoff section 4). They live in a data file, so they can change without a code change; every report records the rubric version it used.\n", r.StatusNote, r.Version, r.Date)
+	fmt.Fprintf(&b, "Rubric version %s (%s). The weights and points below have a rationale for each category. They live in a data file, so they can change without a code change; every report records the rubric version it used.\n", r.Version, r.Date)
 	b.WriteString("\n## How the score works\n\n")
 	for _, p := range r.MethodText() {
 		b.WriteString("- " + p + "\n")

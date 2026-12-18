@@ -245,7 +245,7 @@ const reportHTML = `<!DOCTYPE html>
 <thead><tr><th scope="col">URL</th><th scope="col">Source</th><th scope="col">Field</th><th scope="col">Value</th></tr></thead><tbody>
 {{range evidence .Evidence}}<tr><td><code>{{.URL}}</code></td><td>{{.Source}}</td><td>{{.Field}}</td><td><code>{{.Value}}</code></td></tr>
 {{end}}</tbody></table>{{end}}
-{{if showgroups .}}<p><strong>URLs by path pattern</strong> (Proposed): {{range $i, $g := groups .Groups}}{{if $i}}, {{end}}<code>{{$g.Pattern}}</code> ({{$g.Count}}){{end}}{{if gt (len .Groups) 10}}, {{sub (len .Groups) 10}} more patterns{{end}}{{if lt .GroupedURLs .URLCount}}; grouped from the first {{.GroupedURLs}} of {{.URLCount}} URLs{{end}}.</p>{{end}}
+{{if showgroups .}}<p><strong>URLs by path pattern</strong>: {{range $i, $g := groups .Groups}}{{if $i}}, {{end}}<code>{{$g.Pattern}}</code> ({{$g.Count}}){{end}}{{if gt (len .Groups) 10}}, {{sub (len .Groups) 10}} more patterns{{end}}{{if lt .GroupedURLs .URLCount}}; grouped from the first {{.GroupedURLs}} of {{.URLCount}} URLs{{end}}.</p>{{end}}
 </div>{{end}}
 {{end}}
 `
