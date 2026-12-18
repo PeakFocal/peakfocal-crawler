@@ -4,7 +4,9 @@ package service
 
 import (
 	"net/http"
+	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"sync/atomic"
 	"testing"
@@ -16,6 +18,7 @@ import (
 	"github.com/PeakFocal/peakfocal-crawler/internal/config"
 	"github.com/PeakFocal/peakfocal-crawler/internal/fixturesite"
 	"github.com/PeakFocal/peakfocal-crawler/internal/rules"
+	"github.com/PeakFocal/peakfocal-crawler/internal/store"
 )
 
 const fixedPage = `<!doctype html><html lang="en"><head><title>A fixed page with a proper title</title>
@@ -161,26 +164,209 @@ func TestDiffErrors(t *testing.T) {
 	assert.False(t, strings.Contains(err.Error(), "panic"))
 }
 
-func TestDiffRuleConditions(t *testing.T) {
-	for _, c := range []struct {
-		rule   string
-		cat    rules.Category
-		render bool
-		page   bool
-	}{
-		{"TITLE_MISSING", rules.CategoryOnPage, false, true},
-		{"JS_CONSOLE_ERRORS", rules.CategoryJavaScript, true, true},
-		{"AX_UNNAMED_CONTROL", rules.CategoryAIAccess, true, true},
-		{"MARKDOWN_PARITY_GAP", rules.CategoryAIAccess, false, true},
-		{"MIXED_CONTENT", rules.CategoryResponseLinks, false, true},
-		{"CLIENT_ERROR_4XX", rules.CategoryResponseLinks, false, false},
-		{"NOINDEX", rules.CategoryIndexability, false, false},
-		{"ORPHAN_PAGE", rules.CategorySitemaps, false, false},
-	} {
-		e := DiffEntry{RuleID: c.rule, Category: c.cat}
-		assert.Equal(t, c.render, needsRender(e), c.rule)
-		assert.Equal(t, c.page, pageCheck(e), c.rule)
+// TestDiffRecheckNeedsCoverCatalogue keeps recheckNeeds in step with the
+// catalogue: a rule without declared conditions would be reported as not
+// rechecked forever, and a stale entry hides a renamed rule.
+func TestDiffRecheckNeedsCoverCatalogue(t *testing.T) {
+	cat, err := rules.Default()
+	require.NoError(t, err)
+	ids := map[string]bool{}
+	for _, r := range cat.Rules() {
+		m := r.Meta()
+		ids[m.ID] = true
+		needs, ok := recheckNeeds[m.ID]
+		if !assert.True(t, ok, "%s has no recheck conditions in diff.go", m.ID) {
+			continue
+		}
+		// Rules that read the rendered page or its accessibility tree.
+		if m.Category == rules.CategoryJavaScript || strings.HasPrefix(m.ID, "AX_") {
+			assert.NotZero(t, needs&needRender, "%s reads the rendered page", m.ID)
+		}
+		// Rules that read a page's HTML.
+		switch m.Category {
+		case rules.CategoryOnPage, rules.CategoryCanonicalsIntl, rules.CategoryImages, rules.CategoryStructuredData, rules.CategoryJavaScript:
+			assert.NotZero(t, needs&needHTML, "%s reads the page's HTML", m.ID)
+		}
 	}
-	assert.True(t, needsIndexable("STRUCTURED_DATA_MISSING"))
-	assert.False(t, needsIndexable("TITLE_MISSING"))
+	for id := range recheckNeeds {
+		assert.True(t, ids[id], "recheckNeeds names %s, which is not in the catalogue", id)
+	}
+	for id, want := range map[string]recheckNeed{
+		"CONFLICTING_CANONICALS":         needHTML,
+		"CONFLICTING_ROBOTS_DIRECTIVES":  needHTML,
+		"NOINDEX":                        need200,
+		"BROKEN_INTERNAL_LINK":           needHTML,
+		"BROKEN_EXTERNAL_LINK":           needHTML | needExternal,
+		"TITLE_DUPLICATE":                needIndexable,
+		"CONTENT_DUPLICATE":              needIndexable,
+		"NOT_IN_SITEMAP":                 needSitemap | needIndexable,
+		"ORPHAN_PAGE":                    needLinkGraph,
+		"BLOCKED_BY_ROBOTS":              needRobotsObeyed,
+		"AI_BOT_BLOCKED_BY_WILDCARD":     needRobotsFile,
+		"USAGE_PREF_HEADER_UNRECOGNISED": needHTML,
+	} {
+		assert.Equal(t, want, recheckNeeds[id]&want, id)
+	}
+}
+
+// diffOne crawls the fixture site once and opens the file twice, as the
+// before and the after side, so a test can change what the after side
+// says about its crawl.
+func diffOne(t *testing.T) (l *Local, path string, site *fixturesite.Site) {
+	t.Helper()
+	hermetic(t)
+	site = fixturesite.NewServer(t, &fixturesite.Options{SlowDelay: 100 * time.Millisecond, OversizeBytes: 300 << 10, GeneratedPages: 20})
+	l = newLocal(t)
+	path = filepath.Join(t.TempDir(), "one.peakfocal")
+	id, err := l.Start(t.Context(), StartRequest{Config: goldenConfig(site), Path: path})
+	require.NoError(t, err)
+	st := waitDone(t, l, id)
+	require.Equal(t, StateComplete, st.State, st.Error)
+	require.NoError(t, l.Close(t.Context(), id))
+	return l, path, site
+}
+
+func openSide(t *testing.T, l *Local, path string) *diffFile {
+	t.Helper()
+	f, err := l.openDiffFile(t.Context(), path)
+	require.NoError(t, err)
+	t.Cleanup(func() { _ = f.st.Close() })
+	return f
+}
+
+func pairOf(t *testing.T, f *diffFile, rule string) DiffEntry {
+	t.Helper()
+	var out []DiffEntry
+	for _, e := range f.pairs {
+		if e.RuleID == rule {
+			out = append(out, e)
+		}
+	}
+	require.NotEmpty(t, out, "the fixture crawl has a %s finding", rule)
+	slices.SortFunc(out, func(a, b DiffEntry) int { return strings.Compare(a.URL, b.URL) })
+	return out[0]
+}
+
+// TestDiffNotRechecked covers each way the after crawl can miss a check:
+// a missing pair is then not rechecked, never resolved.
+func TestDiffNotRechecked(t *testing.T) {
+	l, path, site := diffOne(t)
+	ctx := t.Context()
+	before := openSide(t, l, path)
+
+	// A file against itself: every pair's conditions hold, so the table
+	// is no stricter than the rules it mirrors.
+	self := openSide(t, l, path)
+	for _, e := range before.pairs {
+		if e.RuleID == "BLOCKED_BY_ROBOTS" {
+			// Fires on URLs the crawl did not fetch: in a real diff its
+			// pair is either still there or the URL was fetched.
+			continue
+		}
+		reason, err := self.rechecked(ctx, before, e)
+		require.NoError(t, err)
+		assert.Empty(t, reason, "%s on %s", e.RuleID, e.URL)
+	}
+
+	reason := func(mutate func(*diffFile), e DiffEntry) string {
+		t.Helper()
+		after := openSide(t, l, path)
+		if mutate != nil {
+			mutate(after)
+		}
+		r, err := after.rechecked(ctx, before, e)
+		require.NoError(t, err)
+		return r
+	}
+	none := int64(0)
+	home := site.URL + "/"
+	for _, c := range []struct {
+		name   string
+		rule   string
+		mutate func(*diffFile)
+		want   string
+	}{
+		{"an interrupted re-run cleared the findings", "TITLE_TOO_LONG", func(f *diffFile) { f.rulesIncomplete = true }, "interrupted"},
+		{"the rule turned off", "TITLE_TOO_LONG", func(f *diffFile) { f.cfg.Rules.Disabled = []string{"TITLE_TOO_LONG"} }, "turned off"},
+		{"another threshold", "TITLE_TOO_LONG", func(f *diffFile) {
+			f.cfg.Rules.Thresholds = map[string]float64{"TITLE_TOO_LONG.max_chars": 600}
+		}, "another threshold (max_chars = 600"},
+		{"robots.txt ignored", "BLOCKED_BY_ROBOTS", func(f *diffFile) { f.cfg.Robots = config.RobotsIgnoreReport }, "ignored robots.txt"},
+		{"list mode counts no inlinks", "ORPHAN_PAGE", func(f *diffFile) { f.cfg.Mode = config.ModeList }, "list of URLs"},
+		{"no sitemap read", "NOT_IN_SITEMAP", func(f *diffFile) { f.sitemapURLs = &none }, "no sitemap URLs"},
+		{"no sitemap read (listed URL)", "SITEMAP_NON_200", func(f *diffFile) { f.sitemapURLs = &none }, "no sitemap URLs"},
+		{"robots.txt not read", "AI_SEARCH_BLOCKED_TRAINING_ALLOWED", func(f *diffFile) { f.robotsFiles = map[string]string{} }, "robots.txt of this origin"},
+		{"robots.txt unreachable", "AI_SEARCH_BLOCKED_TRAINING_ALLOWED", func(f *diffFile) {
+			f.robotsFiles = map[string]string{originOf(site.URL): "unreachable"}
+		}, "robots.txt of this origin"},
+		{"llms.txt not answered", "LLMS_TXT_LINK_ERROR", func(f *diffFile) { f.llmsFiles = map[string]bool{} }, "llms.txt of this origin"},
+		{"llms.txt off", "LLMS_TXT_LINK_ERROR", func(f *diffFile) { f.cfg.Agent.LLMsTxt = false }, "did not check llms.txt"},
+		{"external links off", "BROKEN_EXTERNAL_LINK", func(f *diffFile) { f.cfg.Filters.CheckExternal = false }, "external links"},
+		{"Markdown probe off", "MARKDOWN_NO_VARY", func(f *diffFile) { f.cfg.Agent.MarkdownProbe = false }, "probe for Markdown"},
+		{"an incomplete crawl runs no site checks", "TITLE_DUPLICATE", func(f *diffFile) { f.complete = false }, "not complete"},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			e := pairOf(t, before, c.rule)
+			if c.rule == "BLOCKED_BY_ROBOTS" {
+				e.URL = home // its own URLs were not fetched; take one that was
+			}
+			assert.Empty(t, reason(nil, e), "unchanged, the after side rechecked it")
+			assert.Contains(t, reason(c.mutate, e), c.want)
+		})
+	}
+
+	// Conditions on the URL as the after crawl saw it, with entries made
+	// up for URLs whose answer does not let the rule run.
+	missing := pairOf(t, before, "CLIENT_ERROR_4XX").URL
+	for _, c := range []struct {
+		rule, url, want string
+	}{
+		{"CONFLICTING_CANONICALS", missing, "did not answer 2xx with HTML (status 4"},
+		{"CONFLICTING_ROBOTS_DIRECTIVES", missing, "did not answer 2xx with HTML"},
+		{"USAGE_PREF_HEADER_UNRECOGNISED", missing, "did not answer 2xx with HTML"},
+		{"BROKEN_INTERNAL_LINK", missing, "did not answer 2xx with HTML"},
+		{"NOINDEX", missing, "did not answer 200 (status 4"},
+		{"TITLE_CHANGED_BY_JS", home, "did not render"},
+		{"AX_UNNAMED_CONTROL", home, "did not render"},
+		{"TITLE_MISSING", site.URL + "/never-linked", "did not reach this URL"},
+		{"NOT_A_RULE", home, "cannot tell"},
+	} {
+		got := reason(nil, DiffEntry{RuleID: c.rule, URL: c.url})
+		assert.Contains(t, got, c.want, "%s on %s", c.rule, c.url)
+	}
+	// And the negative: a rule with no page condition on a page that now
+	// answers is rechecked.
+	assert.Empty(t, reason(nil, DiffEntry{RuleID: "CLIENT_ERROR_4XX", URL: home}))
+	assert.Empty(t, reason(nil, DiffEntry{RuleID: "TITLE_MISSING", URL: home}))
+}
+
+// TestDiffInterruptedRerun runs the whole diff against an after file
+// whose re-run of the rules was interrupted after it cleared the
+// findings: nothing is resolved.
+func TestDiffInterruptedRerun(t *testing.T) {
+	l, before, _ := diffOne(t)
+	ctx := t.Context()
+	raw, err := os.ReadFile(before)
+	require.NoError(t, err)
+	after := filepath.Join(t.TempDir(), "after.peakfocal")
+	require.NoError(t, os.WriteFile(after, raw, 0o600))
+	id, err := l.Open(ctx, after, OpenReadWrite)
+	require.NoError(t, err)
+	h, err := l.get(id)
+	require.NoError(t, err)
+	require.NoError(t, h.w.Exec(ctx, store.SetMeta{Key: store.MetaRulesState, Value: "running"}))
+	require.NoError(t, h.w.Exec(ctx, store.ClearFindings{All: true}))
+	require.NoError(t, l.Close(ctx, id))
+
+	res, err := l.Diff(ctx, DiffRequest{Before: before, After: after})
+	require.NoError(t, err)
+	assert.Zero(t, res.After.Pairs)
+	assert.Empty(t, res.Resolved, "cleared findings are not fixes")
+	assert.Empty(t, res.New)
+	require.NotEmpty(t, res.NotRechecked)
+	assert.Equal(t, res.Before.Pairs, len(res.NotRechecked))
+	for _, e := range res.NotRechecked {
+		assert.Contains(t, e.Reason, "re-run of the rules in the after file was interrupted")
+	}
+	assert.Contains(t, strings.Join(res.Notes, " "), "not a complete crawl")
 }

@@ -143,6 +143,21 @@ func TestParams(t *testing.T) {
 	require.Empty(t, c.Params("NOPE", nil))
 }
 
+func TestThresholdText(t *testing.T) {
+	m := goodMeta("B_RULE")
+	m.Thresholds = nil
+	c, err := NewCatalogue(fakeRule{goodMeta("A_RULE")}, fakeRule{m})
+	require.NoError(t, err)
+	require.Equal(t, "max_chars = 60 characters", c.ThresholdText("A_RULE", nil))
+	require.Equal(t, "max_chars = 70 characters", c.ThresholdText("A_RULE", map[string]float64{"A_RULE.max_chars": 70}))
+	require.Empty(t, c.ThresholdText("B_RULE", nil), "a rule without thresholds")
+	require.Empty(t, c.ThresholdText("NOPE", nil))
+	// The same text a finding of the rule records.
+	f := Build(goodMeta("A_RULE"), c.Params("A_RULE", nil), []Hit{{URL: "http://h/", Observed: "o",
+		Evidence: []Evidence{{URL: "http://h/", Source: EvidenceRaw, Value: "v"}}}})
+	require.Equal(t, f.Rule.Threshold, c.ThresholdText("A_RULE", nil))
+}
+
 func TestBuildIsDeterministic(t *testing.T) {
 	m := goodMeta("A_RULE")
 	var hits []Hit

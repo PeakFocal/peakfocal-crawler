@@ -215,6 +215,17 @@ func (c *Catalogue) Get(id string) (Rule, bool) {
 	return r, ok
 }
 
+// ThresholdText states a rule's thresholds with overrides applied, as a
+// finding records them (RuleRef.Threshold); "" for a rule without
+// thresholds or an unknown id.
+func (c *Catalogue) ThresholdText(id string, overrides map[string]float64) string {
+	r, ok := c.byID[id]
+	if !ok {
+		return ""
+	}
+	return thresholdText(r.Meta(), c.Params(id, overrides))
+}
+
 // Params returns a rule's thresholds with overrides applied. Overrides
 // are keyed "RULE_ID.threshold_name" (config.RulesConfig.Thresholds).
 func (c *Catalogue) Params(id string, overrides map[string]float64) Params {
