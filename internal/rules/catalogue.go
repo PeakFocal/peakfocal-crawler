@@ -26,7 +26,7 @@ import (
 
 // RationaleCheckedOn is the date every rationale link was last fetched
 // and returned HTTP 200 (a one-off check, never run by the tests).
-const RationaleCheckedOn = "2026-11-22"
+const RationaleCheckedOn = "2026-12-18"
 
 // Rationale links, each fetched on RationaleCheckedOn.
 var (
@@ -74,6 +74,14 @@ var (
 		URL: "https://developers.google.com/search/docs/crawling-indexing/sitemaps/overview"}
 	linkSitemapsProtocol = Link{Title: "sitemaps.org: Sitemaps XML format",
 		URL: "https://www.sitemaps.org/protocol.html"}
+	linkHTMLTitle = Link{Title: "WHATWG HTML Standard: The title element",
+		URL: "https://html.spec.whatwg.org/multipage/semantics.html#the-title-element"}
+	linkHTMLMetaNames = Link{Title: "WHATWG HTML Standard: Standard metadata names (description)",
+		URL: "https://html.spec.whatwg.org/multipage/semantics.html#standard-metadata-names"}
+	linkRedirects = Link{Title: "Google Search Central: Redirects and Google Search",
+		URL: "https://developers.google.com/search/docs/crawling-indexing/301-redirects"}
+	linkRobotsSpec = Link{Title: "Google Crawling Infrastructure: How Google interprets the robots.txt specification",
+		URL: "https://developers.google.com/crawling/docs/robots-txt/robots-txt-spec"}
 	linkJSBasics = Link{Title: "Google Search Central: Understand the JavaScript SEO basics",
 		URL: "https://developers.google.com/search/docs/crawling-indexing/javascript/javascript-seo-basics"}
 	linkFixJS = Link{Title: "Google Search Central: Fix Search-related JavaScript problems",
@@ -131,7 +139,8 @@ func verifiedLinks() []Link {
 		linkOpenAIBots, linkAnthropicBots, linkGoogleCrawlers, linkContentSignals, linkAIPrefAttach, linkAIPrefVocab, linkLLMsTxt,
 		linkRFC9110Vary, linkRFC9110Negotiation, linkRFC9111Vary, linkHTMLAlternate, linkWCAGNameRoleValue, linkWCAGLabels,
 		linkWCAGKeyboard,
-		linkMixedContent, linkWebDevMixed, linkWCAGLanguage}
+		linkMixedContent, linkWebDevMixed, linkWCAGLanguage,
+		linkHTMLTitle, linkHTMLMetaNames, linkRedirects, linkRobotsSpec}
 }
 
 func links(l ...Link) []Link { return l }
@@ -143,8 +152,8 @@ func Default() (*Catalogue, error) {
 
 // catalogue declares every rule. Phase 2 shipped 43, Phase 3 added 15 AI
 // access rules and Phase 4 adds MIXED_CONTENT, HTML_LANG_MISSING and
-// STRUCTURED_DATA_MISSING (61).
-func catalogue() []Rule {
+// STRUCTURED_DATA_MISSING (61); v0.2.0 adds 24 (85, catalogue_v02.go).
+func catalogueV01() []Rule {
 	return []Rule{
 		// Response and links.
 		site(Meta{ID: "BROKEN_INTERNAL_LINK", Title: "Page links to an internal URL that answers with an error",
@@ -541,6 +550,10 @@ func catalogue() []Rule {
 	}
 }
 
+// catalogue returns the v0.1.0 rules followed by the v0.2.0 rules
+// (catalogue_v02.go).
+func catalogue() []Rule { return append(catalogueV01(), catalogueV02()...) }
+
 // rulePriorities grades every rule's effort to fix and impact (Phase 4).
 // Effort: low is a template, header, configuration or single-line change;
 // medium is content or several templates; high is server, rendering or
@@ -581,6 +594,14 @@ func rulePriorities() map[string][2]Level {
 		"LLMS_TXT_MALFORMED": {l, l}, "LLMS_TXT_LINK_ERROR": {l, l}, "LLMS_TXT_LINK_NOT_INDEXABLE": {l, l},
 		"MARKDOWN_NO_VARY": {l, m}, "MARKDOWN_ALTERNATE_BROKEN": {l, m}, "MARKDOWN_PARITY_GAP": {m, m},
 		"AX_UNNAMED_CONTROL": {l, m}, "AX_UNLABELLED_FIELD": {l, m}, "AX_CLICK_NON_INTERACTIVE": {m, l},
+		// v0.2.0.
+		"TITLE_MULTIPLE": {l, l}, "DESCRIPTION_MULTIPLE": {l, l}, "HEADING_LEVEL_SKIPPED": {l, l}, "NEAR_DUPLICATE": {m, m},
+		"CANONICAL_MISSING": {l, m}, "CANONICAL_OUTSIDE_HEAD": {l, m}, "CANONICAL_HTTPS_TO_HTTP": {l, m}, "CANONICAL_TO_NONINDEXABLE": {l, m},
+		"NOFOLLOW": {l, m}, "SNIPPET_RESTRICTED": {l, l}, "PAGE_EXPIRY": {l, l}, "NOIMAGEINDEX": {l, l}, "NOTRANSLATE": {l, l},
+		"META_REFRESH_REDIRECT": {l, m}, "INTERNAL_LINK_TO_REDIRECT": {l, l}, "HREFLANG_NO_XDEFAULT": {l, l},
+		"ROBOTS_TXT_UNREACHABLE": {h, h}, "ROBOTS_TXT_SYNTAX": {l, m},
+		"SITEMAP_INVALID": {l, m}, "SITEMAP_EMPTY": {l, m}, "SITEMAP_NOT_IN_ROBOTS": {l, l}, "SITEMAP_HTTP_URLS": {l, m},
+		"SITEMAP_LASTMOD_INVALID": {l, l}, "SITEMAP_TOO_MANY_URLS": {l, m},
 	}
 }
 

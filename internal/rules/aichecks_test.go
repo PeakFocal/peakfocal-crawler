@@ -19,12 +19,14 @@ import (
 func allPageCases() map[string][]pageCase {
 	out := pageCases()
 	maps.Copy(out, aiPageCases())
+	maps.Copy(out, v02PageCases())
 	return out
 }
 
 func allSiteCases() map[string][]siteCase {
 	out := siteCases()
 	maps.Copy(out, aiSiteCases())
+	maps.Copy(out, v02SiteCases())
 	return out
 }
 
@@ -42,7 +44,7 @@ func (d fakeData) EachLLMsLink(_ context.Context, fn func(store.LLMsLinkFact) er
 	return each(d.llmsLinks, fn)
 }
 func (d fakeData) RootPage(_ context.Context, origin, _ string) (int64, string, bool, error) {
-	if origin == "http://h.test" {
+	if origin == "http://h.test" || origin == "https://h.test" {
 		return 1, u(0), true, nil
 	}
 	return 0, "", false, nil
