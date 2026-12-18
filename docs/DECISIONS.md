@@ -417,7 +417,7 @@ Phase 4 is split in two: this part builds the rules to about 60, the AI Readines
   - A pattern depends on one URL only, never on the other URLs, so any subset of a finding's URLs gives the same patterns, whether the 5,000 the report reads or the window the screen pages through.
   - Scheme and host stay as they are.
   - The first path segment stays, or becomes `{n}` when it is all digits, and any deeper path becomes `/*`.
-  - New: a path of one segment that is slug-like also becomes `/*`. Slug-like means, after a file extension is set aside, words joined by `-` or `_`, letters mixed with digits, or percent-encoded characters. So posts at the site root (`/my-first-post`) share a pattern, and a plain page name (`/about`, `/robots.txt`) keeps its own.
+  - New: a path of one segment that is slug-like also becomes `/*`. Slug-like means, after a file extension is set aside, words joined by `-` or `_`, any digit (`/item42`, `/12.html`), or percent-encoded characters. So posts at the site root (`/my-first-post`) and numbered files share a pattern, and a plain page name (`/about`, `/robots.txt`) keeps its own.
   - A trailing slash stays on a path that is not collapsed, and a query adds `?*`.
   - This is the tool's rule, not a standard. Deeper paths already collapsed, so `/blog/*` and `/products/*` are unchanged. The golden reports changed only for `/does-not-exist` and `/caf%C3%A9`, which are now `/*`.
 - **Placement (own choice, for review).** The list sits in the finding's explanation, after Sources and before Examples, under the heading "URLs by path pattern". It is built from the classes of the Sources list and adds no new interaction or visual element. It is shown only when the patterns cover more than one URL, as in the report.

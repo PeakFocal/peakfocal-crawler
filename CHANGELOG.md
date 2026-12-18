@@ -11,7 +11,7 @@ All notable changes to this project are recorded here. The format follows [Keep 
 
 ### Changed
 
-- Path patterns: a one-segment path that reads as a slug (words joined by hyphens or underscores, letters mixed with digits, or encoded characters) now groups as `/*`, so posts at the site root share a pattern; a plain page name such as `/about` keeps its own.
+- Path patterns: a one-segment path that reads as a slug (words joined by hyphens or underscores, any digit, or encoded characters) now groups as `/*`, so posts at the site root share a pattern; a plain page name such as `/about` keeps its own.
 
 ## [0.2.0] - 2026-12-20
 

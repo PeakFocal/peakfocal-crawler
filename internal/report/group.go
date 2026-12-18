@@ -40,10 +40,10 @@ func GroupURLs(urls []string) []Group {
 //   - the first path segment kept, or {n} when it is all digits;
 //   - any deeper path collapsed to /* (/blog/a/b is /blog/*);
 //   - a path of one segment that is slug-like collapsed to /* as well
-//     (/my-first-post and /contact-us/ are /*), while a plain word stays
-//     (/about); slug-like means, once a file extension is set aside,
-//     words joined by "-" or "_", letters mixed with digits, or
-//     percent-encoded characters;
+//     (/my-first-post, /contact-us/ and /12.html are /*), while a plain
+//     word stays (/about); slug-like means, once a file extension is set
+//     aside, words joined by "-" or "_", any digit (/item42, /12.html),
+//     or percent-encoded characters;
 //   - a trailing slash kept on a path that is not collapsed (/shop/);
 //   - ?* added when the URL has a query.
 //
@@ -101,7 +101,7 @@ func slugLike(seg string) bool {
 	if strings.Contains(seg, "%") {
 		return true
 	}
-	var letters, digits, inWord bool
+	var digits, inWord bool
 	words := 0
 	for _, r := range seg {
 		switch {
@@ -110,13 +110,11 @@ func slugLike(seg string) bool {
 			continue
 		case r >= '0' && r <= '9':
 			digits = true
-		case (r >= 'a' && r <= 'z') || (r >= 'A' && r <= 'Z'):
-			letters = true
 		}
 		if !inWord {
 			words++
 			inWord = true
 		}
 	}
-	return words > 1 || (letters && digits)
+	return words > 1 || digits
 }
