@@ -125,7 +125,7 @@ type Rubric struct {
 	Version    string `json:"version"`
 	Date       string `json:"date"`
 	Status     string `json:"status"`
-	StatusNote string `json:"status_note"`
+	StatusNote string `json:"status_note,omitempty"`
 	// MinCoverage is the lowest weighted share of rubric points that must
 	// be assessed for the overall score to be shown; MinCategoryCoverage
 	// the same for one category.

@@ -81,7 +81,6 @@ func TestDiff(t *testing.T) {
 	l := newLocal(t)
 	res, err := l.Diff(t.Context(), DiffRequest{Before: before, After: after})
 	require.NoError(t, err)
-	assert.Equal(t, DiffStatus, res.Status)
 	noTitle, longTitle := site.URL+"/onpage/no-title", site.URL+"/onpage/long-title"
 
 	assert.True(t, has(res.Resolved, "TITLE_MISSING", noTitle), "a fixed page resolves its finding")
@@ -137,7 +136,7 @@ func TestDiff(t *testing.T) {
 	assert.True(t, has(rev.New, "TITLE_MISSING", noTitle))
 
 	md := DiffMarkdown(res)
-	for _, s := range []string{"# Findings diff", "proposed (PRD F11)", "## New (", "## Resolved (", "## Not rechecked (", "## Unchanged (",
+	for _, s := range []string{"# Findings diff", "## New (", "## Resolved (", "## Not rechecked (", "## Unchanged (",
 		"Why not rechecked", "`" + noTitle + "`"} {
 		assert.Contains(t, md, s)
 	}

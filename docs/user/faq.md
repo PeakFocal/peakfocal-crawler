@@ -27,13 +27,13 @@ Only crawl sites you are allowed to crawl.
 
 ## What does it not do?
 
-Version 0.1.0 does not do custom extraction, structured-data validation against schema.org or search engine requirements, log file analysis, Search Console or analytics integrations, scheduled crawls, full crawl-to-crawl comparison (only the proposed findings diff), general accessibility, security-header or performance audits, forms-based logins, or anything that writes to a website. It does not measure AI search visibility or citations. The full list of non-goals is in the PRD (`docs/PRD.md`, section 10), and the [feature matrix](../FEATURE_MATRIX.md) lists what is built and tested.
+Version 0.1.0 does not do custom extraction, structured-data validation against schema.org or search engine requirements, log file analysis, Search Console or analytics integrations, scheduled crawls, full crawl-to-crawl comparison (only the findings diff), general accessibility, security-header or performance audits, forms-based logins, or anything that writes to a website. It does not measure AI search visibility or citations. The full list of non-goals is in the PRD (`docs/PRD.md`, section 10), and the [feature matrix](../FEATURE_MATRIX.md) lists what is built and tested.
 
 ## Limits worth knowing
 
 - Rendering needs Chrome, Chromium or Edge, or the downloaded `chrome-headless-shell`; Linux on arm64 has no published `chrome-headless-shell`, so install Chromium there.
 - Token counts are estimates, labelled as such.
-- The AI Readiness rubric's weights were approved by the owner on 22 Nov 2026 (rubric version 1).
+- The AI Readiness rubric is version 1.
 - The desktop builds for macOS and Windows are unsigned until certificates exist (see [install](install.md)).
 - The Linux AppImage is about 113 MB because it carries GTK and WebKitGTK; the `.deb` and `.rpm` are about 11 MB.
 

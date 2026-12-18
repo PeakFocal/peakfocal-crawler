@@ -176,7 +176,6 @@ func TestDiffCommand(t *testing.T) {
 	var res service.DiffResult
 	require.NoError(t, json.Unmarshal([]byte(out), &res), out)
 	assert.Positive(t, res.Counts.New)
-	assert.Equal(t, service.DiffStatus, res.Status)
 	code, out3, _ := runCLI(t, "diff", before, after, "--format", "json")
 	require.Equal(t, exitOK, code)
 	assert.Equal(t, out, out3)

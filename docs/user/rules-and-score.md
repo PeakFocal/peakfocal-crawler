@@ -14,7 +14,7 @@ The full catalogue, generated from the code, with each rule's severity, category
 
 `peakfocal report` computes a 0 to 100 score in four categories: AI crawler access, content extractability, structured data and internal discoverability. Only deterministic findings count. A check that could not run (for example rendering checks in a crawl without rendering) is listed as not assessed rather than passed or failed. Two reports from one crawl file give the same score.
 
-The weights and the reasoning behind them are in the rubric: [docs/RUBRIC.md](../RUBRIC.md). They are proposed and await the owner's approval; `--rubric file.json` scores with your own rubric.
+The weights and the reasoning behind them are in the rubric: [docs/RUBRIC.md](../RUBRIC.md). `--rubric file.json` scores with your own rubric.
 
 What the score is not: it is this tool's own diagnostic framework. It does not predict search rankings, AI citations or whether any AI system will use a site.
 

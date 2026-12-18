@@ -7,6 +7,7 @@ import (
 	"flag"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -287,5 +288,5 @@ func TestRubricDoc(t *testing.T) {
 	have, err := os.ReadFile(path)
 	require.NoError(t, err)
 	require.Equal(t, string(have), b.String(), "docs/RUBRIC.md is stale; run go generate ./internal/score")
-	assert.Contains(t, b.String(), "Approved by the owner, 22 Nov 2026")
+	assert.NotContains(t, strings.ToLower(b.String()), "approved by the owner")
 }

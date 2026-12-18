@@ -58,7 +58,7 @@ func newReportCmd(opts *globalOptions) *cobra.Command {
 		Short: "Write the crawl report of a crawl file: overview and AI Readiness Audit (Markdown and HTML)",
 		Long: "Compute the AI Readiness score of a crawl file and write the crawl report (an overview of the crawl,\n" +
 			"then the AI Readiness Audit) as Markdown, as one self-contained HTML file, or both. The score uses deterministic findings only; checks that could\n" +
-			"not run are listed as not assessed. The rubric was approved by the owner (docs/RUBRIC.md).\n" +
+			"not run are listed as not assessed.\n" +
 			"The same file gives the same report; --generated-at (or SOURCE_DATE_EPOCH) fixes the one timestamp\n" +
 			"that is not read from the file. --json prints the score summary and the files written.\n" +
 			"--include-assessments adds the inferred (LLM) assessments stored by 'assess' to section 6, with the page\n" +
@@ -95,8 +95,8 @@ func newReportCmd(opts *globalOptions) *cobra.Command {
 			if res.Score.Score != nil {
 				sc = strconv.Itoa(*res.Score.Score) + "/100"
 			}
-			_, _ = fmt.Fprintf(out, "AI Readiness score: %s (coverage %.0f%%, rubric version %s, %s)\n", sc, res.Score.Coverage*100,
-				res.Score.RubricVersion, res.Score.RubricStatus)
+			_, _ = fmt.Fprintf(out, "AI Readiness score: %s (coverage %.0f%%, rubric version %s)\n", sc, res.Score.Coverage*100,
+				res.Score.RubricVersion)
 			for _, c := range res.Score.Categories {
 				cs := "not shown"
 				if c.Score != nil {

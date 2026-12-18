@@ -73,7 +73,8 @@ describe("report preview", () => {
     // Nothing of the report is in the app's own page.
     noMarkup(container);
     expect(container.querySelector("h1")).toBeNull();
-    expect(screen.getByText(/Approved by the owner, 22 Nov 2026/)).toBeTruthy();
+    expect(screen.getByText("Rubric 0.1")).toBeTruthy();
+    expect(screen.queryByText(/approved by the owner/i)).toBeNull();
     // The Markdown and the source are text.
     fireEvent.click(screen.getByRole("button", { name: "HTML source" }));
     expect(container.querySelector("iframe")).toBeNull();

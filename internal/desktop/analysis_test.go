@@ -146,7 +146,7 @@ func TestAnalysisScreensOnTheFixtureSite(t *testing.T) {
 	require.NoError(t, err)
 	assert.Contains(t, rep.HTML, "<html")
 	assert.Contains(t, rep.Markdown, "# ")
-	assert.Contains(t, rep.Markdown, "Proposed", "the rubric is labelled as proposed")
+	assert.NotContains(t, rep.Markdown, "Proposed", "no process labels in the report")
 	assert.False(t, rep.Assessments.Stored)
 	assert.False(t, rep.IncludedAssessments)
 

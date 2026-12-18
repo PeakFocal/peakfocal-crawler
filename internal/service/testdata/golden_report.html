@@ -96,7 +96,7 @@ nav ol{columns:2}
 <div class="score" role="group" aria-label="AI Readiness score">
 <div class="value">75<span class="note"> / 100</span></div>
 <div class="bar" aria-hidden="true"><span style="width:75%"></span></div>
-<div>AI Readiness score<br><span class="note">Coverage 81%; rubric version 1 (embedded), Approved by the owner, 22 Nov 2026</span></div>
+<div>AI Readiness score<br><span class="note">Coverage 81%; rubric version 1 (embedded)</span></div>
 </div>
 <p>This crawl fetched 158 internal URLs, 132 of them HTML pages that answered successfully. It produced 43 findings: 5 errors, 19 warnings and 19 notices.</p>
 <p>The AI Readiness score summarises four areas: whether AI crawlers may fetch the site, whether its content can be extracted as text, whether it carries structured data, and whether its pages can be found through internal links and sitemaps. 20 technical findings (titles, descriptions, images, hreflang and similar) are counted beside the score and do not change it.</p>
@@ -243,7 +243,7 @@ nav ol{columns:2}
 <tr><td><code>{{BASE}}/links/broken</code></td><td>raw</td><td>link</td><td><code>{{BASE}}/status/500 (500)</code></td></tr>
 <tr><td><code>{{BASE}}/links/broken</code></td><td>raw</td><td>link</td><td><code>{{BASE}}/does-not-exist (404)</code></td></tr>
 </tbody></table>
-<p><strong>URLs by path pattern</strong> (Proposed): <code>{{BASE}}/</code> (1), <code>{{BASE}}/links/*</code> (1).</p>
+<p><strong>URLs by path pattern</strong>: <code>{{BASE}}/</code> (1), <code>{{BASE}}/links/*</code> (1).</p>
 </div>
 <div class="finding sev-error">
 <h4 id="rule-CLIENT_ERROR_4XX">CLIENT_ERROR_4XX: Internal URL answers with a 4xx client error</h4>
@@ -267,7 +267,7 @@ nav ol{columns:2}
 <tr><td><code>{{BASE}}/status/404</code></td><td>response</td><td>status</td><td><code>404</code></td></tr>
 <tr><td><code>{{BASE}}/status/410</code></td><td>response</td><td>status</td><td><code>410</code></td></tr>
 </tbody></table>
-<p><strong>URLs by path pattern</strong> (Proposed): <code>{{BASE}}/status/*</code> (2), <code>{{BASE}}/does-not-exist</code> (1).</p>
+<p><strong>URLs by path pattern</strong>: <code>{{BASE}}/status/*</code> (2), <code>{{BASE}}/does-not-exist</code> (1).</p>
 </div>
 <div class="finding sev-error">
 <h4 id="rule-REDIRECT_LOOP">REDIRECT_LOOP: Internal URL is caught in a redirect loop</h4>
@@ -291,7 +291,7 @@ nav ol{columns:2}
 <tr><td><code>{{BASE}}/redirect/loop-b</code></td><td>response</td><td>redirect_path</td><td><code>{{BASE}}/redirect/loop-b -&gt; {{BASE}}/redirect/loop-a -&gt; {{BASE}}/redirect/loop-b</code></td></tr>
 <tr><td><code>{{BASE}}/redirect/self</code></td><td>response</td><td>redirect_path</td><td><code>{{BASE}}/redirect/self -&gt; {{BASE}}/redirect/self</code></td></tr>
 </tbody></table>
-<p><strong>URLs by path pattern</strong> (Proposed): <code>{{BASE}}/redirect/*</code> (3).</p>
+<p><strong>URLs by path pattern</strong>: <code>{{BASE}}/redirect/*</code> (3).</p>
 </div>
 <div class="finding sev-error">
 <h4 id="rule-REDIRECT_TO_ERROR">REDIRECT_TO_ERROR: Internal URL redirects to a URL that does not answer 2xx</h4>
@@ -315,7 +315,7 @@ nav ol{columns:2}
 <tr><td><code>{{BASE}}/redirect/to-404</code></td><td>response</td><td>redirect</td><td><code>{{BASE}}/status/404 answers 404</code></td></tr>
 <tr><td><code>{{BASE}}/redirect/too-many</code></td><td>response</td><td>redirect</td><td><code>the redirect fails: too many redirects</code></td></tr>
 </tbody></table>
-<p><strong>URLs by path pattern</strong> (Proposed): <code>{{BASE}}/redirect/*</code> (3).</p>
+<p><strong>URLs by path pattern</strong>: <code>{{BASE}}/redirect/*</code> (3).</p>
 </div>
 <div class="finding sev-error">
 <h4 id="rule-SERVER_ERROR_5XX">SERVER_ERROR_5XX: Internal URL answers with a 5xx server error or 429</h4>
@@ -340,7 +340,7 @@ nav ol{columns:2}
 <tr><td><code>{{BASE}}/status/500</code></td><td>response</td><td>status</td><td><code>500</code></td></tr>
 <tr><td><code>{{BASE}}/status/503</code></td><td>response</td><td>status</td><td><code>503</code></td></tr>
 </tbody></table>
-<p><strong>URLs by path pattern</strong> (Proposed): <code>{{BASE}}/ratelimit/*</code> (2), <code>{{BASE}}/status/*</code> (2).</p>
+<p><strong>URLs by path pattern</strong>: <code>{{BASE}}/ratelimit/*</code> (2), <code>{{BASE}}/status/*</code> (2).</p>
 </div>
 <div class="finding sev-warning">
 <h4 id="rule-BROKEN_EXTERNAL_LINK">BROKEN_EXTERNAL_LINK: Page links to an external URL that answers with an error</h4>
@@ -392,7 +392,7 @@ nav ol{columns:2}
 <tr><td><code>{{BASE}}/redirect/too-many</code></td><td>response</td><td>redirect_hops</td><td><code>11</code></td></tr>
 <tr><td><code>{{BASE}}/redirect/too-many</code></td><td>response</td><td>final_url</td><td><code>{{BASE}}/redirect/hop/11</code></td></tr>
 </tbody></table>
-<p><strong>URLs by path pattern</strong> (Proposed): <code>{{BASE}}/redirect/*</code> (4).</p>
+<p><strong>URLs by path pattern</strong>: <code>{{BASE}}/redirect/*</code> (4).</p>
 </div>
 <h3>Indexability</h3>
 <div class="finding sev-warning">
@@ -416,7 +416,7 @@ nav ol{columns:2}
 <tr><td><code>{{BASE}}/canonical/to-404</code></td><td>raw</td><td>canonical</td><td><code>{{BASE}}/status/404 (answers 404)</code></td></tr>
 <tr><td><code>{{BASE}}/canonical/to-redirect</code></td><td>raw</td><td>canonical</td><td><code>{{BASE}}/redirect/301 (answers 301)</code></td></tr>
 </tbody></table>
-<p><strong>URLs by path pattern</strong> (Proposed): <code>{{BASE}}/canonical/*</code> (2).</p>
+<p><strong>URLs by path pattern</strong>: <code>{{BASE}}/canonical/*</code> (2).</p>
 </div>
 <div class="finding sev-warning">
 <h4 id="rule-CONFLICTING_CANONICALS">CONFLICTING_CANONICALS: Page names more than one canonical URL</h4>
@@ -441,7 +441,7 @@ nav ol{columns:2}
 <tr><td><code>{{BASE}}/canonical/multiple</code></td><td>raw</td><td>canonical</td><td><code>{{BASE}}/canonical/target</code></td></tr>
 <tr><td><code>{{BASE}}/canonical/multiple</code></td><td>raw</td><td>canonical</td><td><code>{{BASE}}/canonical/self</code></td></tr>
 </tbody></table>
-<p><strong>URLs by path pattern</strong> (Proposed): <code>{{BASE}}/canonical/*</code> (2).</p>
+<p><strong>URLs by path pattern</strong>: <code>{{BASE}}/canonical/*</code> (2).</p>
 </div>
 <div class="finding sev-notice">
 <h4 id="rule-BLOCKED_BY_ROBOTS">BLOCKED_BY_ROBOTS: Internal URL is disallowed by robots.txt</h4>
@@ -467,7 +467,7 @@ nav ol{columns:2}
 <tr><td><code>{{BASE}}/noindex/pdf.pdf</code></td><td>robots</td><td>robots_line</td><td><code>line 15: Disallow: /*.pdf$</code></td></tr>
 <tr><td><code>{{BASE}}/private/secret</code></td><td>robots</td><td>robots_line</td><td><code>line 12: Disallow: /private/</code></td></tr>
 </tbody></table>
-<p><strong>URLs by path pattern</strong> (Proposed): <code>{{BASE}}/blocked-for-us/*</code> (1), <code>{{BASE}}/blog/*</code> (1), <code>{{BASE}}/files/*</code> (1), <code>{{BASE}}/noindex/*</code> (1), <code>{{BASE}}/private/*</code> (1), <code>{{BASE}}/search?*</code> (1).</p>
+<p><strong>URLs by path pattern</strong>: <code>{{BASE}}/blocked-for-us/*</code> (1), <code>{{BASE}}/blog/*</code> (1), <code>{{BASE}}/files/*</code> (1), <code>{{BASE}}/noindex/*</code> (1), <code>{{BASE}}/private/*</code> (1), <code>{{BASE}}/search?*</code> (1).</p>
 </div>
 <div class="finding sev-notice">
 <h4 id="rule-CANONICALISED">CANONICALISED: Page names another URL as canonical</h4>
@@ -493,7 +493,7 @@ nav ol{columns:2}
 <tr><td><code>{{BASE}}/canonical/header</code></td><td>header</td><td>canonical</td><td><code>{{BASE}}/canonical/target</code></td></tr>
 <tr><td><code>{{BASE}}/canonical/relative</code></td><td>raw</td><td>canonical</td><td><code>{{BASE}}/canonical/target</code></td></tr>
 </tbody></table>
-<p><strong>URLs by path pattern</strong> (Proposed): <code>{{BASE}}/canonical/*</code> (9).</p>
+<p><strong>URLs by path pattern</strong>: <code>{{BASE}}/canonical/*</code> (9).</p>
 </div>
 <div class="finding sev-notice">
 <h4 id="rule-NOINDEX">NOINDEX: Page has a noindex rule</h4>
@@ -520,7 +520,7 @@ nav ol{columns:2}
 <tr><td><code>{{BASE}}/noindex/header-and-meta</code></td><td>raw</td><td>meta_robots</td><td><code>noindex</code></td></tr>
 <tr><td><code>{{BASE}}/noindex/header-and-meta</code></td><td>header</td><td>x_robots_tag</td><td><code>nofollow</code></td></tr>
 </tbody></table>
-<p><strong>URLs by path pattern</strong> (Proposed): <code>{{BASE}}/noindex/*</code> (8), <code>{{BASE}}/js/*</code> (1).</p>
+<p><strong>URLs by path pattern</strong>: <code>{{BASE}}/noindex/*</code> (8), <code>{{BASE}}/js/*</code> (1).</p>
 </div>
 <h3>On-page content</h3>
 <div class="finding sev-warning">
@@ -547,7 +547,7 @@ nav ol{columns:2}
 <tr><td><code>{{BASE}}/dup/page-1?sort=asc</code></td><td>raw</td><td>content_group</td><td><code>16</code></td></tr>
 <tr><td><code>{{BASE}}/dup/page-2</code></td><td>raw</td><td>content_group</td><td><code>16</code></td></tr>
 </tbody></table>
-<p><strong>URLs by path pattern</strong> (Proposed): <code>{{BASE}}/markdown/*</code> (3), <code>{{BASE}}/dup/*</code> (2), <code>{{BASE}}/js/*</code> (2), <code>{{BASE}}/large/*</code> (2), <code>{{BASE}}/about</code> (1), <code>{{BASE}}/about?*</code> (1), <code>{{BASE}}/dup/*?*</code> (1).</p>
+<p><strong>URLs by path pattern</strong>: <code>{{BASE}}/markdown/*</code> (3), <code>{{BASE}}/dup/*</code> (2), <code>{{BASE}}/js/*</code> (2), <code>{{BASE}}/large/*</code> (2), <code>{{BASE}}/about</code> (1), <code>{{BASE}}/about?*</code> (1), <code>{{BASE}}/dup/*?*</code> (1).</p>
 </div>
 <div class="finding sev-warning">
 <h4 id="rule-TITLE_DUPLICATE">TITLE_DUPLICATE: Several indexable pages share the same title</h4>
@@ -573,7 +573,7 @@ nav ol{columns:2}
 <tr><td><code>{{BASE}}/dup/page-1?sort=asc</code></td><td>raw</td><td>title</td><td><code>Duplicate page</code></td></tr>
 <tr><td><code>{{BASE}}/dup/page-2</code></td><td>raw</td><td>title</td><td><code>Duplicate page</code></td></tr>
 </tbody></table>
-<p><strong>URLs by path pattern</strong> (Proposed): <code>{{BASE}}/dup/*</code> (3), <code>{{BASE}}/markdown/*</code> (3), <code>{{BASE}}/large/*</code> (2), <code>{{BASE}}/about</code> (1), <code>{{BASE}}/about?*</code> (1), <code>{{BASE}}/dup/*?*</code> (1).</p>
+<p><strong>URLs by path pattern</strong>: <code>{{BASE}}/dup/*</code> (3), <code>{{BASE}}/markdown/*</code> (3), <code>{{BASE}}/large/*</code> (2), <code>{{BASE}}/about</code> (1), <code>{{BASE}}/about?*</code> (1), <code>{{BASE}}/dup/*?*</code> (1).</p>
 </div>
 <div class="finding sev-warning">
 <h4 id="rule-TITLE_MISSING">TITLE_MISSING: Page has no title or an empty title</h4>
@@ -598,7 +598,7 @@ nav ol{columns:2}
 <tr><td><code>{{BASE}}/onpage/no-title</code></td><td>raw</td><td>title</td><td><code>(none)</code></td></tr>
 <tr><td><code>{{BASE}}/onpage/whitespace-title</code></td><td>raw</td><td>title</td><td><code>&#34;&#34;</code></td></tr>
 </tbody></table>
-<p><strong>URLs by path pattern</strong> (Proposed): <code>{{BASE}}/onpage/*</code> (3), <code>{{BASE}}/js/*</code> (1).</p>
+<p><strong>URLs by path pattern</strong>: <code>{{BASE}}/onpage/*</code> (3), <code>{{BASE}}/js/*</code> (1).</p>
 </div>
 <div class="finding sev-notice">
 <h4 id="rule-DESCRIPTION_DUPLICATE">DESCRIPTION_DUPLICATE: Several indexable pages share the same meta description</h4>
@@ -624,7 +624,7 @@ nav ol{columns:2}
 <tr><td><code>{{BASE}}/dup/page-1?sort=asc</code></td><td>raw</td><td>meta_description</td><td><code>This description is shared by duplicate pages.</code></td></tr>
 <tr><td><code>{{BASE}}/dup/page-2</code></td><td>raw</td><td>meta_description</td><td><code>This description is shared by duplicate pages.</code></td></tr>
 </tbody></table>
-<p><strong>URLs by path pattern</strong> (Proposed): <code>{{BASE}}/dup/*</code> (3), <code>{{BASE}}/markdown/*</code> (3), <code>{{BASE}}/about</code> (1), <code>{{BASE}}/about?*</code> (1), <code>{{BASE}}/dup/*?*</code> (1).</p>
+<p><strong>URLs by path pattern</strong>: <code>{{BASE}}/dup/*</code> (3), <code>{{BASE}}/markdown/*</code> (3), <code>{{BASE}}/about</code> (1), <code>{{BASE}}/about?*</code> (1), <code>{{BASE}}/dup/*?*</code> (1).</p>
 </div>
 <div class="finding sev-notice">
 <h4 id="rule-DESCRIPTION_MISSING">DESCRIPTION_MISSING: Page has no meta description</h4>
@@ -650,7 +650,7 @@ nav ol{columns:2}
 <tr><td><code>{{BASE}}/charset/utf8-bom</code></td><td>raw</td><td>meta_description</td><td><code>(none)</code></td></tr>
 <tr><td><code>{{BASE}}/charset/windows-1252</code></td><td>raw</td><td>meta_description</td><td><code>(none)</code></td></tr>
 </tbody></table>
-<p><strong>URLs by path pattern</strong> (Proposed): <code>{{BASE}}/charset/*</code> (5), <code>{{BASE}}/malformed/*</code> (3), <code>{{BASE}}/js/*</code> (2), <code>{{BASE}}/large/*</code> (2), <code>{{BASE}}/onpage/*</code> (2).</p>
+<p><strong>URLs by path pattern</strong>: <code>{{BASE}}/charset/*</code> (5), <code>{{BASE}}/malformed/*</code> (3), <code>{{BASE}}/js/*</code> (2), <code>{{BASE}}/large/*</code> (2), <code>{{BASE}}/onpage/*</code> (2).</p>
 </div>
 <div class="finding sev-notice">
 <h4 id="rule-DESCRIPTION_TOO_LONG">DESCRIPTION_TOO_LONG: Meta description is longer than the configured maximum</h4>
@@ -698,7 +698,7 @@ nav ol{columns:2}
 <tr><td><code>{{BASE}}/onpage/no-h1</code></td><td>raw</td><td>h1</td><td><code>(none)</code></td></tr>
 <tr><td><code>{{BASE}}/redirect/js</code></td><td>raw</td><td>h1</td><td><code>(none)</code></td></tr>
 </tbody></table>
-<p><strong>URLs by path pattern</strong> (Proposed): <code>{{BASE}}/js/*</code> (2), <code>{{BASE}}/onpage/*</code> (2), <code>{{BASE}}/redirect/*</code> (2).</p>
+<p><strong>URLs by path pattern</strong>: <code>{{BASE}}/js/*</code> (2), <code>{{BASE}}/onpage/*</code> (2), <code>{{BASE}}/redirect/*</code> (2).</p>
 </div>
 <div class="finding sev-notice">
 <h4 id="rule-H1_MULTIPLE">H1_MULTIPLE: Page has more than one H1 heading</h4>
@@ -748,7 +748,7 @@ nav ol{columns:2}
 <tr><td><code>{{BASE}}/charset/windows-1252</code></td><td>raw</td><td>html lang</td><td><code>absent</code></td></tr>
 <tr><td><code>{{BASE}}/large/chunked</code></td><td>raw</td><td>html lang</td><td><code>absent</code></td></tr>
 </tbody></table>
-<p><strong>URLs by path pattern</strong> (Proposed): <code>{{BASE}}/malformed/*</code> (5), <code>{{BASE}}/charset/*</code> (4), <code>{{BASE}}/large/*</code> (2).</p>
+<p><strong>URLs by path pattern</strong>: <code>{{BASE}}/malformed/*</code> (5), <code>{{BASE}}/charset/*</code> (4), <code>{{BASE}}/large/*</code> (2).</p>
 </div>
 <div class="finding sev-notice">
 <h4 id="rule-LOW_WORD_COUNT">LOW_WORD_COUNT: Page has fewer words than the configured minimum</h4>
@@ -774,7 +774,7 @@ nav ol{columns:2}
 <tr><td><code>{{BASE}}/ai/content-usage</code></td><td>raw</td><td>word_count</td><td><code>161</code></td></tr>
 <tr><td><code>{{BASE}}/ai/content-usage-invalid</code></td><td>raw</td><td>word_count</td><td><code>161</code></td></tr>
 </tbody></table>
-<p><strong>URLs by path pattern</strong> (Proposed): <code>{{BASE}}/onpage/*</code> (15), <code>{{BASE}}/js/*</code> (9), <code>{{BASE}}/gen/*</code> (7), <code>{{BASE}}/intl/*</code> (7), <code>{{BASE}}/blog/*</code> (6), <code>{{BASE}}/charset/*</code> (6), <code>{{BASE}}/malformed/*</code> (6), <code>{{BASE}}/structured/*</code> (6), <code>{{BASE}}/canonical/*</code> (5), <code>{{BASE}}/ai/*</code> (2), 18 more patterns.</p>
+<p><strong>URLs by path pattern</strong>: <code>{{BASE}}/onpage/*</code> (15), <code>{{BASE}}/js/*</code> (9), <code>{{BASE}}/gen/*</code> (7), <code>{{BASE}}/intl/*</code> (7), <code>{{BASE}}/blog/*</code> (6), <code>{{BASE}}/charset/*</code> (6), <code>{{BASE}}/malformed/*</code> (6), <code>{{BASE}}/structured/*</code> (6), <code>{{BASE}}/canonical/*</code> (5), <code>{{BASE}}/ai/*</code> (2), 18 more patterns.</p>
 </div>
 <div class="finding sev-notice">
 <h4 id="rule-TITLE_TOO_LONG">TITLE_TOO_LONG: Title is longer than the configured maximum</h4>
@@ -822,7 +822,7 @@ nav ol{columns:2}
 <tr><td><code>{{BASE}}/malformed/nul-bytes</code></td><td>raw</td><td>title</td><td><code>NUL�bytes</code></td></tr>
 <tr><td><code>{{BASE}}/markdown/html-only</code></td><td>raw</td><td>title</td><td><code>HTML only</code></td></tr>
 </tbody></table>
-<p><strong>URLs by path pattern</strong> (Proposed): <code>{{BASE}}/onpage/*</code> (3), <code>{{BASE}}/products/*</code> (2), <code>{{BASE}}/blog/</code> (1), <code>{{BASE}}/caf%C3%A9</code> (1), <code>{{BASE}}/charset/*</code> (1), <code>{{BASE}}/malformed/*</code> (1), <code>{{BASE}}/markdown/*</code> (1), <code>{{BASE}}/products/</code> (1), <code>{{BASE}}/redirects/</code> (1), <code>{{BASE}}/search?*</code> (1), 1 more patterns.</p>
+<p><strong>URLs by path pattern</strong>: <code>{{BASE}}/onpage/*</code> (3), <code>{{BASE}}/products/*</code> (2), <code>{{BASE}}/blog/</code> (1), <code>{{BASE}}/caf%C3%A9</code> (1), <code>{{BASE}}/charset/*</code> (1), <code>{{BASE}}/malformed/*</code> (1), <code>{{BASE}}/markdown/*</code> (1), <code>{{BASE}}/products/</code> (1), <code>{{BASE}}/redirects/</code> (1), <code>{{BASE}}/search?*</code> (1), 1 more patterns.</p>
 </div>
 <h3>Canonicals and international</h3>
 <div class="finding sev-warning">
@@ -874,7 +874,7 @@ nav ol{columns:2}
 <tr><td><code>{{BASE}}/intl/invalid</code></td><td>raw</td><td>hreflang</td><td><code>xx {{BASE}}/intl/fr/</code></td></tr>
 <tr><td><code>{{BASE}}/intl/invalid</code></td><td>raw</td><td>hreflang</td><td><code>es {{BASE}}/status/404</code></td></tr>
 </tbody></table>
-<p><strong>URLs by path pattern</strong> (Proposed): <code>{{BASE}}/intl/*</code> (3).</p>
+<p><strong>URLs by path pattern</strong>: <code>{{BASE}}/intl/*</code> (3).</p>
 </div>
 <div class="finding sev-notice">
 <h4 id="rule-CANONICAL_CHAIN">CANONICAL_CHAIN: Canonical URL names yet another canonical URL</h4>
@@ -967,7 +967,7 @@ nav ol{columns:2}
 <tr><td><code>{{BASE}}/canonical/target</code></td><td>raw</td><td>inlinks</td><td><code>0</code></td></tr>
 <tr><td><code>{{BASE}}/markdown/negotiated.md</code></td><td>raw</td><td>inlinks</td><td><code>0</code></td></tr>
 </tbody></table>
-<p><strong>URLs by path pattern</strong> (Proposed): <code>{{BASE}}/canonical/*</code> (2), <code>{{BASE}}/markdown/*</code> (1).</p>
+<p><strong>URLs by path pattern</strong>: <code>{{BASE}}/canonical/*</code> (2), <code>{{BASE}}/markdown/*</code> (1).</p>
 </div>
 <div class="finding sev-warning">
 <h4 id="rule-SITEMAP_NON_200">SITEMAP_NON_200: Sitemap lists a URL that does not answer 200</h4>
@@ -990,7 +990,7 @@ nav ol{columns:2}
 <tr><td><code>{{BASE}}/redirect/301</code></td><td>sitemap</td><td>status</td><td><code>301</code></td></tr>
 <tr><td><code>{{BASE}}/status/404</code></td><td>sitemap</td><td>status</td><td><code>404</code></td></tr>
 </tbody></table>
-<p><strong>URLs by path pattern</strong> (Proposed): <code>{{BASE}}/redirect/*</code> (1), <code>{{BASE}}/status/*</code> (1).</p>
+<p><strong>URLs by path pattern</strong>: <code>{{BASE}}/redirect/*</code> (1), <code>{{BASE}}/status/*</code> (1).</p>
 </div>
 <div class="finding sev-warning">
 <h4 id="rule-SITEMAP_NON_INDEXABLE">SITEMAP_NON_INDEXABLE: Sitemap lists a URL that is noindex or canonicalised</h4>
@@ -1013,7 +1013,7 @@ nav ol{columns:2}
 <tr><td><code>{{BASE}}/canonical/to-target</code></td><td>sitemap</td><td>indexability</td><td><code>canonicalised</code></td></tr>
 <tr><td><code>{{BASE}}/noindex/meta</code></td><td>sitemap</td><td>indexability</td><td><code>noindex</code></td></tr>
 </tbody></table>
-<p><strong>URLs by path pattern</strong> (Proposed): <code>{{BASE}}/canonical/*</code> (1), <code>{{BASE}}/noindex/*</code> (1).</p>
+<p><strong>URLs by path pattern</strong>: <code>{{BASE}}/canonical/*</code> (1), <code>{{BASE}}/noindex/*</code> (1).</p>
 </div>
 <div class="finding sev-notice">
 <h4 id="rule-NOT_IN_SITEMAP">NOT_IN_SITEMAP: Indexable page is missing from the sitemaps</h4>
@@ -1039,7 +1039,7 @@ nav ol{columns:2}
 <tr><td><code>{{BASE}}/ai/content-usage-invalid</code></td><td>sitemap</td><td>in_sitemap</td><td><code>false</code></td></tr>
 <tr><td><code>{{BASE}}/blog/?page=2</code></td><td>sitemap</td><td>in_sitemap</td><td><code>false</code></td></tr>
 </tbody></table>
-<p><strong>URLs by path pattern</strong> (Proposed): <code>{{BASE}}/onpage/*</code> (15), <code>{{BASE}}/js/*</code> (9), <code>{{BASE}}/structured/*</code> (8), <code>{{BASE}}/malformed/*</code> (7), <code>{{BASE}}/charset/*</code> (6), <code>{{BASE}}/dup/*</code> (6), <code>{{BASE}}/canonical/*</code> (5), <code>{{BASE}}/intl/*</code> (5), <code>{{BASE}}/markdown/*</code> (5), <code>{{BASE}}/blog/*</code> (3), 24 more patterns.</p>
+<p><strong>URLs by path pattern</strong>: <code>{{BASE}}/onpage/*</code> (15), <code>{{BASE}}/js/*</code> (9), <code>{{BASE}}/structured/*</code> (8), <code>{{BASE}}/malformed/*</code> (7), <code>{{BASE}}/charset/*</code> (6), <code>{{BASE}}/dup/*</code> (6), <code>{{BASE}}/canonical/*</code> (5), <code>{{BASE}}/intl/*</code> (5), <code>{{BASE}}/markdown/*</code> (5), <code>{{BASE}}/blog/*</code> (3), 24 more patterns.</p>
 </div>
 <h3>Structured data</h3>
 <div class="finding sev-warning">
@@ -1088,7 +1088,7 @@ nav ol{columns:2}
 <tr><td><code>{{BASE}}/about?utm_source=newsletter&amp;utm_medium=email</code></td><td>raw</td><td>structured_data</td><td><code>0 blocks in the raw HTML</code></td></tr>
 <tr><td><code>{{BASE}}/ai/content-usage</code></td><td>raw</td><td>structured_data</td><td><code>0 blocks in the raw HTML</code></td></tr>
 </tbody></table>
-<p><strong>URLs by path pattern</strong> (Proposed): <code>{{BASE}}/onpage/*</code> (15), <code>{{BASE}}/js/*</code> (9), <code>{{BASE}}/gen/*</code> (7), <code>{{BASE}}/intl/*</code> (7), <code>{{BASE}}/blog/*</code> (6), <code>{{BASE}}/charset/*</code> (6), <code>{{BASE}}/dup/*</code> (6), <code>{{BASE}}/malformed/*</code> (6), <code>{{BASE}}/canonical/*</code> (5), <code>{{BASE}}/markdown/*</code> (4), 29 more patterns.</p>
+<p><strong>URLs by path pattern</strong>: <code>{{BASE}}/onpage/*</code> (15), <code>{{BASE}}/js/*</code> (9), <code>{{BASE}}/gen/*</code> (7), <code>{{BASE}}/intl/*</code> (7), <code>{{BASE}}/blog/*</code> (6), <code>{{BASE}}/charset/*</code> (6), <code>{{BASE}}/dup/*</code> (6), <code>{{BASE}}/malformed/*</code> (6), <code>{{BASE}}/canonical/*</code> (5), <code>{{BASE}}/markdown/*</code> (4), 29 more patterns.</p>
 </div>
 <h3>AI access</h3>
 <div class="finding sev-warning">
@@ -1230,7 +1230,7 @@ nav ol{columns:2}
 <tr><td><code>{{BASE}}/status/404</code></td><td>response</td><td>status</td><td><code>404</code></td></tr>
 <tr><td><code>{{BASE}}/status/404</code></td><td>response</td><td>{{BASE}}/llms.txt</td><td><code>listed as [Missing page]({{BASE}}/status/404)</code></td></tr>
 </tbody></table>
-<p><strong>URLs by path pattern</strong> (Proposed): <code>{{BASE}}/redirect/*</code> (1), <code>{{BASE}}/status/*</code> (1).</p>
+<p><strong>URLs by path pattern</strong>: <code>{{BASE}}/redirect/*</code> (1), <code>{{BASE}}/status/*</code> (1).</p>
 </div>
 <div class="finding sev-notice">
 <h4 id="rule-LLMS_TXT_LINK_NOT_INDEXABLE">LLMS_TXT_LINK_NOT_INDEXABLE: llms.txt lists a URL that is not indexable</h4>
@@ -1404,7 +1404,7 @@ nav ol{columns:2}
 </tbody></table>
 
 <h3>Prioritisation</h3>
-<ul><li>Blockers are findings of severity error: they keep the URLs they name from being crawled, indexed or extracted (broken internal links, 4xx and 5xx answers, redirect loops and redirects to errors).</li><li>Quick wins are the other findings whose rule is graded low effort and high impact in the rule catalogue (docs/RULES.md). The grades are this tool&#39;s editorial judgement, not facts.</li><li>The prioritised action list orders every deterministic finding by tier (blockers, then quick wins, then the rest), then by the estimated score points a fix would regain, then by impact (higher first), effort (lower first), severity (higher first), number of URLs (more first) and rule id. The order is deterministic.</li><li>The estimated gain of a score check is its lost points divided by its category&#39;s assessed points, times 100, times the category&#39;s share of the shown weights. It is an estimate: fixing several findings, or checks becoming assessable, moves the score differently.</li><li>Proposed (PRD F12). A finding&#39;s URLs are grouped by shared path pattern: the host and the first path segment, with any deeper path shown as /*, a numeric segment as {n} and a query as ?*. Groups are listed largest first; at most 5000 URLs of a finding, in URL order, are read for grouping, and the report says when a finding has more.</li></ul>
+<ul><li>Blockers are findings of severity error: they keep the URLs they name from being crawled, indexed or extracted (broken internal links, 4xx and 5xx answers, redirect loops and redirects to errors).</li><li>Quick wins are the other findings whose rule is graded low effort and high impact in the rule catalogue (docs/RULES.md). The grades are this tool&#39;s editorial judgement, not facts.</li><li>The prioritised action list orders every deterministic finding by tier (blockers, then quick wins, then the rest), then by the estimated score points a fix would regain, then by impact (higher first), effort (lower first), severity (higher first), number of URLs (more first) and rule id. The order is deterministic.</li><li>The estimated gain of a score check is its lost points divided by its category&#39;s assessed points, times 100, times the category&#39;s share of the shown weights. It is an estimate: fixing several findings, or checks becoming assessable, moves the score differently.</li><li>A finding&#39;s URLs are grouped by shared path pattern: the host and the first path segment, with any deeper path shown as /*, a numeric segment as {n} and a query as ?*. Groups are listed largest first; at most 5000 URLs of a finding, in URL order, are read for grouping, and the report says when a finding has more.</li></ul>
 <h3>Crawl configuration</h3>
 <table><caption>Crawl configuration</caption><thead><tr><th scope="col">Setting</th><th scope="col">Value</th></tr></thead><tbody>
 <tr><th scope="row">Start URL</th><td><code>{{BASE}}/</code></td></tr>
@@ -1439,7 +1439,7 @@ nav ol{columns:2}
 <tr><th scope="row">Crawl file created</th><td>{{TIME}}</td></tr>
 <tr><th scope="row">Crawl started</th><td>{{TIME}}</td></tr>
 <tr><th scope="row">Crawl ended</th><td>{{TIME}}</td></tr>
-<tr><th scope="row">Rubric</th><td>rubric version 1 (embedded), Approved by the owner, 22 Nov 2026</td></tr>
+<tr><th scope="row">Rubric</th><td>rubric version 1 (embedded)</td></tr>
 </tbody></table>
 <h3>robots.txt</h3>
 <p>robots.txt was respected: the crawler did not fetch URLs that robots.txt disallows for its user agent.</p>

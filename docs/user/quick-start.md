@@ -22,7 +22,7 @@ Useful flags:
 | `--render all` or `auto` | Render pages with a browser (see [install](install.md)) |
 | `--network-policy strict` | Refuse private, loopback and cloud metadata addresses |
 | `--profile NAME`, `--config FILE.toml` | Load saved settings ([configuration](configuration.md)); flags override them |
-| `--fail-on error` | Exit with code 3 if findings at or above that severity exist (for CI; **Proposed**) |
+| `--fail-on error` | Exit with code 3 if findings at or above that severity exist (for CI) |
 
 Secrets are never written to the crawl file: a basic-auth password comes from `PEAKFOCAL_BASIC_AUTH_PASSWORD`, proxy credentials from `PEAKFOCAL_PROXY_USER` and `PEAKFOCAL_PROXY_PASSWORD`, and secret-looking headers given with `--header` are kept in memory only. Give them again when you resume.
 
@@ -44,7 +44,7 @@ peakfocal ai-access example.peakfocal                      # AI bot access matri
 peakfocal report example.peakfocal       # example-report.md and a self-contained example-report.html
 ```
 
-The report opens with a crawl overview (what was crawled, how the site is working, the issues to fix first), then the AI Readiness Audit. The audit has a 0 to 100 score in four categories (AI crawler access, content extractability, structured data, internal discoverability) computed from deterministic findings only; checks that could not run are listed as not assessed. The score is this tool's own diagnostic framework and predicts neither rankings nor AI citations. Its weights are proposed and await the owner's approval ([rubric](../RUBRIC.md)).
+The report opens with a crawl overview (what was crawled, how the site is working, the issues to fix first), then the AI Readiness Audit. The audit has a 0 to 100 score in four categories (AI crawler access, content extractability, structured data, internal discoverability) computed from deterministic findings only; checks that could not run are listed as not assessed. The score is this tool's own diagnostic framework and predicts neither rankings nor AI citations. The weights are in the [rubric](../RUBRIC.md).
 
 ## Export
 
@@ -68,7 +68,7 @@ security add-generic-password -s peakfocal -a anthropic -w               # macOS
 
 Windows reads `ANTHROPIC_API_KEY` only. The key is never stored by PeakFocal.
 
-## Compare two crawls (**Proposed**)
+## Compare two crawls
 
 ```sh
 peakfocal diff before.peakfocal after.peakfocal --fail-on-new error
