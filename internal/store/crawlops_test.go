@@ -107,7 +107,8 @@ func TestResultWritesPageAndIsIdempotent(t *testing.T) {
 		Indexable: p(true), RobotsAllowed: p(true),
 		Raw: &PageFieldsRow{Source: SourceRaw, Title: p("Home"), TitleLength: p(4), TitleCount: 1, H1: p("Welcome"), H1Count: 1,
 			Canonical: p("http://h/"), WordCount: p(42), ContentHash: p("abc"), Lang: p("en"),
-			InsecureSubresources: p(`[{"url":"http://c/a.js","element":"script","blockable":true}]`)},
+			InsecureSubresources: p(`[{"url":"http://c/a.js","element":"script","blockable":true}]`),
+			BodyCanonicals:       p(`["http://h/body-canonical"]`)},
 		Headings: []HeadingRow{{Source: SourceRaw, Level: 1, Ordinal: 0, Text: "Welcome"}, {Source: SourceRaw, Level: 2, Ordinal: 1, Text: "More"}},
 		Links: []LinkInput{
 			{LinkRow: LinkRow{TargetURL: "http://h/a", Source: SourceRaw, Element: "a", Anchor: p("A"), IsInternal: true, Ordinal: 0}, TargetHash: p(int64(2))},
@@ -132,6 +133,8 @@ func TestResultWritesPageAndIsIdempotent(t *testing.T) {
 	assert.Equal(t, 42, *f.WordCount)
 	require.NotNil(t, f.InsecureSubresources, "schema 5 column round-trips")
 	assert.Contains(t, *f.InsecureSubresources, "http://c/a.js")
+	require.NotNil(t, f.BodyCanonicals, "schema 7 column round-trips")
+	assert.Equal(t, `["http://h/body-canonical"]`, *f.BodyCanonicals)
 	_, err = s.PageFieldsOf(ctx, 1, SourceRendered)
 	assert.ErrorIs(t, err, ErrNotFound)
 	hs, err := s.HeadingsOf(ctx, 1, SourceRaw)
@@ -294,6 +297,14 @@ func TestSaveSitemapAndFinalize(t *testing.T) {
 	r, err := s.Query(ctx, query.Request{View: query.ViewSitemap, Fields: []string{"sitemap_url", "loc", "status_code"}, CountTotal: true})
 	require.NoError(t, err)
 	assert.Equal(t, int64(3), r.Total)
+	var trunc *string
+	require.NoError(t, s.rdb.QueryRowContext(ctx, "SELECT truncated FROM sitemaps WHERE url = 'http://h/s.xml'").Scan(&trunc))
+	require.NotNil(t, trunc, "a file read by this build records no truncation as the empty string, not NULL")
+	assert.Empty(t, *trunc)
+	require.NoError(t, w.Exec(ctx, SaveSitemap{URL: "http://h/big.xml", Kind: "urlset", StatusCode: p(200), Truncated: "entries"}))
+	require.NoError(t, s.rdb.QueryRowContext(ctx, "SELECT truncated FROM sitemaps WHERE url = 'http://h/big.xml'").Scan(&trunc))
+	require.NotNil(t, trunc)
+	assert.Equal(t, "entries", *trunc)
 	// Saving the sitemap again replaces its entries and alternates.
 	require.NoError(t, w.Exec(ctx, SaveSitemap{URL: "http://h/s.xml", Kind: "urlset", StatusCode: p(200)}))
 	require.NoError(t, s.rdb.QueryRowContext(ctx, "SELECT COUNT(*) FROM sitemap_alternates").Scan(&alts))

@@ -566,12 +566,12 @@ func insertPageFields(ctx context.Context, tx *sql.Tx, urlID int64, f *PageField
 		meta_description, description_length, description_count, h1, h1_count, h2_count, canonical, canonical_header,
 		canonical_count, meta_robots, x_robots_tag, noindex, nofollow, lang, charset, word_count, content_hash,
 		rel_next, rel_prev, meta_refresh, internal_links, external_links, image_count, structured_blocks, simhash, canonicals,
-		insecure_subresources)
-		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+		insecure_subresources, body_canonicals)
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
 		urlID, string(f.Source), f.Title, f.TitleLength, f.TitleCount, f.MetaDescription, f.DescriptionLength, f.DescriptionCount,
 		f.H1, f.H1Count, f.H2Count, f.Canonical, f.CanonicalHeader, f.CanonicalCount, f.MetaRobots, f.XRobotsTag,
 		b2i(f.Noindex), b2i(f.Nofollow), f.Lang, f.Charset, f.WordCount, f.ContentHash, f.RelNext, f.RelPrev, f.MetaRefresh,
-		f.InternalLinks, f.ExternalLinks, f.ImageCount, f.StructuredBlocks, f.SimHash, f.Canonicals, f.InsecureSubresources)
+		f.InternalLinks, f.ExternalLinks, f.ImageCount, f.StructuredBlocks, f.SimHash, f.Canonicals, f.InsecureSubresources, f.BodyCanonicals)
 	if err != nil {
 		return fmt.Errorf("insert page fields of %d: %w", urlID, err)
 	}
@@ -676,7 +676,10 @@ type SaveSitemap struct {
 	StatusCode *int
 	Error      *string
 	FetchedAt  *int64
-	Entries    []SitemapEntryInput
+	// Truncated is the limit that cut the file short ("entries" or
+	// "bytes"), or "" for a file read whole.
+	Truncated string
+	Entries   []SitemapEntryInput
 }
 
 func (s SaveSitemap) apply(ctx context.Context, tx *sql.Tx) error {
@@ -689,11 +692,11 @@ func (s SaveSitemap) apply(ctx context.Context, tx *sql.Tx) error {
 		return errors.New("sitemap: empty URL")
 	}
 	var id int64
-	err := tx.QueryRowContext(ctx, `INSERT INTO sitemaps(url, kind, parent_id, status_code, error, entries, fetched_at)
-		VALUES (?, ?, (SELECT id FROM sitemaps WHERE url = ?), ?, ?, ?, ?)
+	err := tx.QueryRowContext(ctx, `INSERT INTO sitemaps(url, kind, parent_id, status_code, error, entries, fetched_at, truncated)
+		VALUES (?, ?, (SELECT id FROM sitemaps WHERE url = ?), ?, ?, ?, ?, ?)
 		ON CONFLICT(url) DO UPDATE SET kind = excluded.kind, status_code = excluded.status_code, error = excluded.error,
-			entries = excluded.entries, fetched_at = excluded.fetched_at
-		RETURNING id`, s.URL, s.Kind, s.ParentURL, s.StatusCode, s.Error, len(s.Entries), s.FetchedAt).Scan(&id)
+			entries = excluded.entries, fetched_at = excluded.fetched_at, truncated = excluded.truncated
+		RETURNING id`, s.URL, s.Kind, s.ParentURL, s.StatusCode, s.Error, len(s.Entries), s.FetchedAt, s.Truncated).Scan(&id)
 	if err != nil {
 		return fmt.Errorf("save sitemap %s: %w", s.URL, err)
 	}

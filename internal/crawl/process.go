@@ -352,6 +352,7 @@ func (e *Engine) fields(src store.Source, p *parse.PageData, resp *fetch.Respons
 	f.XRobotsTag = strPtr(strings.Join(p.XRobotsTags, " | "))
 	if src == store.SourceRaw {
 		f.InsecureSubresources = insecureSubresources(p)
+		f.BodyCanonicals = e.bodyCanonicals(p)
 	}
 	f.Lang = strPtr(p.Lang)
 	f.Charset = strPtr(resp.Charset)
@@ -659,5 +660,17 @@ func insecureSubresources(p *parse.PageData) *string {
 		}
 	}
 	b, _ := json.Marshal(out) // plain strings and booleans always marshal
+	return ptr(string(b))
+}
+
+// bodyCanonicals returns the rel=canonical links found in <body> as
+// stored JSON (normalised, "[]" when there are none). Search engines
+// ignore them there, so CANONICAL_OUTSIDE_HEAD reports them.
+func (e *Engine) bodyCanonicals(p *parse.PageData) *string {
+	list := e.normalizeAll(p.BodyCanonicals)
+	if list == nil {
+		list = []string{}
+	}
+	b, _ := json.Marshal(list) // strings always marshal
 	return ptr(string(b))
 }

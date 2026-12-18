@@ -127,6 +127,10 @@ type PageFieldsRow struct {
 	// and blockable. "[]" when there are none; NULL for http pages and
 	// files written before schema 5.
 	InsecureSubresources *string
+	// BodyCanonicals is a JSON array of the rel=canonical targets found in
+	// <body> (schema 7), normalised: "[]" for a raw page with none, NULL
+	// for rendered rows and files written before schema 7.
+	BodyCanonicals *string
 }
 
 // MaxInsecureSubresources caps PageFieldsRow.InsecureSubresources.
@@ -220,6 +224,9 @@ type SitemapRow struct {
 	Error      *string
 	Entries    int
 	FetchedAt  *int64
+	// Truncated names the limit that cut the file short ("entries" or
+	// "bytes"), "" for a file read whole, NULL before schema 7.
+	Truncated *string
 }
 
 // SitemapEntryRow is one url entry of a sitemap.
