@@ -113,17 +113,17 @@ func checkSoft404(in PageInput, p Params) []Hit {
 		return nil
 	}
 	f, src := in.R.Raw, EvidenceRaw
+	field, text := notFoundField(f)
 	if r := in.R.Rendered; r != nil {
-		f, src = r, EvidenceRendered
-	}
-	var field, text string
-	for _, c := range []struct {
-		field string
-		v     *string
-	}{{"title", f.Title}, {"h1", f.H1}} {
-		if _, ok := notFoundPhrase(deref(c.v)); ok {
-			field, text = c.field, strings.TrimSpace(deref(c.v))
-			break
+		// The rendered page decides whether the message is there. The
+		// raw document is still judged when it carries the message too,
+		// because the main content is extracted from it.
+		rfield, rtext := notFoundField(r)
+		switch {
+		case rfield == "":
+			return nil
+		case field == "":
+			f, src, field, text = r, EvidenceRendered, rfield, rtext
 		}
 	}
 	if field == "" {
@@ -145,6 +145,20 @@ func checkSoft404(in PageInput, p Params) []Hit {
 	}
 	return one(in, fmt.Sprintf("%s. One signal only: %s.", msg, reason),
 		append(ev, ConfidenceEvidence(in.URL, src, reason))...)
+}
+
+// notFoundField returns the first of the title and H1 that carries a
+// not-found phrase, and its text.
+func notFoundField(f *store.PageFieldsRow) (field, text string) {
+	for _, c := range []struct {
+		field string
+		v     *string
+	}{{"title", f.Title}, {"h1", f.H1}} {
+		if _, ok := notFoundPhrase(deref(c.v)); ok {
+			return c.field, strings.TrimSpace(deref(c.v))
+		}
+	}
+	return "", ""
 }
 
 // mainWords returns the main content's word count of the document src
