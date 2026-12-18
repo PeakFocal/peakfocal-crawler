@@ -62,6 +62,9 @@ func Routes() []Route {
 		r("sitemap", "/sitemap_index.xml", ok), r("sitemap", "/sitemap.xml", ok), r("sitemap", "/sitemaps/pages.xml", ok),
 		r("sitemap", "/sitemaps/blog.xml", ok), r("sitemap", "/sitemaps/intl.xml", ok), r("sitemap", "/sitemaps/gen.xml.gz", ok),
 		r("sitemap", "/sitemaps/malformed.xml", ok), r("sitemap", "/sitemaps/missing.xml", http.StatusNotFound),
+		r("sitemap", "/sitemaps/empty.xml", ok), r("sitemap", "/sitemaps/huge.xml.gz", ok),
+		r("directives", "/directives/", ok), r("directives", "/directives/snippet", ok), r("directives", "/directives/expiry", ok),
+		r("directives", "/directives/noimageindex", ok), r("directives", "/directives/notranslate", ok),
 		r("hreflang", "/intl/en/", ok), r("hreflang", "/intl/fr/", ok), r("hreflang", "/intl/de/", ok), r("hreflang", "/intl/invalid", ok),
 		r("hreflang", "/intl/header", ok), r("hreflang", "/intl/sitemap-a", ok), r("hreflang", "/intl/sitemap-b", ok),
 		r("duplicates", "/dup/page-1", ok), r("duplicates", "/dup/page-2", ok), r("duplicates", "/dup/page-1?sort=asc", ok),
@@ -118,6 +121,6 @@ func Cases() []string {
 		"llms.txt", "JSON-LD", "images", "external links",
 		// Not named in section 14, but needed by the on-page rules and
 		// the agent-view checks (Phase 3).
-		"on-page", "usage preferences", "accessibility",
+		"on-page", "usage preferences", "accessibility", "directives",
 	}
 }

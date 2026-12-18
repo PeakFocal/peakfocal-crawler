@@ -78,6 +78,25 @@ const (
 	Unreachable Availability = "unreachable" // 5xx, 429 or network error: full disallow
 )
 
+// Problem kinds reported in File.Problems.
+const (
+	ProblemNoSeparator    = "no_separator"     // a line without a colon
+	ProblemRuleOutside    = "rule_outside"     // allow or disallow before any user-agent line
+	ProblemEmptyAgent     = "empty_user_agent" // a user-agent line with no value
+	ProblemPatternNoSlash = "pattern_no_slash" // an allow or disallow path that does not start with / or *
+)
+
+// Problem is a line the parser could not use as written, for a linter.
+// Collecting problems never changes a verdict: matching treats these
+// lines as it did before (a slash-less pattern never matches a path, an
+// empty user-agent never matches a crawler).
+type Problem struct {
+	Kind string
+	Line int
+	// Text is the line without its comment, trimmed.
+	Text string
+}
+
 // File is a parsed robots.txt.
 type File struct {
 	Availability Availability
@@ -85,6 +104,9 @@ type File struct {
 	Groups       []Group
 	Sitemaps     []string
 	Other        []Line
+	// Problems lists the lines that were ignored because they cannot be
+	// read (see the Problem kinds), in file order.
+	Problems []Problem
 	// Truncated reports that the file exceeded MaxBytes.
 	Truncated bool
 	// Err describes why an unreachable file could not be read.
@@ -133,12 +155,16 @@ func Parse(body []byte) *File {
 		}
 		key, value, ok := strings.Cut(line, ":")
 		if !ok {
+			f.Problems = append(f.Problems, Problem{Kind: ProblemNoSeparator, Line: lineNo, Text: line})
 			continue
 		}
 		key = strings.ToLower(strings.TrimSpace(key))
 		value = strings.TrimSpace(value)
 		switch key {
 		case "user-agent":
+			if value == "" {
+				f.Problems = append(f.Problems, Problem{Kind: ProblemEmptyAgent, Line: lineNo, Text: line})
+			}
 			if !inAgents {
 				f.Groups = append(f.Groups, Group{})
 				cur = len(f.Groups) - 1
@@ -148,10 +174,17 @@ func Parse(body []byte) *File {
 			continue
 		case "allow", "disallow":
 			inAgents = false
-			if cur < 0 || value == "" {
-				// Rules before any user-agent line are ignored; an
-				// empty rule matches nothing.
+			if cur < 0 {
+				// Rules before any user-agent line are ignored.
+				f.Problems = append(f.Problems, Problem{Kind: ProblemRuleOutside, Line: lineNo, Text: line})
 				continue
+			}
+			if value == "" {
+				// An empty rule matches nothing.
+				continue
+			}
+			if value[0] != '/' && value[0] != '*' {
+				f.Problems = append(f.Problems, Problem{Kind: ProblemPatternNoSlash, Line: lineNo, Text: line})
 			}
 			f.Groups[cur].Rules = append(f.Groups[cur].Rules, Rule{Allow: key == "allow", Pattern: value, Line: lineNo})
 		case "sitemap":

@@ -44,6 +44,7 @@ const homeBody = `<h1>Acme Widgets</h1>
 <li><a href="/intl/sitemap-b">Hreflang: sitemap B</a></li>
 <li><a href="/dup/">Duplicates</a></li>
 <li><a href="/onpage/">On-page</a></li>
+<li><a href="/directives/">Robots directives</a></li>
 <li><a href="/malformed/">Malformed HTML</a></li>
 <li><a href="/charset/">Encodings</a></li>
 <li><a href="/large/oversized">Oversized response</a></li>
@@ -117,6 +118,7 @@ const homeBody = `<h1>Acme Widgets</h1>
 func robotsTxt() string {
 	return `# Fixture robots.txt
 User-agent: *
+Crawl delay 10
 Disallow: /private/
 Allow: /private/allowed-page
 Disallow: /*?sessionid=

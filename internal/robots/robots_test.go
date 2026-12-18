@@ -203,3 +203,21 @@ func TestCache(t *testing.T) {
 	require.ErrorIs(t, err, context.Canceled)
 	assert.Empty(t, cc.Files(), "a cancelled fetch is not cached as unreachable")
 }
+
+// TestProblems checks the lines the parser reports without changing any
+// verdict: a linter reads Problems, the matcher never does.
+func TestProblems(t *testing.T) {
+	body := "Disallow: /early\nUser-agent: *\nDisallow /missing-colon\nDisallow: private\nDisallow: /ok\nDisallow:\nAllow: *.pdf\nUser-agent:\n# Disallow /commented\n"
+	f := Parse([]byte(body))
+	var got []Problem
+	got = append(got, f.Problems...)
+	assert.Equal(t, []Problem{
+		{Kind: ProblemRuleOutside, Line: 1, Text: "Disallow: /early"},
+		{Kind: ProblemNoSeparator, Line: 3, Text: "Disallow /missing-colon"},
+		{Kind: ProblemPatternNoSlash, Line: 4, Text: "Disallow: private"},
+		{Kind: ProblemEmptyAgent, Line: 8, Text: "User-agent:"},
+	}, got)
+
+	clean := Parse([]byte("# comment\nUser-agent: *\nDisallow: /a\nAllow: /a/b\nSitemap: https://x.test/s.xml\nCrawl-delay: 5\n"))
+	assert.Empty(t, clean.Problems, "a well-formed file, including unknown but well-formed directives, has no problems")
+}

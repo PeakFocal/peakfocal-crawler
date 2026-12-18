@@ -130,6 +130,9 @@ type SiteData interface {
 	EachSitemapPage(ctx context.Context, fn func(store.PageFact) error) error
 	SitemapURLCount(ctx context.Context) (int64, error)
 	EachCheckedImage(ctx context.Context, fn func(store.ImageFact) error) error
+	EachLinkToRedirect(ctx context.Context, fn func(store.LinkToRedirect) error) error
+	EachSitemapFile(ctx context.Context, fn func(store.SitemapFileFact) error) error
+	EachSitemapEntry(ctx context.Context, fn func(store.SitemapEntryFact) error) error
 }
 
 var _ SiteData = (*store.Store)(nil)

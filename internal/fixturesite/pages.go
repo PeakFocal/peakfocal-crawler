@@ -207,6 +207,16 @@ func staticPages() map[string]resp {
 <li><a href="/onpage/headings">Headings</a></li>
 </ul>`))
 
+	// ---- Robots directives that limit a page's appearance ------------
+	robotsMeta("/directives/snippet", 300, "No snippet", `<meta name="robots" content="nosnippet">`)
+	robotsMeta("/directives/expiry", 301, "Page with an expiry date", `<meta name="robots" content="unavailable_after: 2030-01-01">`)
+	robotsMeta("/directives/noimageindex", 302, "No image index", `<meta name="robots" content="noimageindex">`)
+	robotsMeta("/directives/notranslate", 303, "No translation", `<meta name="googlebot" content="notranslate">`)
+	page("/directives/", simple(304, "Directive cases", "Robots rules that limit snippets, images, translation and lifetime.", `<ul>
+<li><a href="/directives/snippet">No snippet</a></li><li><a href="/directives/expiry">Expiry date</a></li>
+<li><a href="/directives/noimageindex">No image index</a></li><li><a href="/directives/notranslate">No translation</a></li>
+</ul>`))
+
 	// ---- Malformed HTML --------------------------------------------
 	page("/malformed/unclosed", "<!DOCTYPE html>\n<html><head><title>Unclosed tags</title><meta name=\"description\" content=\"Tags left open.\">\n<body><div><p>Paragraph with <b>bold and <i>italic text\n<div><a href=\"/about\">About link inside unclosed markup</a>\n<h1>Heading after unclosed tags\n<p>"+prose(130, 80)+"\n<table><tr><td>Cell<td>Cell two\n")
 	page("/malformed/head-in-body", "<!DOCTYPE html>\n<html><body><title>Title in body</title><meta name=\"description\" content=\"Head elements inside body.\"><h1>Head in body</h1><p>"+prose(131, 80)+"</p></body></html>\n")

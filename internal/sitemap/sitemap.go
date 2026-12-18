@@ -29,6 +29,15 @@ const (
 	MaxBytes   = 52428800
 )
 
+// Limits that can truncate a file (Document.TruncatedBy).
+const (
+	TruncEntries = "entries"
+	TruncBytes   = "bytes"
+	// TruncFetchLimit is not a protocol limit: the crawl's response size
+	// limit cut the file before the parser saw all of it.
+	TruncFetchLimit = "fetch_limit"
+)
+
 // Kind is the root element of a sitemap file.
 type Kind string
 
@@ -70,6 +79,9 @@ type Document struct {
 	// Truncated reports that the file exceeded MaxEntries or MaxBytes;
 	// only the entries within the limits were kept.
 	Truncated bool
+	// TruncatedBy says which limit cut the file: TruncEntries or
+	// TruncBytes. Empty when Truncated is false.
+	TruncatedBy string
 	// Warnings note entries that were skipped, such as a url without loc.
 	Warnings []string
 }
@@ -119,7 +131,7 @@ func Parse(r io.Reader) (*Document, error) {
 		}
 		if err != nil {
 			if lim.hit {
-				doc.Truncated = true
+				doc.Truncated, doc.TruncatedBy = true, TruncBytes
 				return doc, nil
 			}
 			return doc, fmt.Errorf("sitemap: %w", err)
@@ -185,7 +197,7 @@ func Parse(r io.Reader) (*Document, error) {
 			case inEntry && (name == "url" || name == "sitemap"):
 				inEntry = false
 				if entries() >= MaxEntries {
-					doc.Truncated = true
+					doc.Truncated, doc.TruncatedBy = true, TruncEntries
 					continue
 				}
 				if cur.Loc == "" {

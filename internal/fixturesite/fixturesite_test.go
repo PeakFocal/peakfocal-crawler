@@ -21,7 +21,7 @@ import (
 )
 
 func fastOptions() *Options {
-	return &Options{SlowDelay: 50 * time.Millisecond, HangDelay: 2 * time.Second, OversizeBytes: 64 << 10, GeneratedPages: 20}
+	return &Options{SlowDelay: 50 * time.Millisecond, HangDelay: 2 * time.Second, OversizeBytes: 64 << 10, GeneratedPages: 20, HugeSitemap: true}
 }
 
 // client never follows redirects, so tests see each hop.
@@ -135,7 +135,7 @@ func TestDeterministicAcrossInstances(t *testing.T) {
 			continue
 		}
 		ga, gb := get(t, a.URL+r.Path), get(t, b.URL+r.Path)
-		if r.Path == "/sitemaps/gen.xml.gz" {
+		if r.Path == "/sitemaps/gen.xml.gz" || r.Path == "/sitemaps/huge.xml.gz" {
 			// The compressed bytes embed the port, so compare the XML.
 			ga.body, gb.body = gunzip(t, ga.body), gunzip(t, gb.body)
 		}
@@ -188,7 +188,7 @@ func TestSitemaps(t *testing.T) {
 	s := NewServer(t, fastOptions())
 	var idx sitemapIndex
 	require.NoError(t, xml.Unmarshal(get(t, s.URL+"/sitemap_index.xml").body, &idx))
-	require.Len(t, idx.Sitemaps, 6)
+	require.Len(t, idx.Sitemaps, 8)
 	for _, sm := range idx.Sitemaps {
 		require.True(t, strings.HasPrefix(sm.Loc, s.URL+"/sitemaps/"), sm.Loc)
 	}

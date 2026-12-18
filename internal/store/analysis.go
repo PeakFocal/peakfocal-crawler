@@ -153,6 +153,10 @@ type CanonicalEdge struct {
 	TargetID    *int64
 	TargetState *string
 	TargetCode  *int
+	// TargetIndexable and TargetReason are the target page's own
+	// indexability (nil when the target was not crawled).
+	TargetIndexable *bool
+	TargetReason    *string
 	// FromHeader is set when the canonical comes from an HTTP Link
 	// header (the page has no HTML canonical).
 	FromHeader bool
@@ -161,7 +165,7 @@ type CanonicalEdge struct {
 // EachCanonicalEdge streams internal pages whose HTML (or, without one,
 // header) canonical names a URL other than the page itself.
 func (s *Store) EachCanonicalEdge(ctx context.Context, fn func(CanonicalEdge) error) error {
-	rows, err := s.rdb.QueryContext(ctx, `SELECT u.id, u.url, COALESCE(u.canonical, u.canonical_header), t.id, t.state, t.status_code,
+	rows, err := s.rdb.QueryContext(ctx, `SELECT u.id, u.url, COALESCE(u.canonical, u.canonical_header), t.id, t.state, t.status_code, t.indexable, t.indexability_reason,
 		u.canonical IS NULL
 		FROM urls u LEFT JOIN urls t ON t.url = COALESCE(u.canonical, u.canonical_header)
 		WHERE u.is_internal = 1 AND u.state = 'done' AND COALESCE(u.canonical, u.canonical_header) IS NOT NULL
@@ -172,9 +176,11 @@ func (s *Store) EachCanonicalEdge(ctx context.Context, fn func(CanonicalEdge) er
 	defer rows.Close()
 	for rows.Next() {
 		var e CanonicalEdge
-		if err := rows.Scan(&e.URLID, &e.URL, &e.Target, &e.TargetID, &e.TargetState, &e.TargetCode, &e.FromHeader); err != nil {
+		var idx sql.NullInt64
+		if err := rows.Scan(&e.URLID, &e.URL, &e.Target, &e.TargetID, &e.TargetState, &e.TargetCode, &idx, &e.TargetReason, &e.FromHeader); err != nil {
 			return fmt.Errorf("canonical edges: %w", err)
 		}
+		e.TargetIndexable = nullBool(idx)
 		if err := fn(e); err != nil {
 			return err
 		}

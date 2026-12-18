@@ -130,7 +130,12 @@ func (e *Engine) readSitemaps(ctx context.Context, roots []string, enqueue bool)
 				rec.Error = ptr(fmt.Sprintf("status %d", resp.StatusCode))
 			default:
 				doc, perr := sitemap.Parse(bytes.NewReader(resp.Body))
-				if perr != nil {
+				rec.Truncated = doc.TruncatedBy
+				switch {
+				case perr != nil && resp.Truncated:
+					// The fetch limit cut a valid file short: not a broken sitemap.
+					rec.Truncated = sitemap.TruncFetchLimit
+				case perr != nil:
 					rec.Error = ptr(perr.Error())
 				}
 				switch doc.Kind {
