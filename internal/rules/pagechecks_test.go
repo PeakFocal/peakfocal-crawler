@@ -168,6 +168,12 @@ func pageCases() map[string][]pageCase {
 			neg("answers 404", soft404(func(r *store.Result) { r.StatusCode = p(404) })),
 			neg("noindex", soft404(func(r *store.Result) { r.Indexable = p(false) })),
 			neg("not HTML", soft404(func(r *store.Result) { r.Raw = nil })),
+			pos("rendered page with the message in the raw HTML too", soft404(func(r *store.Result) { rendered(r) }),
+				`its title reads "Page not found", and its main content has 20 words`),
+			neg("rendered page with the message in the raw HTML too, long main content", soft404(func(r *store.Result) {
+				rendered(r)
+				r.Extraction.Words = p(800)
+			})),
 			neg("rendered title is fine", soft404(func(r *store.Result) {
 				rendered(r)
 				r.Rendered.Title, r.Rendered.H1 = p("Acme shop"), p("Welcome")
