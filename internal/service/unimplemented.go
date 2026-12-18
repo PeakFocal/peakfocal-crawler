@@ -118,6 +118,11 @@ func (Unimplemented) FindingURLEvidence(context.Context, CrawlID, int64, int, in
 	return query.Window[FindingURL]{}, notYet("finding url evidence")
 }
 
+// FindingGroups implements FindingQueries.
+func (Unimplemented) FindingGroups(context.Context, CrawlID, int64) (URLGroups, error) {
+	return URLGroups{}, notYet("finding groups")
+}
+
 // RerunRules implements FindingQueries.
 func (Unimplemented) RerunRules(context.Context, CrawlID, RulesRequest) (RulesResult, error) {
 	return RulesResult{}, notYet("rerun rules")

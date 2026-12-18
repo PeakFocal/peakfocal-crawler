@@ -156,9 +156,13 @@ type FindingDetail struct {
 	service.StoredFinding
 	Examples      []service.FindingURL `json:"examples"`
 	ExamplesTotal int64                `json:"examples_total"`
+	// Patterns are the finding's URLs grouped by path pattern, largest
+	// first, from the first Patterns.Grouped of them.
+	Patterns service.URLGroups `json:"patterns"`
 }
 
-// Finding returns one finding with its first example URLs.
+// Finding returns one finding with its first example URLs and its URLs
+// grouped by path pattern.
 func (a *AnalysisAPI) Finding(ctx context.Context, id service.CrawlID, findingID int64) (FindingDetail, error) {
 	f, err := a.app.svc.Finding(ctx, id, findingID)
 	if err != nil {
@@ -168,7 +172,11 @@ func (a *AnalysisAPI) Finding(ctx context.Context, id service.CrawlID, findingID
 	if err != nil {
 		return FindingDetail{}, fmt.Errorf("finding: examples: %w", err)
 	}
-	return FindingDetail{StoredFinding: f, Examples: ex.Items, ExamplesTotal: int64(f.URLCount)}, nil
+	gr, err := a.app.svc.FindingGroups(ctx, id, findingID)
+	if err != nil {
+		return FindingDetail{}, fmt.Errorf("finding: patterns: %w", err)
+	}
+	return FindingDetail{StoredFinding: f, Examples: ex.Items, ExamplesTotal: int64(f.URLCount), Patterns: gr}, nil
 }
 
 // FindingURLs returns a window of a finding's URLs with their evidence.

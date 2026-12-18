@@ -80,6 +80,7 @@ export type {
   OriginAccess,
   Overview,
   PageRecord,
+  PathGroup,
   RecordField,
   RedirectHop,
   RenderInfo,
@@ -87,6 +88,7 @@ export type {
   ScoreResult,
   Status,
   UpdateInfo,
+  URLGroups,
   UsageConflict,
   UsageSignal,
 } from "../../bindings/github.com/PeakFocal/peakfocal-crawler/internal/service/models";
