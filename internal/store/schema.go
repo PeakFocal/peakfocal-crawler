@@ -20,6 +20,7 @@ func migrations() []migration {
 		{version: 4, name: "agent-native checks", sql: schemaV4},
 		{version: 5, name: "mixed content", sql: schemaV5},
 		{version: 6, name: "inferred assessments", sql: schemaV6},
+		{version: 7, name: "body canonicals and sitemap limits", sql: schemaV7},
 	}
 }
 
@@ -631,4 +632,18 @@ CREATE TABLE llm_inputs (
 );
 
 ALTER TABLE findings ADD COLUMN provenance TEXT;
+`
+
+// schemaV7 (v0.2.0) stores two facts the v0.2.0 rules read that earlier
+// files dropped. page_fields.body_canonicals is a JSON array of the
+// rel=canonical links found in <body>, which search engines ignore: "[]"
+// for a raw page with none, NULL for pages stored before this schema,
+// which the rule treats as not assessed. sitemaps.truncated names the
+// limit that cut a sitemap file short when it was read, "entries" (more
+// than 50,000) or "bytes" (more than 50 MB) for the protocol's limits and
+// "fetch_limit" for the crawl's response size limit, and is the empty
+// string for a file read whole; NULL for files stored before this schema.
+const schemaV7 = `
+ALTER TABLE page_fields ADD COLUMN body_canonicals TEXT;
+ALTER TABLE sitemaps ADD COLUMN truncated TEXT;
 `

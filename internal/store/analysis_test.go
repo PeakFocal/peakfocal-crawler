@@ -93,3 +93,30 @@ func TestLinkedOnlyAfterJS(t *testing.T) {
 	assert.False(t, raw.LinkedOnlyAfterJS)
 	assert.False(t, raw.Orphan)
 }
+
+// TestVersion6FileMigratesToV7: a file written by v0.1.0 (schema 6) gains
+// the schema 7 columns as NULL, which the rules read as "not recorded",
+// never as "none found".
+func TestVersion6FileMigratesToV7(t *testing.T) {
+	ctx := context.Background()
+	db, err := sql.Open("sqlite", filepath.Join(t.TempDir(), "v6.test"))
+	require.NoError(t, err)
+	defer db.Close()
+	db.SetMaxOpenConns(1)
+	require.NoError(t, migrateWith(ctx, db, migrations()[:6]))
+	_, err = db.ExecContext(ctx, "INSERT INTO urls(url, url_hash, host, state) VALUES ('http://h/', 1, 'h', 'done')")
+	require.NoError(t, err)
+	_, err = db.ExecContext(ctx, "INSERT INTO page_fields(url_id, source, title) VALUES (1, 'raw', 'Home')")
+	require.NoError(t, err)
+	_, err = db.ExecContext(ctx, "INSERT INTO sitemaps(url, kind, status_code, entries) VALUES ('http://h/s.xml', 'urlset', 200, 3)")
+	require.NoError(t, err)
+	require.NoError(t, migrateWith(ctx, db, migrations()))
+	v, err := userVersion(ctx, db)
+	require.NoError(t, err)
+	assert.Equal(t, 7, v)
+	var body, trunc sql.NullString
+	require.NoError(t, db.QueryRowContext(ctx, "SELECT body_canonicals FROM page_fields WHERE url_id = 1").Scan(&body))
+	require.NoError(t, db.QueryRowContext(ctx, "SELECT truncated FROM sitemaps WHERE url = 'http://h/s.xml'").Scan(&trunc))
+	assert.False(t, body.Valid)
+	assert.False(t, trunc.Valid)
+}

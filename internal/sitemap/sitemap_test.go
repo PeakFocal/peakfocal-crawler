@@ -35,7 +35,7 @@ func TestFixtureSitemaps(t *testing.T) {
 	idx, err := Parse(get(t, site.URL+"/sitemap_index.xml"))
 	require.NoError(t, err)
 	assert.Equal(t, KindIndex, idx.Kind)
-	require.Len(t, idx.Sitemaps, 6)
+	require.Len(t, idx.Sitemaps, 8)
 	assert.Equal(t, Ref{Loc: site.URL + "/sitemaps/pages.xml", Lastmod: "2026-11-01"}, idx.Sitemaps[0])
 
 	pages, err := Parse(get(t, site.URL+"/sitemaps/pages.xml"))
@@ -100,5 +100,22 @@ func TestEntryLimit(t *testing.T) {
 	doc, err := Parse(&gz)
 	require.NoError(t, err)
 	assert.True(t, doc.Truncated)
+	assert.Equal(t, TruncEntries, doc.TruncatedBy)
 	assert.Len(t, doc.URLs, MaxEntries)
+}
+
+func TestFixtureEmptyAndHugeSitemaps(t *testing.T) {
+	site := fixturesite.NewServer(t, &fixturesite.Options{GeneratedPages: 30})
+
+	empty, err := Parse(get(t, site.URL+"/sitemaps/empty.xml"))
+	require.NoError(t, err)
+	assert.Equal(t, KindURLSet, empty.Kind)
+	assert.Empty(t, empty.URLs)
+	assert.False(t, empty.Truncated)
+
+	huge, err := Parse(get(t, site.URL+"/sitemaps/huge.xml.gz"))
+	require.NoError(t, err)
+	assert.Len(t, huge.URLs, MaxEntries, "the 50,001st entry is cut")
+	assert.True(t, huge.Truncated)
+	assert.Equal(t, TruncEntries, huge.TruncatedBy)
 }

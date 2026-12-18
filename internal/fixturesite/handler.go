@@ -378,6 +378,8 @@ func (h *handler) sitemap(w http.ResponseWriter, r *http.Request) {
 <sitemap><loc>{{BASE}}/sitemaps/gen.xml.gz</loc></sitemap>
 <sitemap><loc>{{BASE}}/sitemaps/missing.xml</loc></sitemap>
 <sitemap><loc>{{BASE}}/sitemaps/malformed.xml</loc></sitemap>
+<sitemap><loc>{{BASE}}/sitemaps/empty.xml</loc></sitemap>
+<sitemap><loc>{{BASE}}/sitemaps/huge.xml.gz</loc></sitemap>
 </sitemapindex>
 `))
 	case "/sitemap.xml", "/sitemaps/pages.xml":
@@ -416,6 +418,21 @@ func (h *handler) sitemap(w http.ResponseWriter, r *http.Request) {
 		var entries []string
 		for i := range h.opts.GeneratedPages {
 			entries = append(entries, entry(fmt.Sprintf("{{BASE}}/gen/%d", i), ""))
+		}
+		var buf bytes.Buffer
+		zw := gzip.NewWriter(&buf)
+		_, _ = zw.Write(h.expand([]byte(urlset(entries...))))
+		_ = zw.Close()
+		serve(w, r, resp{status: http.StatusOK, ctype: "application/gzip", body: buf.Bytes()})
+	case "/sitemaps/empty.xml":
+		serve(w, r, xmlResp(urlset()))
+	case "/sitemaps/huge.xml.gz":
+		// One more entry than the protocol allows, all naming one page,
+		// so a crawl reads exactly 50,000 and records the cut. It is
+		// gzipped, so it stays small on the wire.
+		entries := make([]string, 50001)
+		for i := range entries {
+			entries[i] = entry("{{BASE}}/about", "")
 		}
 		var buf bytes.Buffer
 		zw := gzip.NewWriter(&buf)
