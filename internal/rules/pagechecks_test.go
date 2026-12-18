@@ -174,6 +174,20 @@ func pageCases() map[string][]pageCase {
 				rendered(r)
 				r.Extraction.Words = p(800)
 			})),
+			pos("one signal: rendering added text to a short raw shell", soft404(func(r *store.Result) {
+				r.Raw.WordCount = p(20)
+				rendered(r)
+				r.Rendered.WordCount = p(2000)
+			}), "One signal only: the main content was extracted from the raw document, not the rendered one."),
+			pos("message only after rendering, short rendered page", soft404(func(r *store.Result) {
+				r.Raw.Title = p("Acme shop")
+				rendered(r)
+				r.Rendered.Title, r.Rendered.WordCount = p("Not Found"), p(30)
+			}), `its title reads "Not Found", and the whole page has 30 words of visible text`),
+			pos("extraction without a source is of the raw HTML", soft404(func(r *store.Result) { r.Extraction.Source = nil }),
+				"main content has 20 words"),
+			pos("one signal: no words and no warnings", soft404(func(r *store.Result) { r.Extraction.Words = p(0) }),
+				"One signal only: the main-content extraction found no words."),
 			neg("rendered title is fine", soft404(func(r *store.Result) {
 				rendered(r)
 				r.Rendered.Title, r.Rendered.H1 = p("Acme shop"), p("Welcome")
@@ -434,14 +448,15 @@ func TestNotFoundPhrase(t *testing.T) {
 	for s, want := range map[string]string{
 		"404": "404", "Error 404 - Acme": "404", "PAGE NOT FOUND": "not found", "Not  found": "not found",
 		"Sorry, this page doesn\u2019t exist": "page doesn't exist", "The page could not be found.": "page could not be found",
-		"(404)": "404", "Page no longer exists": "page no longer exists",
+		"(404)": "404", "Page no longer exists": "page no longer exists", "Error 404.": "404", "404 | Acme": "404",
+		"404, page missing": "404", "\u201c404\u201d": "404", "Oops \u2013 404": "404",
 	} {
 		got, ok := notFoundPhrase(s)
 		assert.True(t, ok, s)
 		assert.Equal(t, want, got, s)
 	}
 	for _, s := range []string{"", "Acme shop", "Route 4040", "Not foundry work", "A404B", "Found it", "Lost and found",
-		"Notfound", "Café 404x"} {
+		"Notfound", "Café 404x", "1,404 results", "$404.00", "555-404-1234", "SKU-404-B", "Model 404.5", "404/500 errors"} {
 		_, ok := notFoundPhrase(s)
 		assert.False(t, ok, s)
 	}
