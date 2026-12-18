@@ -30,7 +30,7 @@ func get(t *testing.T, url string) io.Reader {
 }
 
 func TestFixtureSitemaps(t *testing.T) {
-	site := fixturesite.NewServer(t, &fixturesite.Options{GeneratedPages: 30})
+	site := fixturesite.NewServer(t, &fixturesite.Options{GeneratedPages: 30, HugeSitemap: true})
 
 	idx, err := Parse(get(t, site.URL+"/sitemap_index.xml"))
 	require.NoError(t, err)
@@ -105,7 +105,7 @@ func TestEntryLimit(t *testing.T) {
 }
 
 func TestFixtureEmptyAndHugeSitemaps(t *testing.T) {
-	site := fixturesite.NewServer(t, &fixturesite.Options{GeneratedPages: 30})
+	site := fixturesite.NewServer(t, &fixturesite.Options{GeneratedPages: 30, HugeSitemap: true})
 
 	empty, err := Parse(get(t, site.URL+"/sitemaps/empty.xml"))
 	require.NoError(t, err)

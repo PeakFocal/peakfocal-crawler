@@ -62,6 +62,12 @@ func fixtureSite(t *testing.T) *fixturesite.Site {
 	return fixturesite.NewServer(t, &fixturesite.Options{SlowDelay: 100 * time.Millisecond, OversizeBytes: 300 << 10, GeneratedPages: 20})
 }
 
+// goldenSite is fixtureSite with the 50,001-entry sitemap listed, which the
+// golden files cover. Other tests skip it: it is slow to parse and store.
+func goldenSite(t *testing.T) *fixturesite.Site {
+	return fixturesite.NewServer(t, &fixturesite.Options{SlowDelay: 100 * time.Millisecond, OversizeBytes: 300 << 10, GeneratedPages: 20, HugeSitemap: true})
+}
+
 // goldenConfig is a bounded crawl of the fixture site.
 func goldenConfig(site *fixturesite.Site) config.CrawlConfig {
 	c := config.Default()
@@ -94,7 +100,7 @@ func goldenViews() []query.Request {
 // crawlFixture runs a fresh fixture crawl and returns its exports with the
 // fixture's addresses replaced by placeholders.
 func crawlFixture(t *testing.T) []byte {
-	site := fixtureSite(t)
+	site := goldenSite(t)
 	l := newLocal(t)
 	ctx := t.Context()
 	id, err := l.Start(ctx, StartRequest{Config: goldenConfig(site)})

@@ -370,6 +370,10 @@ func (h *handler) sitemap(w http.ResponseWriter, r *http.Request) {
 	}
 	switch r.URL.Path {
 	case "/sitemap_index.xml":
+		huge := ""
+		if h.opts.HugeSitemap {
+			huge = "<sitemap><loc>{{BASE}}/sitemaps/huge.xml.gz</loc></sitemap>\n"
+		}
 		serve(w, r, xmlResp(`<?xml version="1.0" encoding="UTF-8"?>
 <sitemapindex xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
 <sitemap><loc>{{BASE}}/sitemaps/pages.xml</loc><lastmod>2026-11-01</lastmod></sitemap>
@@ -379,8 +383,7 @@ func (h *handler) sitemap(w http.ResponseWriter, r *http.Request) {
 <sitemap><loc>{{BASE}}/sitemaps/missing.xml</loc></sitemap>
 <sitemap><loc>{{BASE}}/sitemaps/malformed.xml</loc></sitemap>
 <sitemap><loc>{{BASE}}/sitemaps/empty.xml</loc></sitemap>
-<sitemap><loc>{{BASE}}/sitemaps/huge.xml.gz</loc></sitemap>
-</sitemapindex>
+`+huge+`</sitemapindex>
 `))
 	case "/sitemap.xml", "/sitemaps/pages.xml":
 		serve(w, r, xmlResp(urlset(

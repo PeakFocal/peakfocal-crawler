@@ -40,8 +40,13 @@ func hermetic(t *testing.T) {
 // crawlForReport runs the bounded golden crawl of the fixture site.
 func crawlForReport(t *testing.T, mutate func(*config.CrawlConfig)) (*Local, CrawlID, *fixturesite.Site) {
 	t.Helper()
+	return crawlForReportOn(t, fixtureSite(t), mutate)
+}
+
+// crawlForReportOn is crawlForReport on a site the caller made.
+func crawlForReportOn(t *testing.T, site *fixturesite.Site, mutate func(*config.CrawlConfig)) (*Local, CrawlID, *fixturesite.Site) {
+	t.Helper()
 	hermetic(t)
-	site := fixtureSite(t)
 	l := newLocal(t)
 	cfg := goldenConfig(site)
 	if mutate != nil {
@@ -105,7 +110,7 @@ func TestReportDeterministic(t *testing.T) {
 // -update to rewrite testdata/golden_report.md and .html.
 func TestReportGolden(t *testing.T) {
 	build := func() (string, string) {
-		l, id, site := crawlForReport(t, nil)
+		l, id, site := crawlForReportOn(t, goldenSite(t), nil)
 		dir := t.TempDir()
 		_, err := l.Report(t.Context(), id, ReportRequest{MarkdownPath: filepath.Join(dir, "r.md"), HTMLPath: filepath.Join(dir, "r.html"),
 			Options: ReportOptions{GeneratedAt: fixedTime}})
