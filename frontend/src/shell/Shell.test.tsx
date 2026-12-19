@@ -93,7 +93,7 @@ describe("the shell with one area", () => {
     expect(screen.queryByRole("navigation", { name: "Crawler" })).toBeNull();
     // Keyboard focus moves to the button that replaced the one that was used.
     await tick();
-    const expand = screen.getByRole("button", { name: "Expand" });
+    const expand = screen.getByRole("button", { name: "Show the sidebar" });
     expect(document.activeElement).toBe(expand);
     fireEvent.click(expand);
     expect(screen.getByRole("navigation", { name: "Crawler" })).toBeTruthy();

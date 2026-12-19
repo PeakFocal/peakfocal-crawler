@@ -176,6 +176,9 @@
 }
 /* Motion plays only when the system has not asked for less. */
 @media (prefers-reduced-motion: no-preference) {
+  .peek-in {
+    animation: peek-in 120ms ease-out;
+  }
   .pfm.a-swivel .pN {
     animation: pfm-swivel-near 5s ease-in-out infinite;
   }
@@ -205,5 +208,17 @@
     border-radius: 2px;
     background: var(--color-text-secondary);
     animation: pf-bar 1.6s ease-in-out infinite;
+  }
+}
+
+/* The second column shown over the page slides in; with reduced motion it just appears (see the guarded block above). */
+@keyframes peek-in {
+  from {
+    transform: translateX(-12px);
+    opacity: 0;
+  }
+  to {
+    transform: none;
+    opacity: 1;
   }
 }

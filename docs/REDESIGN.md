@@ -1,6 +1,6 @@
 # Shell redesign: instructions
 
-Status: in progress (19 Dec 2026). R1 and R2 are done; R3 to R6 are not started. This file is the work order for ADR 0022 (rail and second column). Branch: `redesign/rail-shell`.
+Status: in progress (19 Dec 2026). R1 to R3 are done; R4 to R6 are not started. This file is the work order for ADR 0022 (rail and second column). Branch: `redesign/rail-shell`.
 
 Read first: `CLAUDE.md`, `docs/adr/0022-shell-rail-and-panel.md`, and the five mockups in `docs/mockups/redesign/` (they show the real navigation labels, scrolled to the Analysis group; open the `.html` files in a browser at a width of 1440 px). The mockups use sample data and are a visual reference, not a pixel spec.
 
@@ -92,6 +92,8 @@ Done notes for R2:
 
 ### R3: collapse
 
+Status: done on 20 Dec 2026 (see the notes at the end of this step).
+
 Implement the three levels from the ADR: column hidden (Collapse or Expand button, Cmd/Ctrl+B), peek (hover or focus on a rail item while the column is hidden; closes on page click or Esc; the page does not move), and rail hidden (Cmd/Ctrl+Shift+B, with a left-edge tab to restore). Show `Breadcrumb.tsx` above the page title while the column is hidden. Collapse the column below 1100 px of window width, using a `ResizeObserver` or a media query. Never trap focus in the peek overlay. While the rail is hidden because it has one item (R2 to R4 builds, tests), Collapse hides the only navigation: show the left-edge tab for that state too.
 
 Persist `columnState` and `railHidden`. Prefer the mechanism the preferences dialog already uses, if it stores UI settings. If it stores none, use `localStorage` under `peakfocal.shell.v1`, read inside a `try` and fall back to the defaults. Nothing sensitive is stored.
@@ -99,6 +101,21 @@ Persist `columnState` and `railHidden`. Prefer the mechanism the preferences dia
 Add the shortcuts to the shortcuts dialog. Respect `prefers-reduced-motion` for the peek slide (no animation).
 
 Exit: tests for each level and for restoring from storage; the shortcuts work with a focused grid cell and in an open dialog (they must not fire inside a text field); with a second area registered, the app looks like `2-`, `3-` and `4-` in `docs/mockups/redesign/`.
+
+Done notes for R3:
+
+- Store (`store/shell.ts`): `narrow` (set by the shell from a `(max-width: 1099.98px)` media query), `columnOpen(state)` (open and not narrow), `showSidebar(hasRail)`. `columnState` and `railHidden` are what the reader chose; a narrow window changes what is shown, not the choice, so widening the window brings the column back.
+- Persistence (`store/shellStorage.ts`): `localStorage` under `<brand.binary>.shell.v1` (`peakfocal.shell.v1`), because the settings API holds no UI settings. Read in a `try`, defaults on any fault, only `columnState` and `railHidden` are saved.
+- Shell (`shell/Shell.tsx`): the column is pinned only while `columnOpen`; `ColumnPanel` leaves the layout otherwise and returns at the width the reader had (kept in a ref, which also closes the R2 gap about a lost width). Peek is an overlay (`aside` "Second column", 240 px, absolute, so the page does not move); opened by pointer or focus on a rail item, kept while the pointer or focus is on the rail or the peek, closed 300 ms after leaving, on Esc, on a press on the page, or when an item is chosen. Focus is never trapped. The left-edge tab shows when the rail is hidden, or when there is no rail and the column is not pinned.
+- Shortcuts: Ctrl/Cmd+B (column), Ctrl/Cmd+Shift+B (rail and column), Esc (closes the peek); ignored in input, textarea, select and editable elements; listed in the shortcuts dialog. The grid and dialogs do not stop key events, so they work from there.
+- `Breadcrumb.tsx` (Area, group, item) shows above the page while the column is not pinned.
+- With one area (this app until R5), Collapse leaves the left-edge tab, which replaces the R2 "Expand" strip; focus moves between the two.
+- With the column collapsed and a narrow window, the rail's Expand button shows the column as a peek and does not change the saved choice.
+- Motion: the peek slides in 120 ms only inside the `prefers-reduced-motion: no-preference` block.
+- Looked at in a browser (Vite, test fake API) at 1440 px and 1000 px: collapsed with breadcrumb, peek of another area, rail hidden with edge tab, saved state after reload, narrow window. Not run in the Wails window. Not compared pixel by pixel with `2-`, `3-` and `4-`.
+- Keyboard: the document order is the edge tab, the rail, the peek, then the page, so the peek can be reached with Tab from the rail. When the control that had focus goes away (peek closed, rail or column hidden or shown) focus moves to its replacement (the rail item that opened the peek, the edge tab, the first rail item, or the column's Collapse button), without opening a peek. Ctrl+B uses the letter the key types (not the physical key, except for layouts that type no Latin letter) and ignores key repeat.
+- Not done, for the owner to know: the peek stays open if the window loses focus with the pointer inside it (no `pointerleave`); that the saved width of the column survives leaving and returning depends on react-resizable-panels honouring `defaultSize` for a returning panel (looked at in a browser, no jsdom test); `localStorage` in the Wails webview (WebKitGTK on Linux) was not tried. The rail's focus-visible ring and the hover peek on touch devices are not designed here.
+
 
 ### R4: registering areas
 
