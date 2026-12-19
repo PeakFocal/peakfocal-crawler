@@ -1,8 +1,8 @@
 # Shell redesign: instructions
 
-Status: in progress (updated 20 Dec 2026). R1 to R5 are done; R6 is not started. This file is the work order for ADR 0022 (rail and second column). Branch: `redesign/rail-shell`.
+Status: done on 20 Dec 2026 (R1 to R6); the desktop build and a check in the Wails window are left to the owner. This file is the work order for ADR 0022 (rail and second column). Branch: `redesign/rail-shell`.
 
-Read first: `CLAUDE.md`, `docs/adr/0022-shell-rail-and-panel.md`, and the five mockups in `docs/mockups/redesign/` (they show the real navigation labels, scrolled to the Analysis group; open the `.html` files in a browser at a width of 1440 px). The mockups use sample data and are a visual reference, not a pixel spec.
+Read first: `CLAUDE.md`, `docs/adr/0022-shell-rail-and-panel.md`, and the five screens in `docs/mockups/redesign/`. They began as static mockups (19 Dec 2026, in the git history at `04dd020`) and are now screenshots of the real front end with sample data (R6).
 
 ## Goal
 
@@ -100,7 +100,7 @@ Persist `columnState` and `railHidden`. Prefer the mechanism the preferences dia
 
 Add the shortcuts to the shortcuts dialog. Respect `prefers-reduced-motion` for the peek slide (no animation).
 
-Exit: tests for each level and for restoring from storage; the shortcuts work with a focused grid cell and in an open dialog (they must not fire inside a text field); with a second area registered, the app looks like `2-`, `3-` and `4-` in `docs/mockups/redesign/`.
+Exit: tests for each level and for restoring from storage; the shortcuts work with a focused grid cell and in an open dialog (they must not fire inside a text field); with a second area registered, the app looks like the mockups `2-`, `3-` and `4-` (the HTML files of 19 Dec 2026, in the git history at `04dd020`; the folder now holds screenshots).
 
 Done notes for R3:
 
@@ -141,10 +141,10 @@ Done notes for R4:
 
 Status: done on 20 Dec 2026 (see the notes at the end of this step).
 
-Decided by the owner on 19 Dec 2026. Add a locked item to the rail while the registry holds no extra area. It is the second rail item, so from this step the rail shows in the shipped app, as in `1-rail-and-column.html`.
+Decided by the owner on 19 Dec 2026. Add a locked item to the rail while the registry holds no extra area. It is the second rail item, so from this step the rail shows in the shipped app, as in the mockup `1-rail-and-column.html` (git history, `04dd020`).
 
 - The item shows the label "Pro" and a small lock symbol (lucide `Lock`, at least 13 px, top right of the item), in the muted text colour. It is a button. Its accessible name is "Pro, not part of this app".
-- Selecting it opens a static page in the page area (`ProTeaser.tsx`): the title "What Pro adds", one sentence ("Your crawler stays exactly as it is. Pro adds areas next to it on the rail."), three short cards (Research, Plan, Repair) and, only if the front end already has a call that opens the system browser, a "Learn more" button. Today there is none (the About dialog has no link), so leave the button out; do not add a Go or Wails call for it. The mockup also shows a subtitle ("PeakFocal Pro is a separate paid edition") and a footnote; both are optional, and the footnote only applies with the button. See `5-locked-pro-item.html`. The second column is not shown for this item, the Collapse button is dimmed, and the top bar shows only the logo (the crawl controls belong to the Crawler area).
+- Selecting it opens a static page in the page area (`ProTeaser.tsx`): the title "What Pro adds", one sentence ("Your crawler stays exactly as it is. Pro adds areas next to it on the rail."), three short cards (Research, Plan, Repair) and, only if the front end already has a call that opens the system browser, a "Learn more" button. Today there is none (the About dialog has no link), so leave the button out; do not add a Go or Wails call for it. The mockup also shows a subtitle ("PeakFocal Pro is a separate paid edition") and a footnote; both are optional, and the footnote only applies with the button. See the mockup `5-locked-pro-item.html` (git history, `04dd020`; the screenshot `5-locked-pro-item.png` has no subtitle, footnote or button). The second column is not shown for this item, the Collapse button is dimmed, and the top bar shows only the logo (the crawl controls belong to the Crawler area).
 - All its strings are in one file, `shell/proTeaser.strings.ts`. Nothing else in the code, comments or tests names the other edition.
 - No network request, no telemetry, no stored state. The page never reads the crawl.
 - The item is not shown once the registry has an extra area, and it is not counted as an area by the registry.
@@ -160,14 +160,25 @@ Done notes for R5:
 - Moving to the locked item closes a peek of the Crawler. Ctrl/Cmd+B does nothing on the locked page, except that it brings back a hidden rail. The unselected item and the dimmed Collapse use the muted colour. `showSidebar` lost its `hasRail` parameter.
 - Left out as the work order allows: the subtitle and the footnote (both name the edition or belong to the "Learn more" button). No "Learn more" button: the front end has no call that opens the system browser.
 - Because the rail now always has two or more items in this app, the "no rail with one area" path is gone: `Column`'s `withCollapse` option, the Expand strip logic and the focus case for it were removed. The tests of that path now check the rail's Collapse and Expand buttons. A build that registers areas has the same rail without the locked item.
-- Looked at in a browser (Vite, test fake API) at 1440 px: the rail with the locked item, and its page; it matches `5-locked-pro-item.html` without the subtitle and the button. Not run in the Wails window. The dimmed Collapse is lower in contrast than normal text on purpose.
+- Looked at in a browser (Vite, test fake API) at 1440 px: the rail with the locked item, and its page; it matches the mockup `5-locked-pro-item.html` (git history) without the subtitle and the button. Not run in the Wails window. The dimmed Collapse is lower in contrast than normal text on purpose.
 
 
 ### R6: finish
 
+Status: done on 20 Dec 2026 (see the notes at the end of this step).
+
 Record the checklist in `docs/PHASES.md`, add a CHANGELOG entry ("New shell: a rail of areas and a collapsible second column"), replace the sample screens in `docs/mockups/redesign/` with real screenshots, and run `pnpm check` and the desktop build. Check at 1280, 1440 and 1100 px wide, and with the OS set to reduced motion.
 
 Exit: the checklist with evidence, and the list of small gaps you filled.
+
+Done notes for R6:
+
+- CHANGELOG entry under Unreleased, Changed ("New shell: a rail of areas and a collapsible second column"). `docs/user/desktop.md` describes the rail, the column, Collapse, the peek, the shortcuts and the 1100 px rule.
+- `docs/mockups/redesign/`: the five HTML mockups are replaced by five PNG screenshots of the real front end (headless Chrome, 1440 by 900, the test fake of the desktop API with a sample site). They were not taken in the Wails window. README says how to take them again.
+- Checks: `tsc`, `biome check .` and `vitest run` (what `pnpm check` runs; `pnpm` itself does not start in a worktree, see R1) pass with 160 tests; `vite build --mode production` builds; `go build ./...`, `go vet ./...`, `go test ./internal/desktop ./internal/archtest` pass; this branch changes no Go file. **The desktop build (`go build -tags desktop`) could not run here: the `webkitgtk-6.0` development package is not installed, and neither `wails3` nor `task` is on the path.** The owner should run `task build` once.
+- Widths: looked at 1440, 1280, 1100 and 1099 px. At 1100 the column is pinned; at 1099 it is not (breadcrumb, rail button reads Expand). With the system set to reduced motion (Chrome's `--force-prefers-reduced-motion`) the computed animation of the peek is `none`; without it, `peek-in`.
+- A small gap found while taking the screenshots and fixed here: in a window narrower than 1100 px at start-up, the focus-keeping effect of the shell moved focus to the Crawler rail item (a focus ring on first paint). It now moves focus only when the element that had focus has left the page (`shell/Shell.tsx`; tests in `shell/ShellCollapse.test.tsx`: a start-up in a narrow window, and a collapse with nothing focused).
+- Not done, as the work order says: the menu entries for the three collapse levels (a Go change).
 
 ## Decided by the owner (19 Dec 2026)
 

@@ -259,6 +259,12 @@ describe("narrow windows", () => {
     expect(screen.getByRole("navigation", { name: "Crawler" })).toBeTruthy();
   });
 
+  it("a window that opens narrow does not take focus", async () => {
+    matchMedia(true);
+    await open();
+    expect(document.activeElement).toBe(document.body);
+  });
+
   it("the rail's Expand button shows the column over the page when the window is narrow", async () => {
     matchMedia(true);
     const { shell } = await open();
@@ -273,5 +279,16 @@ describe("narrow windows", () => {
     matchMedia(false);
     await open();
     expect(window.matchMedia).toHaveBeenCalledWith(expect.stringMatching(/max-width:\s*1099/));
+  });
+});
+
+describe("focus is not taken when nothing had it", () => {
+  it("collapsing with the body focused leaves focus alone", async () => {
+    const { shell } = await open();
+    (document.activeElement as HTMLElement | null)?.blur();
+    press({ key: "b", ctrlKey: true });
+    await tick();
+    expect(shell.getState().columnState).toBe("collapsed");
+    expect(document.activeElement).toBe(document.body);
   });
 });

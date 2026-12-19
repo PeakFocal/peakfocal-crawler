@@ -101,12 +101,22 @@ export function Shell({ children }: { children: ReactNode }) {
   const area = areas.find((a) => a.id === areaId);
   const peeked = areas.find((a) => a.id === peekId);
   // When the control that had keyboard focus goes away (the column, the peek or the rail is hidden or shown), focus moves to the one that took its place.
+  // Only when the element that had focus has left the page: with nothing focused (the window has just opened) focus stays where it is.
   const last = useRef({ pinned, railHidden, peekId });
+  const focused = useRef<EventTarget | null>(null);
+  useEffect(() => {
+    const on = (e: FocusEvent) => {
+      focused.current = e.target;
+    };
+    window.addEventListener("focusin", on);
+    return () => window.removeEventListener("focusin", on);
+  }, []);
   useEffect(() => {
     const p = last.current;
     last.current = { pinned, railHidden, peekId };
     if (p.pinned === pinned && p.railHidden === railHidden && p.peekId === peekId) return;
-    if (document.activeElement !== document.body) return;
+    const was = focused.current;
+    if (!(was instanceof Node) || was.isConnected || document.activeElement !== document.body) return;
     const rail = (sel: string) => document.querySelector<HTMLElement>(`#shell-rail ${sel}`);
     const target = railHidden
       ? document.getElementById("shell-tab")
