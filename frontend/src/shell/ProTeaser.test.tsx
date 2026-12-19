@@ -4,7 +4,8 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { act, fireEvent, render, screen, within } from "@testing-library/react";
-import { beforeAll, describe, expect, it } from "vitest";
+import { beforeAll, describe, expect, it, vi } from "vitest";
+import { brand } from "../generated/brand";
 import { createAppStore } from "../store/app";
 import { StoresProvider } from "../store/context";
 import { createGridStore } from "../store/grid";
@@ -12,7 +13,10 @@ import { createShellStore } from "../store/shell";
 import { persistShell } from "../store/shellStorage";
 import { FakeApi, makeSection, makeStatus } from "../test/fakeApi";
 import { Workspace } from "../workspace/Workspace";
+import { openLink } from "./openLink";
 import { teaser } from "./proTeaser.strings";
+
+vi.mock("./openLink", () => ({ openLink: vi.fn() }));
 
 beforeAll(() => {
   globalThis.ResizeObserver ??= class {
@@ -87,6 +91,16 @@ describe("the locked rail item", () => {
     fireEvent.click(within(rail()).getByRole("button", { name: /Crawler/ }));
     expect(screen.getByRole("navigation", { name: "Crawler" })).toBeTruthy();
     expect(screen.getByText("Start URL")).toBeTruthy();
+  });
+
+  it("has a link that opens the page in the system browser and does not navigate the window", async () => {
+    await open();
+    fireEvent.click(within(rail()).getByRole("button", { name: teaser.itemName }));
+    const link = screen.getByRole("link", { name: teaser.cta });
+    expect(new URL(teaser.url).hostname).toBe(brand.domain);
+    expect(link.getAttribute("href")).toBe(teaser.url);
+    expect(fireEvent.click(link)).toBe(false); // default prevented
+    expect(openLink).toHaveBeenCalledWith(teaser.url);
   });
 
   it("calls no Api method while the page is open, and puts nothing in storage", async () => {
