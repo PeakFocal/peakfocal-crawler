@@ -14,6 +14,7 @@ The shell has a top bar, a **rail** of areas, a **second column** with the tree 
 - **Area registry.** The shell reads a registry of areas. An area has an id, a label, an icon, an order, a second-column tree, its screens, a first screen and an optional top-bar slot. The Crawler area is not registered; the shell owns it, so this app registers nothing. A build that extends the app registers more areas before the first render.
 - **Second column.** It is the only tree level. A view of a screen is an item in the column, not a tab or a third level. Counts show at the right of an item, as now.
 - **Top bar.** The mark and the name are first on the left. The crawl controls (start URL, Pause or Continue, Stop, the progress bar, the credentials button, Export, Close) show only while the Crawler area is open. Other areas may add items on the right through the top-bar slot.
+- **Locked Pro item.** While no extra area is registered, the rail shows one more item: the name "Pro" with a lock symbol. It opens a static page, "What Pro adds", with a short description and, if the app already has a way to open the browser, a link to the product page. It makes no network request and sends no data. No second column shows for it, and the top bar shows only the logo. When a build registers its own areas, the item is not shown. This is the only place this app names the paid edition (owner decision, 19 Dec 2026). Its strings are in one file. See `docs/REDESIGN.md`, step R5.
 - **Bottom of the rail.** A "Collapse" button. An area may also ask for a place at the bottom of the rail (Settings, in the paid edition).
 - **Collapse, three levels.**
   1. The Collapse button, or Cmd+B (Ctrl+B), hides the second column. The rail stays and the button reads "Expand". A breadcrumb above the page title shows the place (Crawler, Analysis, Issues).
@@ -21,15 +22,15 @@ The shell has a top bar, a **rail** of areas, a **second column** with the tree 
   3. Cmd+Shift+B (Ctrl+Shift+B) hides the rail as well. A small tab on the left edge brings it back.
 - **Narrow windows.** Below 1100 px the second column collapses on its own. The state is kept on this computer (see `docs/REDESIGN.md`, step R3).
 
-**Proposed** (needs the owner): the three shortcuts, the 1100 px limit, the hover peek and the tab on the left edge. The owner chose the three levels, not the keys.
+The owner accepted the three shortcuts, the 1100 px limit, the hover peek and the tab on the left edge (19 Dec 2026).
 
 ## Consequences
 
 - **All users see the new shell.** It is a visible change of a released app. Ship it in a minor release with a CHANGELOG entry and the screens in `docs/mockups/redesign/`.
-- **One area is a thin rail.** With only the Crawler area, the rail holds one item and the Collapse button. **Open for the owner:** hide the rail while only one area exists (the second column then sits at the left edge, as the navigation does today) and show it when a second area registers. The mockups show the rail, as chosen.
+- **Rail visibility.** The rail shows when it has two or more items: areas, or an area and the locked Pro item. With one item it is hidden, the second column sits at the left edge as the navigation does today, and the Collapse button moves to the top of the column. This app shows the locked item, so its rail shows.
 - **Menu.** The View menu entries open sections through `menuSections` in `App.tsx`. They must keep working: choosing an entry selects the Crawler area and the section. Menu entries for the three collapse levels are optional and need a change in `internal/desktop`. The shortcuts work without them.
 - **No engine change.** Nothing in Go changes. The section list, counts and crawl state come from the same calls as now.
-- **Extension point.** The area registry is the "route and navigation registry" that the paid edition needs (its UP-5). The Findings action slot and the grid column slot are separate and are not part of this record.
+- **Extension point.** The area registry is the "route and navigation registry" that the paid edition needs (its UP-5). The Issues action slot and the grid column slot are separate and are not part of this record.
 - **Not changed:** the screens inside the page, the grid, the inspector, the status bar, the crawl file, and the design tokens.
 
 Do not reopen without a concrete blocker.

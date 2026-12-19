@@ -2,7 +2,7 @@
 
 Status: ready to build (19 Dec 2026). Not started. This file is the work order for ADR 0022 (rail and second column). Branch: `redesign/rail-shell`.
 
-Read first: `CLAUDE.md`, `docs/adr/0022-shell-rail-and-panel.md`, and the four mockups in `docs/mockups/redesign/` (they show the real navigation labels, scrolled to the Analysis group; open the `.html` files in a browser at a width of 1440 px). The mockups use sample data and are a visual reference, not a pixel spec.
+Read first: `CLAUDE.md`, `docs/adr/0022-shell-rail-and-panel.md`, and the five mockups in `docs/mockups/redesign/` (they show the real navigation labels, scrolled to the Analysis group; open the `.html` files in a browser at a width of 1440 px). The mockups use sample data and are a visual reference, not a pixel spec.
 
 ## Goal
 
@@ -14,7 +14,7 @@ Replace the single navigation panel with a rail of areas and a second column, ad
 - One step at a time (CLAUDE.md). End each step with its checklist, pass or fail, with evidence, then stop for review.
 - Tests with the code. TypeScript strict, no `any`, Biome clean. Run `pnpm check` in `frontend/` (it runs `tsc`, Biome and Vitest).
 - Every new source file starts with `// SPDX-License-Identifier: Apache-2.0`.
-- Do not name any other edition of the app in code, comments or tests. The registry is generic.
+- Do not name any other edition of the app in code, comments or tests, except in the locked item of step R5 (one strings file). The registry is generic.
 - Text of 13 px or more for new labels, sentence case, no new colours. Use the tokens in `frontend/src/theme/tokens.ts` and the matching theme variables in `styles.css`.
 - If the ADR or the mockups are wrong, unclear or contradict each other, stop and ask with a recommended answer. Small gaps are yours; list them in the step summary.
 
@@ -23,7 +23,7 @@ Replace the single navigation panel with a rail of areas and a second column, ad
 Verified in the code on 19 Dec 2026:
 
 - `frontend/src/workspace/Workspace.tsx` lays out a horizontal `react-resizable-panels` `Group`: a `Panel` with `Nav` (16% default, 180 px minimum, 30% maximum), a `Separator`, then the grid with the `Inspector`, or an analysis screen. `TopBar` is above it, `StatusBar` below.
-- `frontend/src/workspace/Nav.tsx` renders the groups `overview`, `crawl`, `analysis` and `page` from `useGrid((s) => s.sections)`, with counts from `s.counts`, and calls `setSection`. It filters by group only, so every group always shows. The section list is built in Go, in `internal/desktop/sections.go`: Overview; 21 Crawl data views (All URLs to Agent signals); Analysis (Issues, Site structure, Duplicates, AI access audit, Report); Selected page (Raw vs rendered, Agent view). The list is about 34 rows, so the column scrolls today. Keep that.
+- `frontend/src/workspace/Nav.tsx` renders the groups `overview`, `crawl`, `analysis` and `page` from `useGrid((s) => s.sections)`, with counts from `s.counts`, and calls `setSection`. It filters by group only, so every group always shows. The section list is built in Go, in `internal/desktop/sections.go`: Overview; 21 Crawl data views (All URLs to Agent signals); Analysis (Issues, Site structure, Duplicates, AI access audit, Report); Selected page (Raw vs rendered, Agent view). The list is about 30 rows, so the column scrolls today. Keep that.
 - `frontend/src/workspace/TopBar.tsx` shows the logo, the start URL, Pause or Continue, Stop, the crawl progress bar, the credentials button (only for a crawl that can resume), Export and Close. It returns `null` when no crawl is open.
 - `frontend/src/App.tsx` maps View-menu actions to section ids (`menuSections`) and calls `grid.setSection`.
 - State is in two zustand stores, created in `store/app.ts` and `store/grid.ts` and handed to components through React context (`store/context.tsx`, with the hooks `useApp` and `useGrid`). They are not singletons. There is no `localStorage` use yet. `PreferencesDialog` in `components/Dialogs.tsx` stores no UI settings (only the update check, through the Go API).
@@ -58,45 +58,57 @@ Add `Rail.tsx`, `Column.tsx` and `Shell.tsx`. In `Workspace.tsx` replace the `Na
 
 - The rail is a `nav` landmark labelled "Areas". An item is a button with an icon (lucide, 1.5 px stroke) over a 13 px label, 84 px wide. The selected area has the selected background and the 3 px accent edge, as in the mockups. A "Collapse" button sits at the bottom.
 - The column is a `nav` landmark labelled with the area name.
-- The top bar keeps the logo first on the left. The whole crawl group (start URL, Pause or Continue, Stop, progress bar, credentials button, Export, Close) shows only while the Crawler area is open. In this app that is always, so the top bar looks as it does today.
+- The rail renders only when it has two or more items (areas plus the locked item of R5). With one item it is hidden, the column sits at the left edge, and the Collapse button moves to the top of the column.
+- The top bar keeps the logo first on the left. The whole crawl group (start URL, Pause or Continue, Stop, progress bar, credentials button, Export, Close) shows only while the Crawler area is open. While the locked item of R5 is selected the top bar shows only the logo.
 
-Exit: every View-menu action still selects the right section (test `App` with a menu event); keyboard order is rail, then column, then page; the app looks like `1-rail-and-column.html`.
+Exit: every View-menu action still selects the right section (test `App` with a menu event); keyboard order is rail, then column, then page. Until R5 the rail has one item and is hidden, so with only Crawler the app looks as it does today, with Collapse at the top of the column. Test the rail with a second area registered in the test (and in the dev build); with it the app looks like `1-rail-and-column.html`.
 
 ### R3: collapse
 
-Implement the three levels from the ADR: column hidden (Collapse or Expand button, Cmd/Ctrl+B), peek (hover or focus on a rail item while the column is hidden; closes on page click or Esc; the page does not move), and rail hidden (Cmd/Ctrl+Shift+B, with a left-edge tab to restore). Show `Breadcrumb.tsx` above the page title while the column is hidden. Collapse the column below 1100 px of window width, using a `ResizeObserver` or a media query. Never trap focus in the peek overlay.
+Implement the three levels from the ADR: column hidden (Collapse or Expand button, Cmd/Ctrl+B), peek (hover or focus on a rail item while the column is hidden; closes on page click or Esc; the page does not move), and rail hidden (Cmd/Ctrl+Shift+B, with a left-edge tab to restore). Show `Breadcrumb.tsx` above the page title while the column is hidden. Collapse the column below 1100 px of window width, using a `ResizeObserver` or a media query. Never trap focus in the peek overlay. While the rail is hidden because it has one item (R2 to R4 builds, tests), Collapse hides the only navigation: show the left-edge tab for that state too.
 
 Persist `columnState` and `railHidden`. Prefer the mechanism the preferences dialog already uses, if it stores UI settings. If it stores none, use `localStorage` under `peakfocal.shell.v1`, read inside a `try` and fall back to the defaults. Nothing sensitive is stored.
 
 Add the shortcuts to the shortcuts dialog. Respect `prefers-reduced-motion` for the peek slide (no animation).
 
-Exit: tests for each level and for restoring from storage; the shortcuts work with a focused grid cell and in an open dialog (they must not fire inside a text field); the app looks like `2-`, `3-` and `4-` in `docs/mockups/redesign/`.
+Exit: tests for each level and for restoring from storage; the shortcuts work with a focused grid cell and in an open dialog (they must not fire inside a text field); with a second area registered, the app looks like `2-`, `3-` and `4-` in `docs/mockups/redesign/`.
 
 ### R4: registering areas
 
 Export `registerAreas(areas: Area[])` for a build that wraps this front end. It must run before the first render and not after. With an extra area registered the rail shows it in `order`, then the `bottom` areas, then the Collapse button. An area's screens render in the page; its top-bar slot renders on the right of the top bar while it is open. Write a test that registers a fake area and walks through selecting it, collapsing, and peeking.
 
-Exit: the fake-area test passes; with no registered area the app is identical to the R3 result.
+Exit: the fake-area test passes; with no registered area the app is identical to the R3 result (rail hidden).
 
-### R5: finish
+### R5: the locked Pro item
+
+Decided by the owner on 19 Dec 2026. Add a locked item to the rail while the registry holds no extra area. It is the second rail item, so from this step the rail shows in the shipped app, as in `1-rail-and-column.html`.
+
+- The item shows the label "Pro" and a small lock symbol (lucide `Lock`, at least 13 px, top right of the item), in the muted text colour. It is a button. Its accessible name is "Pro, not part of this app".
+- Selecting it opens a static page in the page area (`ProTeaser.tsx`): the title "What Pro adds", one sentence ("Your crawler stays exactly as it is. Pro adds areas next to it on the rail."), three short cards (Research, Plan, Repair) and, only if the front end already has a call that opens the system browser, a "Learn more" button. Today there is none (the About dialog has no link), so leave the button out; do not add a Go or Wails call for it. The mockup also shows a subtitle ("PeakFocal Pro is a separate paid edition") and a footnote; both are optional, and the footnote only applies with the button. See `5-locked-pro-item.html`. The second column is not shown for this item, the Collapse button is dimmed, and the top bar shows only the logo (the crawl controls belong to the Crawler area).
+- All its strings are in one file, `shell/proTeaser.strings.ts`. Nothing else in the code, comments or tests names the other edition.
+- No network request, no telemetry, no stored state. The page never reads the crawl.
+- The item is not shown once the registry has an extra area, and it is not counted as an area by the registry.
+
+Exit: a component test shows the item with one area and not with two; a test selects it and sees the page; a test asserts that no `Api` method is called while it is open.
+
+### R6: finish
 
 Record the checklist in `docs/PHASES.md`, add a CHANGELOG entry ("New shell: a rail of areas and a collapsible second column"), replace the sample screens in `docs/mockups/redesign/` with real screenshots, and run `pnpm check` and the desktop build. Check at 1280, 1440 and 1100 px wide, and with the OS set to reduced motion.
 
 Exit: the checklist with evidence, and the list of small gaps you filled.
 
-### Optional, only if the owner says yes: a teaser for the extended edition
+## Decided by the owner (19 Dec 2026)
 
-Not part of R1 to R5. The mockups do not show it. If the owner wants a locked item on the rail while no extra area is registered, add it as a separate step with its own ADR line: a static page, no network call, gone as soon as an area registers.
+1. The app shows a locked Pro item (step R5).
+2. The rail shows only when it has two or more items; with one item it is hidden and Collapse moves to the top of the column (step R2). In this app the locked item is always there, so the rail shows.
+3. The Analysis screen keeps its name "Issues".
+4. The shortcuts, the 1100 px limit, the hover peek and the left-edge tab are accepted (step R3).
 
-## Open for the owner before R2
-
-1. **One area.** With only the Crawler area, the rail holds one item. Recommended: hide the rail while the registry has one area, so the app looks like today's with a Collapse control on the column, and show the rail when a second area registers. The mockups show the rail.
-2. **Shortcuts and the 1100 px limit.** Marked Proposed in the ADR. Recommended: accept as written.
-3. **Menu entries** for the three collapse levels. Needs a Go change in `internal/desktop`. Recommended: add later, not in R1 to R5.
+Still open: menu entries for the three collapse levels. They need a Go change in `internal/desktop`. Recommended: add later, not in R1 to R6.
 
 ## Do not
 
-- Do not change the Findings screen, the grid, the inspector, or any crawl logic.
+- Do not show the dashed "Repair in your repository" card of the design boards in the Issues inspector; it is not part of the decision. Do not change the Issues screen, the grid, the inspector, or any crawl logic.
 - Do not store crawl data, URLs or credentials in the shell state.
 - Do not make the rail depend on the window size, except the 1100 px column rule.
 - Do not merge before the owner has seen R2 running.
