@@ -4,7 +4,8 @@ import { useEffect, useState } from "react";
 import { Logo } from "../components/Logo";
 import { Button } from "../components/ui";
 import { count } from "../lib/format";
-import { useApp } from "../store/context";
+import { CRAWLER_AREA_ID } from "../shell/crawlerArea";
+import { useApp, useShell } from "../store/context";
 import { ExportDialog } from "./ExportDialog";
 
 export function TopBar() {
@@ -19,10 +20,18 @@ export function TopBar() {
   const setExporting = (v: boolean) => setDialog(v ? "export" : null);
   // Stop waits for the analysis pass; one click is enough.
   const [stopping, setStopping] = useState(false);
+  const inCrawler = useShell((s) => s.areaId === CRAWLER_AREA_ID);
   const state = crawl?.state;
   // biome-ignore lint/correctness/useExhaustiveDependencies: a state change ends the wait for Stop
   useEffect(() => setStopping(false), [state]);
   if (!crawl) return null;
+  // The crawl controls belong to the Crawler area; another area has the logo and its own items.
+  if (!inCrawler)
+    return (
+      <header className="flex h-14 items-center gap-4 border-b border-border bg-surface px-4">
+        <Logo size="sm" />
+      </header>
+    );
   const c = crawl.counters;
   const fetched = c.done + c.failed;
   const found = Math.max(c.discovered - c.skipped, fetched);

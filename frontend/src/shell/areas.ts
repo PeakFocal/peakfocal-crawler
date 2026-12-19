@@ -41,6 +41,8 @@ export interface Area {
   /** The route the rail item opens: a section id for the Crawler, an area route for others. */
   firstRoute: string;
   tree(state: TreeState): AreaTree;
+  /** Called when an item of this area's column is chosen. The Crawler area is handled by the shell (it selects a section). */
+  select?(itemId: string): void;
   /** Items for the right side of the top bar while the area is open. */
   topBar?: ComponentType;
 }

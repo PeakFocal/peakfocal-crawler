@@ -5,7 +5,8 @@ import { Jobs } from "./components/Jobs";
 import { Splash } from "./components/Splash";
 import { SettingsScreen } from "./screens/SettingsScreen";
 import { StartScreen } from "./screens/StartScreen";
-import { useApi, useApp, useAppStore, useGridStore } from "./store/context";
+import { CRAWLER_AREA_ID } from "./shell/crawlerArea";
+import { useApi, useApp, useAppStore, useGridStore, useShellStore } from "./store/context";
 import { Workspace } from "./workspace/Workspace";
 
 /** Navigation entries the View menu's shortcuts open. */
@@ -28,6 +29,7 @@ function useMenu() {
   const api = useApi();
   const app = useAppStore();
   const grid = useGridStore();
+  const shell = useShellStore();
   useEffect(
     () =>
       api.onMenu((m) => {
@@ -70,9 +72,13 @@ function useMenu() {
             return;
         }
         const section = menuSections[m.action];
-        if (section && s.crawl && s.screen === "workspace") grid.getState().setSection(section);
+        if (section && s.crawl && s.screen === "workspace") {
+          // A View-menu entry belongs to the Crawler area.
+          shell.getState().selectArea(CRAWLER_AREA_ID);
+          grid.getState().setSection(section);
+        }
       }),
-    [api, app, grid],
+    [api, app, grid, shell],
   );
 }
 
