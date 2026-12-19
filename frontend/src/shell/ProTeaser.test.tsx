@@ -69,6 +69,10 @@ describe("the locked rail item", () => {
     expect(screen.getAllByRole("heading", { level: 2 }).map((h) => h.textContent)).toEqual(
       teaser.cards.map((c) => c.title),
     );
+    // Each card has an icon, hidden from assistive technology.
+    const cards = within(screen.getByRole("region", { name: teaser.title })).getAllByRole("listitem");
+    expect(cards).toHaveLength(teaser.cards.length);
+    for (const c of cards) expect(c.querySelector("svg[aria-hidden='true']")).not.toBeNull();
     expect(screen.queryByRole("navigation", { name: "Crawler" })).toBeNull();
     expect(screen.queryByText("Start URL")).toBeNull();
     expect(screen.queryByTestId("grid-scroll")).toBeNull();
