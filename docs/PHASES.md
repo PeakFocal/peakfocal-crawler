@@ -437,3 +437,18 @@ Work order `docs/REDESIGN.md`, ADR 0022. Branch `redesign/rail-shell`.
 | Peek reachable by keyboard; focus kept when a control goes away | Pass | `shell/ShellCollapse.test.tsx` |
 | Saved column width after leaving and returning; `localStorage` in the Wails webview | **Not tested** (browser only / not run) | |
 | In the real desktop app (Wails window) | **Not run** | |
+
+## Shell redesign R4: registering areas (20 Dec 2026)
+
+Work order `docs/REDESIGN.md`, ADR 0022. Branch `redesign/rail-shell`.
+
+| Exit criterion (REDESIGN R4) | Result | Evidence |
+| --- | --- | --- |
+| `registerAreas` works before the first render and throws after it | Pass | `shell/areas.test.ts` (R1), `shell/ShellAreas.test.tsx` (R2) |
+| Rail shows the extra area in `order`, then bottom areas, then Collapse | Pass | `shell/ShellAreas.test.tsx` |
+| An area's page renders in the page area with its open item; its top-bar slot renders at the right of the top bar while it is open | Pass | `shell/ShellWalk.test.tsx` |
+| Fake-area walkthrough: select, choose items, collapse, peek | Pass | `shell/ShellWalk.test.tsx` |
+| With no registered area the app is identical to R3 (rail hidden) | Pass | R3 tests unchanged and passing |
+| `tsc`, Biome, Vitest | Pass: 151 tests, Biome clean | |
+| Unregistered area id, Alt+Left only in the Crawler, no section marked by a Crawler peek while another area is open | Pass | `shell/ShellWalk.test.tsx` |
+| Looked at in a browser / Wails window | **Not done in R4** (no visual change without a registered area; the page of a fake area is a test stub) | |

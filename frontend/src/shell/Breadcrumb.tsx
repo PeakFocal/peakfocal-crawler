@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-import { useGrid } from "../store/context";
+import { useGrid, useShell } from "../store/context";
 import type { Area } from "./areas";
 import { CRAWLER_AREA_ID } from "./crawlerArea";
 
@@ -8,15 +8,15 @@ export function Breadcrumb({ area }: { area: Area }) {
   const sections = useGrid((s) => s.sections);
   const counts = useGrid((s) => s.counts);
   const sectionId = useGrid((s) => s.sectionId);
+  const itemOf = useShell((s) => s.items[area.id]);
   const parts = [area.label];
-  if (area.id === CRAWLER_AREA_ID) {
-    for (const g of area.tree({ sections, counts })) {
-      const it = g.items.find((i) => i.id === sectionId);
-      if (!it) continue;
-      if (g.title) parts.push(g.title);
-      parts.push(it.label);
-      break;
-    }
+  const current = area.id === CRAWLER_AREA_ID ? sectionId : (itemOf ?? area.firstRoute);
+  for (const g of area.tree({ sections, counts })) {
+    const it = g.items.find((i) => i.id === current);
+    if (!it) continue;
+    if (g.title) parts.push(g.title);
+    parts.push(it.label);
+    break;
   }
   return (
     <nav aria-label="Breadcrumb" className="flex-none px-4 pt-2 text-[13px] text-muted">

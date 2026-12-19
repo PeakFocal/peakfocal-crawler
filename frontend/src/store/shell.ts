@@ -10,6 +10,8 @@ export type ColumnState = "open" | "collapsed";
 
 export interface ShellState {
   areaId: string;
+  /** The open item of each area other than the Crawler (the Crawler's is the grid's section). Absent until one is chosen. */
+  items: Record<string, string>;
   /** What the reader chose. A narrow window collapses the column without changing this. */
   columnState: ColumnState;
   railHidden: boolean;
@@ -19,6 +21,8 @@ export interface ShellState {
   peekId: string | null;
 
   selectArea(id: string): void;
+  /** Open an item of an area: opens the area too, and closes the peek. */
+  selectItem(areaId: string, itemId: string): void;
   setColumnState(state: ColumnState): void;
   /** The Collapse and Expand button and Ctrl+B. */
   toggleColumn(): void;
@@ -38,6 +42,7 @@ export const columnOpen = (s: Pick<ShellState, "columnState" | "narrow">): boole
 export function createShellStore(initial: Partial<Pick<ShellState, "areaId" | "columnState" | "railHidden">> = {}) {
   return createStore<ShellState>()((set, get) => ({
     areaId: CRAWLER_AREA_ID,
+    items: {},
     columnState: "open",
     railHidden: false,
     narrow: false,
@@ -46,6 +51,9 @@ export function createShellStore(initial: Partial<Pick<ShellState, "areaId" | "c
 
     selectArea(id) {
       set({ areaId: id, peekId: null });
+    },
+    selectItem(areaId, itemId) {
+      set({ areaId, items: { ...get().items, [areaId]: itemId }, peekId: null });
     },
     setColumnState(columnState) {
       set({ columnState, peekId: null });

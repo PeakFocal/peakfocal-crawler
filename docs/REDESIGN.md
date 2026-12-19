@@ -1,6 +1,6 @@
 # Shell redesign: instructions
 
-Status: in progress (19 Dec 2026). R1 to R3 are done; R4 to R6 are not started. This file is the work order for ADR 0022 (rail and second column). Branch: `redesign/rail-shell`.
+Status: in progress (updated 20 Dec 2026). R1 to R4 are done; R5 and R6 are not started. This file is the work order for ADR 0022 (rail and second column). Branch: `redesign/rail-shell`.
 
 Read first: `CLAUDE.md`, `docs/adr/0022-shell-rail-and-panel.md`, and the five mockups in `docs/mockups/redesign/` (they show the real navigation labels, scrolled to the Analysis group; open the `.html` files in a browser at a width of 1440 px). The mockups use sample data and are a visual reference, not a pixel spec.
 
@@ -119,9 +119,23 @@ Done notes for R3:
 
 ### R4: registering areas
 
+Status: done on 20 Dec 2026 (see the notes at the end of this step).
+
 Export `registerAreas(areas: Area[])` for a build that wraps this front end. It must run before the first render and not after. With an extra area registered the rail shows it in `order`, then the `bottom` areas, then the Collapse button. An area's screens render in the page; its top-bar slot renders on the right of the top bar while it is open. Write a test that registers a fake area and walks through selecting it, collapsing, and peeking.
 
 Exit: the fake-area test passes; with no registered area the app is identical to the R3 result (rail hidden).
+
+Done notes for R4:
+
+- `registerAreas` and the sealing rule were done in R1 and R2. R4 adds what an area needs to be usable: `Area.page` (a component that gets `itemId`, rendered as the only panel of the page area, `id="area-page"`), `Area.topBar` (rendered at the right of the top bar while the area is open; the crawl controls belong to the Crawler area), and the open item of each area.
+- `ShellState.items` holds the open item of each area other than the Crawler; `selectItem(areaId, itemId)` opens the area, records the item and closes the peek. The rail opens an area at the item the reader left it on, or at `firstRoute`, and calls `area.select(item)` so the wrapping build can move its own router. The Crawler's open item is still the grid's section.
+- The column marks the open item of any area with `aria-current="page"`; the breadcrumb names Area, group and item for any area.
+- An open area without a `page` shows an empty page; it no longer shows the Crawler's screens.
+- With no registered area nothing changed: no rail, the Crawler's screens (the R3 tests are unchanged and pass).
+- Test: `shell/ShellWalk.test.tsx` registers a fake area with a page and a top-bar slot and walks through opening it, choosing items, leaving and returning, collapsing with the breadcrumb, and a peek of the Crawler that leads back to it.
+- An area id in the store that is not registered counts as the Crawler everywhere (`shell/useOpenArea.ts`). Alt+Left (Back) acts only in the Crawler area and not in a text field. The area's page scrolls inside its panel.
+- Not in R4: the area's page is not guarded against errors (a failing page is the wrapping build's to handle); the Inspector and Alt+Left Back stay Crawler-only.
+
 
 ### R5: the locked Pro item
 

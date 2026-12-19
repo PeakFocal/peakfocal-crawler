@@ -5,6 +5,8 @@ import { cx } from "../components/ui";
 import { useShell, useShellStore } from "../store/context";
 import { columnOpen } from "../store/shell";
 import type { Area } from "./areas";
+import { CRAWLER_AREA_ID } from "./crawlerArea";
+import { useOpenAreaId } from "./useOpenArea";
 
 const item = "relative flex w-full flex-col items-center gap-1 py-2.5 text-[13px] font-medium";
 
@@ -23,7 +25,7 @@ export interface PeekHold {
 /** The rail of areas: an icon over a label for each, the bottom areas, and the Collapse button. */
 export function Rail({ areas, peek }: { areas: Area[]; peek: PeekHold }) {
   const shell = useShellStore();
-  const areaId = useShell((s) => s.areaId);
+  const areaId = useOpenAreaId();
   const pinned = useShell((s) => columnOpen(s));
   const entry = (a: Area) => {
     const on = a.id === areaId;
@@ -43,7 +45,11 @@ export function Rail({ areas, peek }: { areas: Area[]; peek: PeekHold }) {
           item,
           on ? "bg-selected text-text shadow-[inset_3px_0_0_var(--color-accent)]" : "text-text/80 hover:bg-raised",
         )}
-        onClick={() => shell.getState().selectArea(a.id)}
+        onClick={() => {
+          shell.getState().selectArea(a.id);
+          // An area of the wrapping build opens at the item the reader left it on, or its first.
+          if (a.id !== CRAWLER_AREA_ID) a.select?.(shell.getState().items[a.id] ?? a.firstRoute);
+        }}
         onPointerEnter={show}
         onFocus={show}
       >
