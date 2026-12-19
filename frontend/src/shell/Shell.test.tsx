@@ -4,6 +4,7 @@
 import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import { beforeAll, describe, expect, it } from "vitest";
 import { App } from "../App";
+import { brand } from "../generated/brand";
 import { createAppStore } from "../store/app";
 import { StoresProvider } from "../store/context";
 import { createGridStore } from "../store/grid";
@@ -90,6 +91,15 @@ describe("the shell with one area", () => {
     expect(screen.queryByRole("navigation", { name: "Crawler" })).toBeNull();
     fireEvent.click(within(rail).getByRole("button", { name: "Expand" }));
     expect(screen.getByRole("navigation", { name: "Crawler" })).toBeTruthy();
+  });
+
+  it("the logo goes home: it closes the crawl and shows the start screen, from any area", async () => {
+    const { api, app } = await open();
+    fireEvent.click(screen.getByRole("button", { name: new RegExp(`^${brand.name}, close the crawl`) }));
+    await tick();
+    expect(api.callsOf("close")).toHaveLength(1);
+    expect(app.getState().screen).toBe("start");
+    expect(app.getState().crawl).toBeNull();
   });
 
   it("keeps the logo and the crawl controls in the top bar", async () => {

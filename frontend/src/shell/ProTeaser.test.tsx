@@ -103,6 +103,14 @@ describe("the locked rail item", () => {
     expect(openLink).toHaveBeenCalledWith(teaser.url);
   });
 
+  it("the logo on the locked page also goes home", async () => {
+    const { api } = await open();
+    fireEvent.click(within(rail()).getByRole("button", { name: teaser.itemName }));
+    fireEvent.click(screen.getByRole("button", { name: new RegExp(`^${brand.name}, close the crawl`) }));
+    await tick();
+    expect(api.callsOf("close")).toHaveLength(1);
+  });
+
   it("calls no Api method while the page is open, and puts nothing in storage", async () => {
     const { api } = await open();
     const before = api.calls.length;
