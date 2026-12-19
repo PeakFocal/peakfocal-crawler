@@ -418,3 +418,22 @@ Work order `docs/REDESIGN.md`, ADR 0022. Branch `redesign/rail-shell`.
 | In the real desktop app (Wails window) | **Not run.** Looked at through Vite with the test fake API only | |
 
 Small gaps filled: a thin "Expand" strip when the only area's column is collapsed (so it can never be lost before R3); `Area.select` for the columns of other areas. Not done in R2: breadcrumb, peek, shortcuts, saving, the 1100 px rule (R3); what the page shows for another area (R4); the locked Pro item (R5).
+
+## Shell redesign R3: collapse levels (20 Dec 2026)
+
+Work order `docs/REDESIGN.md`, ADR 0022. Branch `redesign/rail-shell`.
+
+| Exit criterion (REDESIGN R3) | Result | Evidence |
+| --- | --- | --- |
+| Column hidden by the button and Ctrl/Cmd+B; breadcrumb shown while hidden | Pass | `shell/ShellCollapse.test.tsx`, `shell/Shell.test.tsx` |
+| Peek on hover or focus of a rail item; closes on page press, Esc and after leaving; the page does not move; no focus trap | Pass | `shell/ShellCollapse.test.tsx` (timers with fake clocks) |
+| Rail hidden by Ctrl/Cmd+Shift+B; left-edge tab restores it; the tab also shows with one area when Collapse was used | Pass | `shell/ShellCollapse.test.tsx`, `shell/Shell.test.tsx` |
+| Column not pinned below 1100 px; choice kept; back when the window widens | Pass | `shell/ShellCollapse.test.tsx`, `store/shell.test.ts` |
+| Saved and restored; bad data and missing storage fall back to the defaults | Pass | `store/shellStorage.test.ts`; reload checked in a browser |
+| Shortcuts work from a focused row and with a dialog open; do not fire in a text field; listed in the shortcuts dialog | Pass | `shell/ShellCollapse.test.tsx`, `components/Dialogs.tsx` |
+| Peek slides only when motion is allowed | Pass | existing CSS guard test in `components/mascot.test.tsx` |
+| Looks like `2-`, `3-`, `4-` | Looked at, not compared pixel by pixel | browser at 1440 px and 1000 px with the test fake API |
+| `tsc`, Biome, Vitest | Pass: 144 tests, Biome clean | |
+| Peek reachable by keyboard; focus kept when a control goes away | Pass | `shell/ShellCollapse.test.tsx` |
+| Saved column width after leaving and returning; `localStorage` in the Wails webview | **Not tested** (browser only / not run) | |
+| In the real desktop app (Wails window) | **Not run** | |

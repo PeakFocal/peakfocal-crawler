@@ -19,6 +19,9 @@ export function Column({ area, withCollapse }: { area: Area; withCollapse: boole
   const crawler = area.id === CRAWLER_AREA_ID;
   const tree = area.tree({ sections, counts });
   const choose = (id: string) => {
+    // An item of a column shown over the page opens its area too, and the overlay closes.
+    if (shell.getState().areaId !== area.id) shell.getState().selectArea(area.id);
+    shell.getState().closePeek();
     if (crawler) grid.getState().setSection(id);
     else area.select?.(id);
   };

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 import { describe, expect, it } from "vitest";
-import { createShellStore } from "./shell";
+import { columnOpen, createShellStore } from "./shell";
 
 describe("shell store", () => {
   it("starts on the Crawler area with the column open and the rail shown", () => {
@@ -56,5 +56,40 @@ describe("shell store", () => {
       expect(s.getState().peekId).toBeNull();
     }
     expect(s.getState().areaId).toBe("y");
+  });
+});
+
+describe("shell store, collapse levels", () => {
+  it("a narrow window keeps the choice but does not pin the column", () => {
+    const s = createShellStore();
+    s.getState().setNarrow(true);
+    expect(s.getState().columnState).toBe("open");
+    expect(columnOpen(s.getState())).toBe(false);
+    s.getState().setNarrow(false);
+    expect(columnOpen(s.getState())).toBe(true);
+  });
+
+  it("toggleColumn: brings back the rail first, shows the peek when narrow, otherwise flips the choice", () => {
+    const s = createShellStore({ railHidden: true });
+    s.getState().toggleColumn();
+    expect(s.getState().railHidden).toBe(false);
+    s.getState().setNarrow(true);
+    s.getState().toggleColumn();
+    expect(s.getState().peekId).toBe("crawler");
+    s.getState().toggleColumn();
+    expect(s.getState().peekId).toBeNull();
+    expect(s.getState().columnState).toBe("open");
+  });
+
+  it("showSidebar: rail first, then the peek when narrow, then the column when there is no rail", () => {
+    const s = createShellStore({ railHidden: true });
+    s.getState().showSidebar(true);
+    expect(s.getState().railHidden).toBe(false);
+    s.getState().setNarrow(true);
+    s.getState().showSidebar(true);
+    expect(s.getState().peekId).toBe("crawler");
+    const t = createShellStore({ columnState: "collapsed" });
+    t.getState().showSidebar(false);
+    expect(t.getState().columnState).toBe("open");
   });
 });

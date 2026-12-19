@@ -13,6 +13,7 @@ import { createAppStore } from "./store/app";
 import { StoresProvider } from "./store/context";
 import { createGridStore } from "./store/grid";
 import { createShellStore } from "./store/shell";
+import { loadShellPrefs, persistShell } from "./store/shellStorage";
 
 document.title = brand.name;
 
@@ -26,8 +27,9 @@ const stores = {
   api: wailsApi,
   app: createAppStore(wailsApi),
   grid: createGridStore(wailsApi),
-  shell: createShellStore(),
+  shell: createShellStore(loadShellPrefs()),
 };
+persistShell(stores.shell);
 void stores.app.getState().init();
 
 const root = document.getElementById("root");
