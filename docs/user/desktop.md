@@ -14,7 +14,7 @@ New crawl files go to `~/Documents/PeakFocal` (or your home folder when there is
 
 ## Workspace
 
-While a crawl runs, the status bar shows its progress and the top bar has **Pause**, **Resume** and **Stop**. The left panel lists views of the crawl with their counts; the grid shows the selected view, holding only the rows on screen, so it stays fast on very large crawls (sorting, filtering and paging happen in the engine). Selecting a row opens the URL inspector.
+While a crawl runs, the status bar shows its progress and the top bar has **Pause**, **Resume** and **Stop**. The rail on the far left holds the areas of the app (the Crawler, and a locked Pro item that opens a short page about the paid edition); next to it the second column lists the views of the crawl with their counts. Collapse (or Ctrl+B, Cmd+B on macOS) hides the column, and the page then shows where you are above its title. Pointing at or focusing the rail while the column is hidden shows the column over the page. Ctrl+Shift+B (Cmd+Shift+B) hides the rail too, and the tab on the left edge brings it back. In a window narrower than 1100 px the column is not kept open beside the page. The app remembers what you chose. The grid shows the selected view, holding only the rows on screen, so it stays fast on very large crawls (sorting, filtering and paging happen in the engine). Selecting a row opens the URL inspector.
 
 The analysis screens:
 
@@ -30,7 +30,7 @@ The analysis screens:
 | Site structure | Ctrl+7 | Internal URLs by folder and a depth histogram |
 | Duplicates | Ctrl+8 | Groups of exact duplicate titles, descriptions, H1s and content, and of near-duplicate content |
 
-Back: a view opened from inside another view (the Overview's figures and issues, a finding's example URL, a duplicate group, a folder in Site structure) shows a Back button at the left of its header, naming the view it returns to. Alt+Left does the same. Choosing a view from the left-hand list starts afresh.
+Back: a view opened from inside another view (the Overview's figures and issues, a finding's example URL, a duplicate group, a folder in Site structure) shows a Back button at the left of its header, naming the view it returns to. Alt+Left does the same. Choosing a view from the second column starts afresh.
 
 Other shortcuts: Ctrl+N new crawl, Ctrl+O open, Ctrl+E export, Ctrl+W close the crawl, Ctrl+, settings, Ctrl+Q quit. Help, Keyboard shortcuts lists them; Help, About shows the version and the licence.
 

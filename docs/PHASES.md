@@ -412,7 +412,7 @@ Work order `docs/REDESIGN.md`, ADR 0022. Branch `redesign/rail-shell`.
 | Keyboard order is rail, then column, then page | Pass | DOM-order test in `shell/ShellAreas.test.tsx` |
 | `aria-current="page"` on the open item; the rail is a nav "Areas", the column a nav named after its area | Pass | `shell/Shell.test.tsx`, `shell/ShellAreas.test.tsx` |
 | With one area: no rail, the column at the left edge with Collapse at its top (looks as today) | Pass in tests; looked at in a browser with the fake API | `shell/Shell.test.tsx`; screenshot at 1440 px |
-| With a second area registered: rail (main areas by order, bottom areas, Collapse), its own column, crawl controls only in the Crawler area; looks like `1-rail-and-column.html` | Pass in tests; looked at in a browser with the fake API. Not pixel-compared with the mockup | `shell/ShellAreas.test.tsx` |
+| With a second area registered: rail (main areas by order, bottom areas, Collapse), its own column, crawl controls only in the Crawler area; looks like the mockup `1-rail-and-column.html` (git history, `04dd020`) | Pass in tests; looked at in a browser with the fake API. Not pixel-compared with the mockup | `shell/ShellAreas.test.tsx` |
 | The registry is closed after the first render | Pass | `shell/ShellAreas.test.tsx` |
 | `tsc`, Biome and Vitest | Pass: 121 tests, Biome clean | run with the Pro repo's pinned Node (`pnpm` not used, see R1) |
 | In the real desktop app (Wails window) | **Not run.** Looked at through Vite with the test fake API only | |
@@ -467,3 +467,22 @@ Work order `docs/REDESIGN.md`, ADR 0022. Branch `redesign/rail-shell`.
 | "Learn more" button | Left out (no browser-opening call in the front end) | |
 | `tsc`, Biome, Vitest | Pass: 159 tests, Biome clean | |
 | In the real desktop app (Wails window) | **Not run** | |
+
+## Shell redesign R6: finish (20 Dec 2026)
+
+Work order `docs/REDESIGN.md`, ADR 0022. Branch `redesign/rail-shell`.
+
+| Exit criterion (REDESIGN R6) | Result | Evidence |
+| --- | --- | --- |
+| Checklist in `docs/PHASES.md` for each step | Pass | sections R1 to R5 above, this one |
+| CHANGELOG entry | Pass | `CHANGELOG.md`, Unreleased, Changed |
+| Real screenshots in `docs/mockups/redesign/` | Pass, with fake data, not from the Wails window | five PNGs and `README.md` there |
+| `pnpm check` | Pass in its three parts: `tsc`, `biome check .`, `vitest run` (160 tests); `pnpm` itself does not start in the worktree | run with the Node of the Pro repo's mise install |
+| Front-end production build | Pass | `vite build --mode production` |
+| Go side | Pass: `go build ./...`, `go vet ./...`, `go test ./internal/desktop ./internal/archtest`; no Go file changed on this branch | |
+| Desktop build | **Not run**: `webkitgtk-6.0` development files missing, no `wails3` or `task` here | needs the owner's machine |
+| 1280, 1440, 1100 px | Pass, looked at | headless Chrome screenshots; column pinned at 1100, not at 1099 |
+| Reduced motion | Pass | peek animation is `none` with `--force-prefers-reduced-motion`, `peek-in` without; CSS guard test |
+| Running in the Wails window; light theme | **Not run** | |
+
+Small gaps filled in R6: focus was moved to the Crawler rail item at start-up in a window under 1100 px (fixed; tested with a start-up in a narrow window). Left open: the View-menu entries for the three collapse levels (Go change, recommended later).
