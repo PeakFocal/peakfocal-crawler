@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
-import { CalendarDays, Telescope, Wrench } from "lucide-react";
+import { CalendarDays, ExternalLink, Telescope, Wrench } from "lucide-react";
+import { openLink } from "./openLink";
 import { teaser } from "./proTeaser.strings";
 
 /** One icon for each card of the strings file, in the same order. */
@@ -35,6 +36,21 @@ export function ProTeaser() {
           );
         })}
       </ul>
+      <div className="flex flex-col items-center gap-3 text-center">
+        <a
+          href={teaser.url}
+          onClick={(e) => {
+            // The webview must not navigate away from the app: the system browser opens the page.
+            e.preventDefault();
+            openLink(teaser.url);
+          }}
+          className="inline-flex h-11 items-center justify-center gap-2 rounded-md bg-accent px-6 text-base font-semibold text-accent-ink transition-colors hover:bg-accent-hover"
+        >
+          {teaser.cta}
+          <ExternalLink className="size-4" aria-hidden />
+        </a>
+        <p className="text-[13px] text-muted">{teaser.note}</p>
+      </div>
     </section>
   );
 }

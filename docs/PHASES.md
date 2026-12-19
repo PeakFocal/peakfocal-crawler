@@ -464,7 +464,7 @@ Work order `docs/REDESIGN.md`, ADR 0022. Branch `redesign/rail-shell`.
 | Selecting it opens the static page: title, sentence, three cards; no column, Collapse dimmed, logo-only top bar | Pass | `shell/ProTeaser.test.tsx` |
 | No `Api` method is called while it is open; nothing is stored | Pass | `shell/ProTeaser.test.tsx` |
 | All strings in one file; nothing else names the edition | Pass | guard test in `shell/ProTeaser.test.tsx` |
-| "Learn more" button | Left out (no browser-opening call in the front end) | |
+| "Learn more" button | Replaced by a "Get Pro" link after R6 (owner request): opens the system browser through `@wailsio/runtime` `Browser.OpenURL`; component test checks the call and that the click is cancelled; **not tried in the Wails window** | `shell/ProTeaser.test.tsx` |
 | `tsc`, Biome, Vitest | Pass: 159 tests, Biome clean | |
 | In the real desktop app (Wails window) | **Not run** | |
 
