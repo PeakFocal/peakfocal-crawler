@@ -28,8 +28,8 @@ export interface ShellState {
   toggleColumn(): void;
   /** Ctrl+Shift+B: the rail and the column. */
   toggleRail(): void;
-  /** The tab on the left edge: bring back what is hidden. `hasRail` is false when the app has only one area. */
-  showSidebar(hasRail: boolean): void;
+  /** The tab on the left edge: bring the rail back, or show the column over the page when the window is narrow. */
+  showSidebar(): void;
   setNarrow(narrow: boolean): void;
   openPeek(areaId: string): void;
   closePeek(): void;
@@ -73,11 +73,10 @@ export function createShellStore(initial: Partial<Pick<ShellState, "areaId" | "c
     toggleRail() {
       set({ railHidden: !get().railHidden, peekId: null });
     },
-    showSidebar(hasRail) {
+    showSidebar() {
       const s = get();
       if (s.railHidden) set({ railHidden: false, peekId: null });
       else if (s.narrow) set({ peekId: s.areaId });
-      else if (!hasRail) set({ columnState: "open", peekId: null });
     },
     setNarrow(narrow) {
       if (narrow !== get().narrow) set({ narrow, peekId: null });

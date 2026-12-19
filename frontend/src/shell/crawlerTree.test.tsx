@@ -29,7 +29,7 @@ describe("Column shows the Crawler tree", () => {
     const grid = createGridStore(api);
     render(
       <StoresProvider stores={{ api, app, grid }}>
-        <Column area={crawlerArea} withCollapse={false} />
+        <Column area={crawlerArea} />
       </StoresProvider>,
     );
     await act(() => grid.getState().attach("c1"));

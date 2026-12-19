@@ -1,6 +1,6 @@
 # Shell redesign: instructions
 
-Status: in progress (updated 20 Dec 2026). R1 to R4 are done; R5 and R6 are not started. This file is the work order for ADR 0022 (rail and second column). Branch: `redesign/rail-shell`.
+Status: in progress (updated 20 Dec 2026). R1 to R5 are done; R6 is not started. This file is the work order for ADR 0022 (rail and second column). Branch: `redesign/rail-shell`.
 
 Read first: `CLAUDE.md`, `docs/adr/0022-shell-rail-and-panel.md`, and the five mockups in `docs/mockups/redesign/` (they show the real navigation labels, scrolled to the Analysis group; open the `.html` files in a browser at a width of 1440 px). The mockups use sample data and are a visual reference, not a pixel spec.
 
@@ -139,6 +139,8 @@ Done notes for R4:
 
 ### R5: the locked Pro item
 
+Status: done on 20 Dec 2026 (see the notes at the end of this step).
+
 Decided by the owner on 19 Dec 2026. Add a locked item to the rail while the registry holds no extra area. It is the second rail item, so from this step the rail shows in the shipped app, as in `1-rail-and-column.html`.
 
 - The item shows the label "Pro" and a small lock symbol (lucide `Lock`, at least 13 px, top right of the item), in the muted text colour. It is a button. Its accessible name is "Pro, not part of this app".
@@ -148,6 +150,18 @@ Decided by the owner on 19 Dec 2026. Add a locked item to the rail while the reg
 - The item is not shown once the registry has an extra area, and it is not counted as an area by the registry.
 
 Exit: a component test shows the item with one area and not with two; a test selects it and sees the page; a test asserts that no `Api` method is called while it is open.
+
+Done notes for R5:
+
+- Files: `shell/proTeaser.strings.ts` (every string; the only file that names the edition), `shell/ProTeaser.tsx` (the page), `shell/lockedItem.ts` (`LOCKED_ID`, a generic id), and the rail item in `shell/Rail.tsx`. A test (`shell/ProTeaser.test.tsx`) fails if any other source, comment or test says the name.
+- The locked item is not an area of the registry. It shows while `areaRegistry.list().length === 1`. Opening it stores the id `locked` as the open area; `useOpenAreaId` accepts that id only while the item is shown, otherwise it counts as the Crawler.
+- Open, it has no column (no panel, no peek), the Collapse button on the rail is dimmed (`aria-disabled`) and Ctrl/Cmd+B does nothing; the top bar shows the logo only; there is no breadcrumb. It reads no Api method, no store of the crawl, and stores nothing (tests).
+- The guard test scans `frontend/` (ts, tsx, css, html, js, json; not `node_modules`, `dist`, `bindings`, `generated`) for the name as a word. A name joined to other letters (`isPro`) would not be caught; the required file names `ProTeaser.tsx` and `proTeaser.strings.ts` are of that kind.
+- Moving to the locked item closes a peek of the Crawler. Ctrl/Cmd+B does nothing on the locked page, except that it brings back a hidden rail. The unselected item and the dimmed Collapse use the muted colour. `showSidebar` lost its `hasRail` parameter.
+- Left out as the work order allows: the subtitle and the footnote (both name the edition or belong to the "Learn more" button). No "Learn more" button: the front end has no call that opens the system browser.
+- Because the rail now always has two or more items in this app, the "no rail with one area" path is gone: `Column`'s `withCollapse` option, the Expand strip logic and the focus case for it were removed. The tests of that path now check the rail's Collapse and Expand buttons. A build that registers areas has the same rail without the locked item.
+- Looked at in a browser (Vite, test fake API) at 1440 px: the rail with the locked item, and its page; it matches `5-locked-pro-item.html` without the subtitle and the button. Not run in the Wails window. The dimmed Collapse is lower in contrast than normal text on purpose.
+
 
 ### R6: finish
 

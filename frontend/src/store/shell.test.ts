@@ -81,15 +81,12 @@ describe("shell store, collapse levels", () => {
     expect(s.getState().columnState).toBe("open");
   });
 
-  it("showSidebar: rail first, then the peek when narrow, then the column when there is no rail", () => {
+  it("showSidebar: the rail first, then the peek when narrow", () => {
     const s = createShellStore({ railHidden: true });
-    s.getState().showSidebar(true);
+    s.getState().showSidebar();
     expect(s.getState().railHidden).toBe(false);
     s.getState().setNarrow(true);
-    s.getState().showSidebar(true);
+    s.getState().showSidebar();
     expect(s.getState().peekId).toBe("crawler");
-    const t = createShellStore({ columnState: "collapsed" });
-    t.getState().showSidebar(false);
-    expect(t.getState().columnState).toBe("open");
   });
 });
