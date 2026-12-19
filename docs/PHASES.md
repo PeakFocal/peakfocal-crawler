@@ -383,3 +383,20 @@ A checker review was run before closing; its five findings (arm64 package archit
 Not verifiable here, stated explicitly: CI runs (ci.yml and release.yml have never run); the macOS `.dmg` and the Windows installers (build, size, install); installing and launching any installer on a clean machine; macOS signing and notarisation and Windows signing; Linux arm64 (CLI archive built but not run; desktop packages CI only); the GTK 4 desktop build.
 
 Gaps and follow-ups: the release repository (`brand.ReleaseRepo`, `ReleaseRepoConfirmed`); a package maintainer contact; signing certificates; the bot information page `https://sitewise.tools/bot` named in the user agent does not exist yet; C14's proxy is untested and not used by the browser, and G12 is not built (feature matrix).
+
+## Shell redesign R1: area registry and shell store (19 Dec 2026)
+
+Work order `docs/REDESIGN.md`, ADR 0022. Branch `redesign/rail-shell`. No visual change.
+
+| Exit criterion (REDESIGN R1) | Result | Evidence |
+| --- | --- | --- |
+| The registry holds one area (Crawler) | Pass | `shell/areas.test.ts`: "holds the Crawler area and nothing else by default" |
+| Registration order | Pass | `areas.test.ts`: main areas by `order`, then bottom areas, ties by registration order |
+| Duplicate ids throw (including the built-in id); a bad batch adds nothing; labels of 1 to 10 characters, a finite order and a main or bottom position; no registration after `seal()` | Pass | `areas.test.ts` |
+| The Crawler tree matches today's `Nav` | Pass | `shell/crawlerTree.test.tsx` renders `Nav` with a section list that has a section in each of the four groups, and counts of 1200, 0 and -1, and compares labels, counts and headings with `crawlerTree` |
+| Shell store: state and moves only | Pass | `store/shell.test.ts` (peek only while the column is collapsed and the rail shown; a peek closes when the area, column or rail changes) |
+| Existing screens and tests unchanged | Pass | `StoresProvider` makes its own shell store when none is given; the 91 earlier tests pass untouched |
+| `tsc`, Biome and Vitest (`pnpm check`) | Pass: 109 tests, Biome clean | run in a worktree with the Pro repo's pinned Node; `pnpm` itself was not used (no `mise` config in this repository's worktree) |
+| App looks and behaves as before | Not run in the app: no component renders the shell yet, and `main.tsx` only passes a store | |
+
+Small gaps filled: `tree` takes `{ sections, counts }` so the Crawler area can read the grid state; the store lives in `store/shell.ts` beside the other two, and the target list in `docs/REDESIGN.md` says so; saving the state (R3) and calling `seal()` (R2) are not done here.

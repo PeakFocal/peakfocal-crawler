@@ -1,20 +1,33 @@
 // SPDX-License-Identifier: Apache-2.0
-import { createContext, type ReactNode, useContext } from "react";
+import { createContext, type ReactNode, useContext, useMemo, useState } from "react";
 import { useStore } from "zustand";
 import type { Api } from "../api/api";
 import type { AppState, AppStore } from "./app";
 import type { GridState, GridStore } from "./grid";
+import { createShellStore, type ShellState, type ShellStore } from "./shell";
 
 interface Stores {
   api: Api;
   app: AppStore;
   grid: GridStore;
+  shell: ShellStore;
 }
 
 const Ctx = createContext<Stores | null>(null);
 
-export function StoresProvider({ stores, children }: { stores: Stores; children: ReactNode }) {
-  return <Ctx.Provider value={stores}>{children}</Ctx.Provider>;
+/** The shell store is optional: a provider without one gets its own, so a test needs no change. */
+export function StoresProvider({
+  stores,
+  children,
+}: {
+  stores: Omit<Stores, "shell"> & { shell?: ShellStore };
+  children: ReactNode;
+}) {
+  const [own] = useState(() => createShellStore());
+  const { api, app, grid } = stores;
+  const shell = stores.shell ?? own;
+  const value = useMemo<Stores>(() => ({ api, app, grid, shell }), [api, app, grid, shell]);
+  return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }
 
 function useStores(): Stores {
@@ -41,4 +54,12 @@ export function useGridStore(): GridStore {
 
 export function useAppStore(): AppStore {
   return useStores().app;
+}
+
+export function useShell<T>(select: (s: ShellState) => T): T {
+  return useStore(useStores().shell, select);
+}
+
+export function useShellStore(): ShellStore {
+  return useStores().shell;
 }
