@@ -1,6 +1,6 @@
 # Shell redesign: instructions
 
-Status: ready to build (19 Dec 2026). Not started. This file is the work order for ADR 0022 (rail and second column). Branch: `redesign/rail-shell`.
+Status: in progress (19 Dec 2026). R1 is done; R2 to R6 are not started. This file is the work order for ADR 0022 (rail and second column). Branch: `redesign/rail-shell`.
 
 Read first: `CLAUDE.md`, `docs/adr/0022-shell-rail-and-panel.md`, and the five mockups in `docs/mockups/redesign/` (they show the real navigation labels, scrolled to the Analysis group; open the `.html` files in a browser at a width of 1440 px). The mockups use sample data and are a visual reference, not a pixel spec.
 
@@ -34,7 +34,6 @@ Verified in the code on 19 Dec 2026:
 frontend/src/shell/
   areas.ts        types: Area, AreaTree; the registry; registerAreas()
   crawlerArea.ts  the built-in Crawler area (tree from the sections list)
-  shellStore.ts   a zustand store (created like the two existing ones and added to the context): areaId, columnState, railHidden, peek; persistence
   Rail.tsx        the rail
   Column.tsx      the second column (and the peek overlay)
   Breadcrumb.tsx  shown when the column is hidden
@@ -42,15 +41,29 @@ frontend/src/shell/
   *.test.ts(x)    tests next to each file
 ```
 
-An `Area` is `{ id, label, icon, order, position: "main" | "bottom", tree, firstRoute, topBar? }`. `tree` is a list of groups with items `{ id, label, count? }`. Keep the type small; add a field only when a step needs it.
+The shell store is `store/shell.ts` (`createShellStore`, hooks `useShell` and `useShellStore` in `store/context.tsx`), next to the two stores it follows.
+
+An `Area` is `{ id, label, icon, order, position: "main" | "bottom", firstRoute, tree(state), topBar? }`. `tree(state)` returns a list of groups with items `{ id, label, count? }`; `state` is `{ sections, counts }`. Keep the type small; add a field only when a step needs it.
 
 ## Steps
 
 ### R1: registry and shell store (no visual change)
 
-Add `areas.ts`, `crawlerArea.ts` and `shellStore.ts`. The Crawler area builds its tree from `sections` and `counts` exactly as `Nav.tsx` does today, with the same four groups, always shown. Selecting an item still calls `setSection`.
+Status: done on 19 Dec 2026 (see the notes at the end of this step).
+
+Add `areas.ts`, `crawlerArea.ts` and the shell store (`store/shell.ts`). The Crawler area builds its tree from `sections` and `counts` exactly as `Nav.tsx` does today, with the same four groups, always shown. Selecting an item still calls `setSection`.
 
 Exit: the registry holds one area; unit tests cover registration order, duplicate ids (throw), and the Crawler tree matching today's `Nav` output. `frontend/src/test/fakeApi.ts` holds only two sections, so the test must supply a fuller list with one section in each of the four groups and some counts.
+
+Done notes for R1:
+
+- Files: `shell/areas.ts` (types, `createAreaRegistry`, the app's `areaRegistry`, `registerAreas`), `shell/crawlerArea.ts` (`crawlerTree`, `crawlerArea`), `store/shell.ts`, and the tests `shell/areas.test.ts`, `shell/crawlerTree.test.tsx`, `store/shell.test.ts`.
+- The registry has `seal()`. The shell must call it on its first render (R2); after that `registerAreas` throws. A bad batch adds nothing. A label is 1 to 10 characters.
+- `StoresProvider` makes its own shell store when none is passed, so existing tests did not change. `main.tsx` passes one.
+- Not in R1, as the steps say: saving the state and the narrow-window rule (R3), and anything visible (R2). The store only holds state and the moves between states; `openPeek` does nothing unless the column is collapsed and the rail shown.
+- The Crawler area is an entry of the registry (the ADR says the shell owns it; the registry holds it for the shell). "An extra area" in R2 and R5 means any area beyond it: `list().length > 1`.
+- Selecting an item is not part of the `Area` type yet. R2 routes a Crawler item to `grid.setSection`; how another area's items select is decided in R4.
+- `tree` takes the state as an argument, so the Crawler area reads `sections` and `counts` through the shell and a registered area can read its own data. The Crawler tree is compared with the rendered `Nav` in `shell/crawlerTree.test.tsx`.
 
 ### R2: rail and second column
 

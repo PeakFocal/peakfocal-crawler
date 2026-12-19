@@ -12,6 +12,7 @@ import { brand } from "./generated/brand";
 import { createAppStore } from "./store/app";
 import { StoresProvider } from "./store/context";
 import { createGridStore } from "./store/grid";
+import { createShellStore } from "./store/shell";
 
 document.title = brand.name;
 
@@ -21,7 +22,12 @@ for (const type of ["dragover", "drop"] as const) {
   window.addEventListener(type, (e) => e.preventDefault());
 }
 
-const stores = { api: wailsApi, app: createAppStore(wailsApi), grid: createGridStore(wailsApi) };
+const stores = {
+  api: wailsApi,
+  app: createAppStore(wailsApi),
+  grid: createGridStore(wailsApi),
+  shell: createShellStore(),
+};
 void stores.app.getState().init();
 
 const root = document.getElementById("root");
