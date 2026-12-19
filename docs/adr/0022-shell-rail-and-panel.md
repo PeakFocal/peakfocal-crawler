@@ -10,16 +10,16 @@ The workspace has one navigation panel on the left (`frontend/src/workspace/Nav.
 
 The shell has a top bar, a **rail** of areas, a **second column** with the tree of the selected area, the page with its inspector, and the status bar.
 
-- **Areas.** The rail holds one item for each area: an icon and a label of at most 10 characters. This app ships one area, **Crawler**, built into the shell. Its second column is today's navigation, unchanged: Overview; Crawl data (All URLs, Structure, Duplicates); Analysis (Findings, Compare crawls, Agent view, AI access, Report); Selected page. The section list still comes from `api.sections()`.
+- **Areas.** The rail holds one item for each area: an icon and a label of at most 10 characters. This app ships one area, **Crawler**, built into the shell. Its second column is today's navigation, unchanged, as `api.sections()` returns it (`internal/desktop/sections.go`): Overview; Crawl data (21 views, All URLs to Agent signals); Analysis (Issues, Site structure, Duplicates, AI access audit, Report); Selected page (Raw vs rendered, Agent view). The column scrolls, as the panel does today. Labels stay as they are, so the first Analysis item is "Issues".
 - **Area registry.** The shell reads a registry of areas. An area has an id, a label, an icon, an order, a second-column tree, its screens, a first screen and an optional top-bar slot. The Crawler area is not registered; the shell owns it, so this app registers nothing. A build that extends the app registers more areas before the first render.
 - **Second column.** It is the only tree level. A view of a screen is an item in the column, not a tab or a third level. Counts show at the right of an item, as now.
-- **Top bar.** The mark and the name are first on the left. The crawl controls (start URL, Pause or Continue, Stop, Export, Close) show only while the Crawler area is open. Other areas may add items on the right through the top-bar slot.
+- **Top bar.** The mark and the name are first on the left. The crawl controls (start URL, Pause or Continue, Stop, the progress bar, the credentials button, Export, Close) show only while the Crawler area is open. Other areas may add items on the right through the top-bar slot.
 - **Bottom of the rail.** A "Collapse" button. An area may also ask for a place at the bottom of the rail (Settings, in the paid edition).
 - **Collapse, three levels.**
-  1. The Collapse button, or Cmd+B (Ctrl+B), hides the second column. The rail stays and the button reads "Expand". A breadcrumb above the page title shows the place (Crawler, Analysis, Findings).
+  1. The Collapse button, or Cmd+B (Ctrl+B), hides the second column. The rail stays and the button reads "Expand". A breadcrumb above the page title shows the place (Crawler, Analysis, Issues).
   2. While the column is hidden, hovering or focusing a rail item shows its column over the page without moving the page. A click on the page or Esc closes it.
   3. Cmd+Shift+B (Ctrl+Shift+B) hides the rail as well. A small tab on the left edge brings it back.
-- **Narrow windows.** Below 1100 px the second column collapses on its own. The state is kept in the user's settings.
+- **Narrow windows.** Below 1100 px the second column collapses on its own. The state is kept on this computer (see `docs/REDESIGN.md`, step R3).
 
 **Proposed** (needs the owner): the three shortcuts, the 1100 px limit, the hover peek and the tab on the left edge. The owner chose the three levels, not the keys.
 
