@@ -1,6 +1,6 @@
 # Shell redesign: instructions
 
-Status: in progress (19 Dec 2026). R1 is done; R2 to R6 are not started. This file is the work order for ADR 0022 (rail and second column). Branch: `redesign/rail-shell`.
+Status: in progress (19 Dec 2026). R1 and R2 are done; R3 to R6 are not started. This file is the work order for ADR 0022 (rail and second column). Branch: `redesign/rail-shell`.
 
 Read first: `CLAUDE.md`, `docs/adr/0022-shell-rail-and-panel.md`, and the five mockups in `docs/mockups/redesign/` (they show the real navigation labels, scrolled to the Analysis group; open the `.html` files in a browser at a width of 1440 px). The mockups use sample data and are a visual reference, not a pixel spec.
 
@@ -67,6 +67,8 @@ Done notes for R1:
 
 ### R2: rail and second column
 
+Status: done on 19 Dec 2026 (see the notes at the end of this step).
+
 Add `Rail.tsx`, `Column.tsx` and `Shell.tsx`. In `Workspace.tsx` replace the `Nav` panel with the shell. Keep the resizable column (same limits as the old panel). Move nothing else. Delete `Nav.tsx` when its tests and callers are gone. Keep `aria-current="page"` on the active item.
 
 - The rail is a `nav` landmark labelled "Areas". An item is a button with an icon (lucide, 1.5 px stroke) over a 13 px label, 84 px wide. The selected area has the selected background and the 3 px accent edge, as in the mockups. A "Collapse" button sits at the bottom.
@@ -75,6 +77,18 @@ Add `Rail.tsx`, `Column.tsx` and `Shell.tsx`. In `Workspace.tsx` replace the `Na
 - The top bar keeps the logo first on the left. The whole crawl group (start URL, Pause or Continue, Stop, progress bar, credentials button, Export, Close) shows only while the Crawler area is open. While the locked item of R5 is selected the top bar shows only the logo.
 
 Exit: every View-menu action still selects the right section (test `App` with a menu event); keyboard order is rail, then column, then page. Until R5 the rail has one item and is hidden, so with only Crawler the app looks as it does today, with Collapse at the top of the column. Test the rail with a second area registered in the test (and in the dev build); with it the app looks like `1-rail-and-column.html`.
+
+Done notes for R2:
+
+- Files: `shell/Rail.tsx`, `shell/Column.tsx`, `shell/Shell.tsx` (`Shell` draws the rail when there are two or more areas and calls `areaRegistry.seal()`; `ColumnPanel` is the first resizable panel, id `column`, same limits as the old panel), `workspace/Handle.tsx` (moved out of `Workspace.tsx`). `workspace/Nav.tsx` is deleted.
+- With one area (this app until R5) there is no rail. The column sits at the left edge and has a Collapse button at its top. Collapsing it shows a thin "Expand" strip so the column can always be brought back; R3 replaces that with the left-edge tab and the shortcuts.
+- The rail's Collapse and Expand button already toggles the column (`columnState`). The breadcrumb, peek, shortcuts, rail hiding, the 1100 px rule and saving the state are R3.
+- `TopBar` shows the whole crawl group only while the Crawler area is open; another area gets the logo only (its own items are R4). View-menu actions select the Crawler area, then the section.
+- An `Area` has an optional `select(itemId)`, which `Column` calls for areas other than the Crawler. Which item is marked as open for such an area, and what the page shows, is R4. Until R4 the page area keeps showing the Crawler screens whatever area is open.
+- The Crawler column is labelled "Crawler" (it was "Views").
+- Known gap for R3: collapsing unmounts the column panel, so a width the reader dragged is lost when the column comes back (16% again). R3 should keep the column mounted as a collapsible panel, or keep the layout with `useDefaultLayout`.
+- With one area, focus moves to the Expand strip after Collapse and back after Expand (tested). On the rail the open area has `aria-current="true"` and the column item `aria-current="page"`, so only one control claims the page.
+
 
 ### R3: collapse
 

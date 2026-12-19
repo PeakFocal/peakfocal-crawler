@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 import { useEffect, useRef } from "react";
-import { Group, Panel, Separator } from "react-resizable-panels";
+import { Group, Panel } from "react-resizable-panels";
 import { AgentScreen } from "../analysis/AgentScreen";
 import { AIAccessScreen } from "../analysis/AIAccessScreen";
 import { CompareScreen } from "../analysis/CompareScreen";
@@ -10,18 +10,15 @@ import { OverviewScreen } from "../analysis/OverviewScreen";
 import { ReportScreen } from "../analysis/ReportScreen";
 import { StructureScreen } from "../analysis/StructureScreen";
 import { Notice } from "../components/Notice";
+import { ColumnPanel, Shell } from "../shell/Shell";
 import { useApp, useAppStore, useGrid, useGridStore } from "../store/context";
 import { GridPane } from "./GridPane";
+import { Handle } from "./Handle";
 import { Inspector } from "./Inspector";
-import { Nav } from "./Nav";
 import { StatusBar } from "./StatusBar";
 import { TopBar } from "./TopBar";
 
 const busyStates = ["running", "pausing", "stopping", "analysing"];
-
-function Handle() {
-  return <Separator className="w-px bg-border transition-colors hover:bg-accent data-[separator=active]:bg-accent" />;
-}
 
 /** The screen of a navigation entry that is not a grid. */
 function AnalysisScreen({ screen }: { screen: string }) {
@@ -90,27 +87,26 @@ export function Workspace() {
     <div className="flex h-full flex-col">
       <TopBar />
       <Notice className="mx-4 mt-2" />
-      <Group orientation="horizontal" className="min-h-0 flex-1">
-        <Panel defaultSize="16%" minSize="180px" maxSize="30%" className="h-full">
-          <Nav />
-        </Panel>
-        <Handle />
-        {screen === "grid" ? (
-          <>
-            <Panel id="grid" minSize="35%" className="h-full">
-              <GridPane />
+      <Shell>
+        <Group orientation="horizontal" className="min-h-0 min-w-0 flex-1">
+          <ColumnPanel />
+          {screen === "grid" ? (
+            <>
+              <Panel id="grid" minSize="35%" className="h-full">
+                <GridPane />
+              </Panel>
+              <Handle />
+              <Panel id="inspector" defaultSize="26%" minSize="260px" maxSize="45%" className="h-full">
+                <Inspector />
+              </Panel>
+            </>
+          ) : (
+            <Panel id="screen" minSize="50%" className="h-full">
+              <AnalysisScreen screen={screen} />
             </Panel>
-            <Handle />
-            <Panel id="inspector" defaultSize="26%" minSize="260px" maxSize="45%" className="h-full">
-              <Inspector />
-            </Panel>
-          </>
-        ) : (
-          <Panel id="screen" minSize="50%" className="h-full">
-            <AnalysisScreen screen={screen} />
-          </Panel>
-        )}
-      </Group>
+          )}
+        </Group>
+      </Shell>
       <StatusBar />
     </div>
   );

@@ -400,3 +400,21 @@ Work order `docs/REDESIGN.md`, ADR 0022. Branch `redesign/rail-shell`. No visual
 | App looks and behaves as before | Not run in the app: no component renders the shell yet, and `main.tsx` only passes a store | |
 
 Small gaps filled: `tree` takes `{ sections, counts }` so the Crawler area can read the grid state; the store lives in `store/shell.ts` beside the other two, and the target list in `docs/REDESIGN.md` says so; saving the state (R3) and calling `seal()` (R2) are not done here.
+
+## Shell redesign R2: rail and second column (19 Dec 2026)
+
+Work order `docs/REDESIGN.md`, ADR 0022. Branch `redesign/rail-shell`.
+
+| Exit criterion (REDESIGN R2) | Result | Evidence |
+| --- | --- | --- |
+| The rail replaces the Nav panel; the column is resizable with the old limits; `Nav.tsx` deleted | Pass | `workspace/Workspace.tsx`, `shell/Shell.tsx`; no reference to `Nav` remains |
+| Every View-menu action still selects the right section (and the Crawler area) | Pass | `shell/Shell.test.tsx` (four menu actions through `App`), `shell/ShellAreas.test.tsx` (from another area back to the Crawler) |
+| Keyboard order is rail, then column, then page | Pass | DOM-order test in `shell/ShellAreas.test.tsx` |
+| `aria-current="page"` on the open item; the rail is a nav "Areas", the column a nav named after its area | Pass | `shell/Shell.test.tsx`, `shell/ShellAreas.test.tsx` |
+| With one area: no rail, the column at the left edge with Collapse at its top (looks as today) | Pass in tests; looked at in a browser with the fake API | `shell/Shell.test.tsx`; screenshot at 1440 px |
+| With a second area registered: rail (main areas by order, bottom areas, Collapse), its own column, crawl controls only in the Crawler area; looks like `1-rail-and-column.html` | Pass in tests; looked at in a browser with the fake API. Not pixel-compared with the mockup | `shell/ShellAreas.test.tsx` |
+| The registry is closed after the first render | Pass | `shell/ShellAreas.test.tsx` |
+| `tsc`, Biome and Vitest | Pass: 121 tests, Biome clean | run with the Pro repo's pinned Node (`pnpm` not used, see R1) |
+| In the real desktop app (Wails window) | **Not run.** Looked at through Vite with the test fake API only | |
+
+Small gaps filled: a thin "Expand" strip when the only area's column is collapsed (so it can never be lost before R3); `Area.select` for the columns of other areas. Not done in R2: breadcrumb, peek, shortcuts, saving, the 1100 px rule (R3); what the page shows for another area (R4); the locked Pro item (R5).
