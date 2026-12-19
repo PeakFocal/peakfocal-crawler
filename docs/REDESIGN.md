@@ -2,7 +2,7 @@
 
 Status: ready to build (19 Dec 2026). Not started. This file is the work order for ADR 0022 (rail and second column). Branch: `redesign/rail-shell`.
 
-Read first: `CLAUDE.md`, `docs/adr/0022-shell-rail-and-panel.md`, and the four mockups in `docs/mockups/redesign/` (open the `.html` files in a browser at a width of 1440 px). The mockups use sample data and are a visual reference, not a pixel spec.
+Read first: `CLAUDE.md`, `docs/adr/0022-shell-rail-and-panel.md`, and the four mockups in `docs/mockups/redesign/` (they show the real navigation labels, scrolled to the Analysis group; open the `.html` files in a browser at a width of 1440 px). The mockups use sample data and are a visual reference, not a pixel spec.
 
 ## Goal
 
@@ -23,10 +23,10 @@ Replace the single navigation panel with a rail of areas and a second column, ad
 Verified in the code on 19 Dec 2026:
 
 - `frontend/src/workspace/Workspace.tsx` lays out a horizontal `react-resizable-panels` `Group`: a `Panel` with `Nav` (16% default, 180 px minimum, 30% maximum), a `Separator`, then the grid with the `Inspector`, or an analysis screen. `TopBar` is above it, `StatusBar` below.
-- `frontend/src/workspace/Nav.tsx` renders the groups `overview`, `crawl`, `analysis` and `page` from `useGrid((s) => s.sections)`, with counts from `s.counts`, and calls `setSection`.
-- `frontend/src/workspace/TopBar.tsx` shows the logo, the start URL, Pause or Continue, Stop, Export and Close.
+- `frontend/src/workspace/Nav.tsx` renders the groups `overview`, `crawl`, `analysis` and `page` from `useGrid((s) => s.sections)`, with counts from `s.counts`, and calls `setSection`. It filters by group only, so every group always shows. The section list is built in Go, in `internal/desktop/sections.go`: Overview; 21 Crawl data views (All URLs to Agent signals); Analysis (Issues, Site structure, Duplicates, AI access audit, Report); Selected page (Raw vs rendered, Agent view). The list is about 34 rows, so the column scrolls today. Keep that.
+- `frontend/src/workspace/TopBar.tsx` shows the logo, the start URL, Pause or Continue, Stop, the crawl progress bar, the credentials button (only for a crawl that can resume), Export and Close. It returns `null` when no crawl is open.
 - `frontend/src/App.tsx` maps View-menu actions to section ids (`menuSections`) and calls `grid.setSection`.
-- State is in two zustand stores, `useApp` and `useGrid` (`store/context.tsx`). There is no `localStorage` use yet. The preferences dialog is `PreferencesDialog` in `components/Dialogs.tsx`.
+- State is in two zustand stores, created in `store/app.ts` and `store/grid.ts` and handed to components through React context (`store/context.tsx`, with the hooks `useApp` and `useGrid`). They are not singletons. There is no `localStorage` use yet. `PreferencesDialog` in `components/Dialogs.tsx` stores no UI settings (only the update check, through the Go API).
 
 ## Target structure
 
@@ -34,7 +34,7 @@ Verified in the code on 19 Dec 2026:
 frontend/src/shell/
   areas.ts        types: Area, AreaTree; the registry; registerAreas()
   crawlerArea.ts  the built-in Crawler area (tree from the sections list)
-  shellStore.ts   zustand slice: areaId, columnState, railHidden, peek; persistence
+  shellStore.ts   a zustand store (created like the two existing ones and added to the context): areaId, columnState, railHidden, peek; persistence
   Rail.tsx        the rail
   Column.tsx      the second column (and the peek overlay)
   Breadcrumb.tsx  shown when the column is hidden
@@ -48,9 +48,9 @@ An `Area` is `{ id, label, icon, order, position: "main" | "bottom", tree, first
 
 ### R1: registry and shell store (no visual change)
 
-Add `areas.ts`, `crawlerArea.ts` and `shellStore.ts`. The Crawler area builds its tree from `sections` and `counts` exactly as `Nav.tsx` does today, including the `page` group (shown only when a URL is selected, as today). Selecting an item still calls `setSection`.
+Add `areas.ts`, `crawlerArea.ts` and `shellStore.ts`. The Crawler area builds its tree from `sections` and `counts` exactly as `Nav.tsx` does today, with the same four groups, always shown. Selecting an item still calls `setSection`.
 
-Exit: the registry holds one area; unit tests cover registration order, duplicate ids (throw), and the Crawler tree matching today's `Nav` output for the fake API data in `test/fakeApi.ts`.
+Exit: the registry holds one area; unit tests cover registration order, duplicate ids (throw), and the Crawler tree matching today's `Nav` output. `frontend/src/test/fakeApi.ts` holds only two sections, so the test must supply a fuller list with one section in each of the four groups and some counts.
 
 ### R2: rail and second column
 
@@ -58,7 +58,7 @@ Add `Rail.tsx`, `Column.tsx` and `Shell.tsx`. In `Workspace.tsx` replace the `Na
 
 - The rail is a `nav` landmark labelled "Areas". An item is a button with an icon (lucide, 1.5 px stroke) over a 13 px label, 84 px wide. The selected area has the selected background and the 3 px accent edge, as in the mockups. A "Collapse" button sits at the bottom.
 - The column is a `nav` landmark labelled with the area name.
-- The top bar keeps the logo first on the left. The crawl controls show only while the Crawler area is open.
+- The top bar keeps the logo first on the left. The whole crawl group (start URL, Pause or Continue, Stop, progress bar, credentials button, Export, Close) shows only while the Crawler area is open. In this app that is always, so the top bar looks as it does today.
 
 Exit: every View-menu action still selects the right section (test `App` with a menu event); keyboard order is rail, then column, then page; the app looks like `1-rail-and-column.html`.
 
