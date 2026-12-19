@@ -3,12 +3,29 @@ import { Download, KeyRound, Pause, Play, Square, X } from "lucide-react";
 import { useEffect, useState } from "react";
 import { Logo } from "../components/Logo";
 import { Button } from "../components/ui";
+import { brand } from "../generated/brand";
 import { count } from "../lib/format";
 import { areaRegistry } from "../shell/areas";
 import { CRAWLER_AREA_ID } from "../shell/crawlerArea";
 import { useOpenAreaId } from "../shell/useOpenArea";
 import { useApp } from "../store/context";
 import { ExportDialog } from "./ExportDialog";
+
+/** The logo is the way home: it closes the crawl, like the Close button, and shows the start screen. */
+function HomeLogo({ onHome, disabled }: { onHome: () => void; disabled: boolean }) {
+  return (
+    <button
+      type="button"
+      title="Close this crawl and go to the start screen"
+      aria-label={`${brand.name}, close the crawl and go to the start screen`}
+      className="rounded-md px-1 py-0.5 hover:bg-raised disabled:cursor-not-allowed disabled:opacity-50"
+      onClick={onHome}
+      disabled={disabled}
+    >
+      <Logo size="sm" />
+    </button>
+  );
+}
 
 export function TopBar() {
   const crawl = useApp((s) => s.crawl);
@@ -33,7 +50,7 @@ export function TopBar() {
     const Slot = areaRegistry.get(areaId)?.topBar;
     return (
       <header className="flex h-14 items-center gap-4 border-b border-border bg-surface px-4">
-        <Logo size="sm" />
+        <HomeLogo onHome={() => void closeCrawl()} disabled={busy} />
         <div className="ml-auto flex min-w-0 items-center gap-3">{Slot ? <Slot /> : null}</div>
       </header>
     );
@@ -48,7 +65,7 @@ export function TopBar() {
 
   return (
     <header className="flex h-14 items-center gap-4 border-b border-border bg-surface px-4">
-      <Logo size="sm" />
+      <HomeLogo onHome={() => void closeCrawl()} disabled={busy} />
       <div className="ml-6 flex min-w-0 flex-1 items-center gap-3">
         <span className="text-sm text-muted">Start URL</span>
         <span
