@@ -1,11 +1,13 @@
 // SPDX-License-Identifier: Apache-2.0
-import { PanelLeft } from "lucide-react";
+import { Lock, PanelLeft, Sparkles } from "lucide-react";
 import type { FocusEvent } from "react";
 import { cx } from "../components/ui";
 import { useShell, useShellStore } from "../store/context";
 import { columnOpen } from "../store/shell";
 import type { Area } from "./areas";
 import { CRAWLER_AREA_ID } from "./crawlerArea";
+import { LOCKED_ID } from "./lockedItem";
+import { teaser } from "./proTeaser.strings";
 import { useOpenAreaId } from "./useOpenArea";
 
 const item = "relative flex w-full flex-col items-center gap-1 py-2.5 text-[13px] font-medium";
@@ -23,10 +25,33 @@ export interface PeekHold {
 }
 
 /** The rail of areas: an icon over a label for each, the bottom areas, and the Collapse button. */
-export function Rail({ areas, peek }: { areas: Area[]; peek: PeekHold }) {
+export function Rail({ areas, peek, locked }: { areas: Area[]; peek: PeekHold; locked: boolean }) {
   const shell = useShellStore();
   const areaId = useOpenAreaId();
   const pinned = useShell((s) => columnOpen(s));
+  const lockedOpen = areaId === LOCKED_ID;
+  // The locked item has no column, so there is nothing to collapse while it is open.
+  const dimCollapse = lockedOpen;
+  const lockedItem = (
+    <button
+      key={LOCKED_ID}
+      type="button"
+      data-area={LOCKED_ID}
+      aria-label={teaser.itemName}
+      aria-current={lockedOpen ? "true" : undefined}
+      className={cx(
+        item,
+        lockedOpen ? "bg-selected text-text shadow-[inset_3px_0_0_var(--color-accent)]" : "text-muted hover:bg-raised",
+      )}
+      onClick={() => shell.getState().selectArea(LOCKED_ID)}
+      onPointerEnter={() => shell.getState().closePeek()}
+      onFocus={() => shell.getState().closePeek()}
+    >
+      <Sparkles className="size-[22px]" strokeWidth={1.5} aria-hidden />
+      <span aria-hidden>{teaser.label}</span>
+      <Lock className="absolute right-3 top-1.5 size-[13px] text-muted" strokeWidth={1.5} aria-hidden />
+    </button>
+  );
   const entry = (a: Area) => {
     const on = a.id === areaId;
     const Icon = a.icon;
@@ -73,15 +98,24 @@ export function Rail({ areas, peek }: { areas: Area[]; peek: PeekHold }) {
       onBlur={leave}
     >
       {areas.filter((a) => a.position === "main").map(entry)}
+      {locked ? (
+        <>
+          <div className="mx-3 my-1 h-px bg-border" />
+          {lockedItem}
+        </>
+      ) : null}
       <div className="flex-1" />
       {areas.filter((a) => a.position === "bottom").map(entry)}
       <div className="mx-3 my-1 h-px bg-border" />
       <button
         type="button"
-        aria-expanded={pinned}
-        title="Show or hide the second column (Ctrl+B)"
-        className={cx(item, "text-text/80 hover:bg-raised")}
-        onClick={() => shell.getState().toggleColumn()}
+        aria-expanded={dimCollapse ? undefined : pinned}
+        aria-disabled={dimCollapse || undefined}
+        title={dimCollapse ? "This page has no second column" : "Show or hide the second column (Ctrl+B)"}
+        className={cx(item, dimCollapse ? "cursor-default text-muted" : "text-text/80 hover:bg-raised")}
+        onClick={() => {
+          if (!dimCollapse) shell.getState().toggleColumn();
+        }}
       >
         <PanelLeft className="size-[22px]" strokeWidth={1.5} aria-hidden />
         <span>{pinned ? "Collapse" : "Expand"}</span>

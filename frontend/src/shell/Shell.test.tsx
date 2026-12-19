@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// The shell of this app as it ships: one area, so no rail.
+// The shell of this app as it ships: the Crawler is the only area, so the rail holds it and the locked item.
 
 import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import { beforeAll, describe, expect, it } from "vitest";
@@ -53,9 +53,9 @@ async function open(ui: "workspace" | "app" = "workspace") {
 }
 
 describe("the shell with one area", () => {
-  it("has no rail, and the column has the Crawler tree with the open section marked", async () => {
+  it("has the rail, and the column has the Crawler tree with the open section marked", async () => {
     await open();
-    expect(screen.queryByRole("navigation", { name: "Areas" })).toBeNull();
+    expect(screen.getByRole("navigation", { name: "Areas" })).toBeTruthy();
     const column = screen.getByRole("navigation", { name: "Crawler" });
     expect(
       within(column)
@@ -82,23 +82,14 @@ describe("the shell with one area", () => {
     expect(grid.getState().sectionId).toBe("external");
   });
 
-  it("puts the Collapse button at the top of the column, and the column can be brought back", async () => {
+  it("collapses the column with the rail's button and shows it again", async () => {
     const { shell } = await open();
-    const column = screen.getByRole("navigation", { name: "Crawler" });
-    const collapse = within(column).getAllByRole("button")[0] as HTMLElement;
-    expect(collapse.getAttribute("aria-label")).toBe("Collapse");
-    collapse.focus();
-    fireEvent.click(collapse);
+    const rail = screen.getByRole("navigation", { name: "Areas" });
+    fireEvent.click(within(rail).getByRole("button", { name: "Collapse" }));
     expect(shell.getState().columnState).toBe("collapsed");
     expect(screen.queryByRole("navigation", { name: "Crawler" })).toBeNull();
-    // Keyboard focus moves to the button that replaced the one that was used.
-    await tick();
-    const expand = screen.getByRole("button", { name: "Show the sidebar" });
-    expect(document.activeElement).toBe(expand);
-    fireEvent.click(expand);
+    fireEvent.click(within(rail).getByRole("button", { name: "Expand" }));
     expect(screen.getByRole("navigation", { name: "Crawler" })).toBeTruthy();
-    await tick();
-    expect(document.activeElement?.id).toBe("shell-collapse");
   });
 
   it("keeps the logo and the crawl controls in the top bar", async () => {

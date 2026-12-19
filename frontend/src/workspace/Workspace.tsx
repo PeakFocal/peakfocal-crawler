@@ -12,6 +12,8 @@ import { StructureScreen } from "../analysis/StructureScreen";
 import { Notice } from "../components/Notice";
 import { areaRegistry } from "../shell/areas";
 import { CRAWLER_AREA_ID } from "../shell/crawlerArea";
+import { LOCKED_ID } from "../shell/lockedItem";
+import { ProTeaser } from "../shell/ProTeaser";
 import { ColumnPanel, Shell } from "../shell/Shell";
 import { useOpenAreaId } from "../shell/useOpenArea";
 import { useApp, useAppStore, useGrid, useGridStore, useShell, useShellStore } from "../store/context";
@@ -57,7 +59,7 @@ export function Workspace() {
   const areaId = useOpenAreaId();
   const itemId = useShell((s) => s.items[areaId]);
   // A page of another area, from the build that registered it.
-  const Page = areaId === CRAWLER_AREA_ID ? undefined : areaRegistry.get(areaId)?.page;
+  const Page = areaId === CRAWLER_AREA_ID || areaId === LOCKED_ID ? undefined : areaRegistry.get(areaId)?.page;
   const pageItem = itemId ?? areaRegistry.get(areaId)?.firstRoute ?? "";
 
   // Alt+Left is Back, as in a browser; the visible control is BackButton.
@@ -106,7 +108,7 @@ export function Workspace() {
           <ColumnPanel />
           {areaId !== CRAWLER_AREA_ID ? (
             <Panel id="area-page" minSize="50%" className="h-full overflow-auto">
-              {Page ? <Page itemId={pageItem} /> : null}
+              {areaId === LOCKED_ID ? <ProTeaser /> : Page ? <Page itemId={pageItem} /> : null}
             </Panel>
           ) : screen === "grid" ? (
             <>

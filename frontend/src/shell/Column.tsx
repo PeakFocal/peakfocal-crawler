@@ -1,5 +1,4 @@
 // SPDX-License-Identifier: Apache-2.0
-import { PanelLeftClose } from "lucide-react";
 import { cx } from "../components/ui";
 import { count } from "../lib/format";
 import { useGrid, useGridStore, useShell, useShellStore } from "../store/context";
@@ -7,11 +6,8 @@ import type { Area } from "./areas";
 import { CRAWLER_AREA_ID } from "./crawlerArea";
 import { useOpenAreaId } from "./useOpenArea";
 
-/**
- * The second column: the tree of one area. With no rail (one area only) the
- * Collapse button sits at the top of the column instead.
- */
-export function Column({ area, withCollapse }: { area: Area; withCollapse: boolean }) {
+/** The second column: the tree of one area. */
+export function Column({ area }: { area: Area }) {
   const shell = useShellStore();
   const grid = useGridStore();
   const sections = useGrid((s) => s.sections);
@@ -33,18 +29,6 @@ export function Column({ area, withCollapse }: { area: Area; withCollapse: boole
   };
   return (
     <nav aria-label={area.label} className="h-full overflow-y-auto bg-surface px-3 py-4">
-      {withCollapse ? (
-        <button
-          type="button"
-          title="Collapse the second column"
-          id="shell-collapse"
-          aria-label="Collapse"
-          className="mb-3 flex items-center gap-2 rounded-md px-3 py-1.5 text-sm text-muted hover:bg-raised"
-          onClick={() => shell.getState().toggleColumn()}
-        >
-          <PanelLeftClose className="size-4" aria-hidden /> Collapse
-        </button>
-      ) : null}
       {tree.map((g) => (
         <div key={g.id} className="mb-5">
           {g.title ? <h2 className="mb-2 px-3 text-xs font-semibold text-muted">{g.title}</h2> : null}

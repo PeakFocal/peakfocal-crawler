@@ -13,8 +13,9 @@ import { Handle } from "../workspace/Handle";
 import { type Area, areaRegistry } from "./areas";
 import { Breadcrumb } from "./Breadcrumb";
 import { Column } from "./Column";
+import { LOCKED_ID } from "./lockedItem";
 import { Rail } from "./Rail";
-import { useOpenAreaId } from "./useOpenArea";
+import { lockedItemShown, useOpenAreaId } from "./useOpenArea";
 
 /** Below this window width the second column cannot be pinned beside the page (ADR 0022). */
 export const NARROW_PX = 1100;
@@ -52,13 +53,15 @@ function useShellBehaviour() {
         return;
       }
       if (!(e.metaKey || e.ctrlKey) || e.altKey || inTextField(e.target)) return;
+      // The locked item has no column to show or hide; the rail can still be hidden.
+      const lockedOpen = shell.getState().areaId === LOCKED_ID && lockedItemShown();
       // The letter the key types; the physical key only when the layout types no letter (other scripts).
       const isB = e.key.toLowerCase() === "b" || (!/^[a-z]$/i.test(e.key) && e.code === "KeyB");
       if (!isB) return;
       e.preventDefault();
       if (e.repeat) return;
       if (e.shiftKey) shell.getState().toggleRail();
-      else shell.getState().toggleColumn();
+      else if (!lockedOpen || shell.getState().railHidden) shell.getState().toggleColumn();
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
@@ -84,7 +87,7 @@ function useShellBehaviour() {
   return { hold, release, focusQuietly, quiet };
 }
 
-/** The rail is drawn when it has two or more items; with one it would only repeat the column. */
+/** The rail always has two or more items: the areas, or the Crawler and the locked item. */
 export function Shell({ children }: { children: ReactNode }) {
   const areas = useAreas();
   const shell = useShellStore();
@@ -93,10 +96,10 @@ export function Shell({ children }: { children: ReactNode }) {
   const railHidden = useShell((s) => s.railHidden);
   const pinned = useShell((s) => columnOpen(s));
   const peekId = useShell((s) => s.peekId);
-  const hasRail = areas.length >= 2;
-  const area = areas.find((a) => a.id === areaId) ?? areas[0];
+  const locked = areas.length === 1;
+  // No area while the locked item is open: it has no column.
+  const area = areas.find((a) => a.id === areaId);
   const peeked = areas.find((a) => a.id === peekId);
-  const showTab = railHidden || (!hasRail && !pinned);
   // When the control that had keyboard focus goes away (the column, the peek or the rail is hidden or shown), focus moves to the one that took its place.
   const last = useRef({ pinned, railHidden, peekId });
   useEffect(() => {
@@ -105,37 +108,35 @@ export function Shell({ children }: { children: ReactNode }) {
     if (p.pinned === pinned && p.railHidden === railHidden && p.peekId === peekId) return;
     if (document.activeElement !== document.body) return;
     const rail = (sel: string) => document.querySelector<HTMLElement>(`#shell-rail ${sel}`);
-    const target = showTab
+    const target = railHidden
       ? document.getElementById("shell-tab")
       : p.peekId && !peekId
         ? rail(`[data-area="${p.peekId}"]`)
-        : hasRail
-          ? (rail("[aria-current]") ?? rail("button"))
-          : document.getElementById("shell-collapse");
+        : (rail("[aria-current]") ?? rail("button"));
     peek.focusQuietly(target);
-  }, [pinned, railHidden, peekId, hasRail, showTab, peek]);
+  }, [pinned, railHidden, peekId, peek]);
   // Document order is the tab order: the edge tab, the rail, the peek, then the page.
   return (
     <div className="relative flex min-h-0 flex-1">
-      {showTab ? (
+      {railHidden ? (
         <button
           type="button"
           id="shell-tab"
           aria-label="Show the sidebar"
           title="Show the sidebar (Ctrl+Shift+B)"
           className="absolute left-0 top-1/2 z-30 flex h-14 w-[22px] -translate-y-1/2 items-center justify-center rounded-r-xl border border-l-0 border-line-strong bg-surface text-muted hover:text-text"
-          onClick={() => shell.getState().showSidebar(hasRail)}
+          onClick={() => shell.getState().showSidebar()}
         >
           <ChevronRight className="size-4" aria-hidden />
         </button>
       ) : null}
-      {hasRail && !railHidden ? <Rail areas={areas} peek={peek} /> : null}
+      {railHidden ? null : <Rail areas={areas} peek={peek} locked={locked} />}
       {peeked && !railHidden && !pinned ? (
         <aside
           id="shell-peek"
           aria-label="Second column"
           className="peek-in absolute inset-y-0 z-40 w-60 border-r border-line-strong bg-surface shadow-xl"
-          style={{ left: hasRail ? RAIL_PX : 0 }}
+          style={{ left: RAIL_PX }}
           onPointerEnter={peek.hold}
           onPointerLeave={peek.release}
           onBlur={(e) => {
@@ -147,7 +148,7 @@ export function Shell({ children }: { children: ReactNode }) {
               peek.release();
           }}
         >
-          <Column area={peeked} withCollapse={false} />
+          <Column area={peeked} />
         </aside>
       ) : null}
       {/* A press on the page closes the peek. */}
@@ -165,7 +166,7 @@ export function ColumnPanel() {
   const areaId = useOpenAreaId();
   const show = useShell((s) => columnOpen(s) && !s.railHidden);
   const width = useRef(16);
-  const area = areas.find((a) => a.id === areaId) ?? areas[0];
+  const area = areas.find((a) => a.id === areaId);
   if (!area || !show) return null;
   return (
     <>
@@ -179,7 +180,7 @@ export function ColumnPanel() {
           width.current = size.asPercentage;
         }}
       >
-        <Column area={area} withCollapse={areas.length < 2} />
+        <Column area={area} />
       </Panel>
       <Handle />
     </>

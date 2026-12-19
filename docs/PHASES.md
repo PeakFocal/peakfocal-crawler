@@ -452,3 +452,18 @@ Work order `docs/REDESIGN.md`, ADR 0022. Branch `redesign/rail-shell`.
 | `tsc`, Biome, Vitest | Pass: 151 tests, Biome clean | |
 | Unregistered area id, Alt+Left only in the Crawler, no section marked by a Crawler peek while another area is open | Pass | `shell/ShellWalk.test.tsx` |
 | Looked at in a browser / Wails window | **Not done in R4** (no visual change without a registered area; the page of a fake area is a test stub) | |
+
+## Shell redesign R5: the locked Pro item (20 Dec 2026)
+
+Work order `docs/REDESIGN.md`, ADR 0022. Branch `redesign/rail-shell`.
+
+| Exit criterion (REDESIGN R5) | Result | Evidence |
+| --- | --- | --- |
+| The item shows with one area and not with two; it is not an area of the registry | Pass | `shell/ProTeaser.test.tsx`, `shell/ProTeaserHidden.test.tsx` |
+| Its accessible name is "Pro, not part of this app"; label "Pro" with a lock symbol (13 px) | Pass | `shell/ProTeaser.test.tsx`; looked at in a browser |
+| Selecting it opens the static page: title, sentence, three cards; no column, Collapse dimmed, logo-only top bar | Pass | `shell/ProTeaser.test.tsx` |
+| No `Api` method is called while it is open; nothing is stored | Pass | `shell/ProTeaser.test.tsx` |
+| All strings in one file; nothing else names the edition | Pass | guard test in `shell/ProTeaser.test.tsx` |
+| "Learn more" button | Left out (no browser-opening call in the front end) | |
+| `tsc`, Biome, Vitest | Pass: 159 tests, Biome clean | |
+| In the real desktop app (Wails window) | **Not run** | |
