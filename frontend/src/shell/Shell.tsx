@@ -14,6 +14,7 @@ import { type Area, areaRegistry } from "./areas";
 import { Breadcrumb } from "./Breadcrumb";
 import { Column } from "./Column";
 import { Rail } from "./Rail";
+import { useOpenAreaId } from "./useOpenArea";
 
 /** Below this window width the second column cannot be pinned beside the page (ADR 0022). */
 export const NARROW_PX = 1100;
@@ -88,7 +89,7 @@ export function Shell({ children }: { children: ReactNode }) {
   const areas = useAreas();
   const shell = useShellStore();
   const peek = useShellBehaviour();
-  const areaId = useShell((s) => s.areaId);
+  const areaId = useOpenAreaId();
   const railHidden = useShell((s) => s.railHidden);
   const pinned = useShell((s) => columnOpen(s));
   const peekId = useShell((s) => s.peekId);
@@ -161,7 +162,7 @@ export function Shell({ children }: { children: ReactNode }) {
 /** The second column as the first panel of the page group. It leaves the layout while it is not pinned, and comes back at the width the reader gave it. */
 export function ColumnPanel() {
   const areas = useAreas();
-  const areaId = useShell((s) => s.areaId);
+  const areaId = useOpenAreaId();
   const show = useShell((s) => columnOpen(s) && !s.railHidden);
   const width = useRef(16);
   const area = areas.find((a) => a.id === areaId) ?? areas[0];

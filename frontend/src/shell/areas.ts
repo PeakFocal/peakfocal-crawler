@@ -38,11 +38,13 @@ export interface Area {
   order: number;
   /** "bottom" areas sit under the others, above the Collapse button. */
   position: "main" | "bottom";
-  /** The route the rail item opens: a section id for the Crawler, an area route for others. */
+  /** The item the rail entry opens first: a section id for the Crawler, an item id of the column for others. */
   firstRoute: string;
   tree(state: TreeState): AreaTree;
-  /** Called when an item of this area's column is chosen. The Crawler area is handled by the shell (it selects a section). */
+  /** Called when the area is opened (with its open item) and when an item of its column is chosen. The Crawler area is handled by the shell (it selects a section). */
   select?(itemId: string): void;
+  /** The screens of the area. Rendered in the page area while the area is open, with the id of the open item (`firstRoute` until one is chosen). The page scrolls inside its panel. */
+  page?: ComponentType<{ itemId: string }>;
   /** Items for the right side of the top bar while the area is open. */
   topBar?: ComponentType;
 }
