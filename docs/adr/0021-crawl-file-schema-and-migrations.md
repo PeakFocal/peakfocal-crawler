@@ -1,6 +1,6 @@
 # ADR 0021: Crawl-file schema and migrations
 
-Status: Accepted (Phase 0, 22 Nov 2026)
+Status: Accepted (Phase 0, 22 Nov 2026). Amended by ADR 0023 (20 Dec 2026): a build may open a file with a newer schema read-only, or read-write, when the file's `min_reader_schema` and `min_writer_schema` allow it, from the release that ships that rule. The sentence below that a newer file is refused stays true for a file below `min_reader_schema`.
 
 ## Context
 
