@@ -6,7 +6,7 @@
 name: "peakfocal-desktop"
 arch: ${GOARCH}
 platform: "linux"
-version: "0.1.0"
+version: "0.2.0"
 section: "default"
 priority: "extra"
 # Set by the release workflow (PACKAGE_MAINTAINER); see docs/DECISIONS.md.

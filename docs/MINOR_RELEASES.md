@@ -22,7 +22,7 @@ A rule is done only when all of these hold. They come from `CLAUDE.md` and apply
 
 ## v0.2.0: complete the checks the data already supports
 
-**Approved 18 December 2026, built as 24 rules; not tagged.** Differences from the draft below, decided with the owner:
+**Approved 18 December 2026, built as 24 rules; tagged 20 December 2026.** Differences from the draft below, decided with the owner:
 - **Score.** The rubric stays at version 1 and no v0.2.0 rule joins it, so scores stay comparable with v0.1.0 (rules outside the rubric are counted beside the score, RUBRIC.md). Rule 6 above and the exit criterion "scores change" do not apply to this release.
 - **Capture.** The "no new capture" claim was checked against `internal/parse`, but rules read the crawl file. Schema 7 adds `page_fields.body_canonicals` and `sitemaps.truncated`, and `robots.File.Problems` lists ignored robots.txt lines.
 - **Nine rules dropped** because the source check on 18 Dec 2026 found nothing that supports them: `H1_DUPLICATE`, `DESCRIPTION_TOO_SHORT`, `CANONICAL_AND_NOINDEX`, `SITEMAP_URL_BLOCKED`, `HREFLANG_NON_200`, `HREFLANG_NONCANONICAL`, `HREFLANG_NOINDEX_RETURN`, `HREFLANG_DUPLICATE_ENTRY`, `HREFLANG_LANG_MISMATCH`. They stay on the backlog until a source is found.
