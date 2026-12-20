@@ -4,7 +4,9 @@ All notable changes to this project are recorded here. The format follows [Keep 
 
 ## [Unreleased]
 
-Work towards 0.2.0, the first minor release after 0.1.0 ([docs/MINOR_RELEASES.md](docs/MINOR_RELEASES.md)).
+## [0.2.0] - 2026-12-20
+
+The first minor release after 0.1.0 ([docs/MINOR_RELEASES.md](docs/MINOR_RELEASES.md)).
 
 ### Added
 

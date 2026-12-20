@@ -14,7 +14,7 @@
     !define INFO_PRODUCTNAME "PeakFocal Crawler"
 !endif
 !ifndef INFO_PRODUCTVERSION
-    !define INFO_PRODUCTVERSION "0.1.0"
+    !define INFO_PRODUCTVERSION "0.2.0"
 !endif
 !ifndef INFO_COPYRIGHT
     !define INFO_COPYRIGHT "Apache-2.0"
