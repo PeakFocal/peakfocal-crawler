@@ -24,3 +24,4 @@ One record per settled decision in handoff section 3, plus records added in Phas
 - [0020 Shared contracts and where they live](0020-shared-contracts.md)
 - [0021 Crawl-file schema and migrations](0021-crawl-file-schema-and-migrations.md)
 - [0022 Shell: rail and second column](0022-shell-rail-and-panel.md)
+- [0023 A shared crawl library and a schema that older builds can read](0023-shared-crawl-library.md)
