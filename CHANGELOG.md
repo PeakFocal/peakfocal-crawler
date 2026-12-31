@@ -8,10 +8,17 @@ All notable changes to this project are recorded here. The format follows [Keep 
 
 - `SOFT_404` (response and links, warning): an indexable page answers 2xx, but its title or H1 reads as a "not found" message and its main content is short (`max_main_words`, 100 by default). It is a heuristic with English phrases only. When the main content was not measured, the URL is still reported on the message alone. Its evidence then carries a `confidence` item labelled "one signal", with the reason. The rule is not in the score, so scores do not change, but the finding count of a crawl can.
 - The Issues screen lists the selected finding's URLs by path pattern, as the report does: the ten largest patterns with their counts.
+- A redirect shows where it leads. The Details tab gives the final URL with its status and title, or says that the target was not fetched in this crawl, and the Redirects (3xx) view has target status and target title columns. The `urls` view gains three fields to filter on: `redirect_target_status`, `redirect_target_title` and `redirect_target_indexable`.
 
 ### Changed
 
 - Path patterns: a one-segment path that reads as a slug (words joined by hyphens or underscores, any digit, or encoded characters) now groups as `/*`, so posts at the site root share a pattern; a plain page name such as `/about` keeps its own.
+- The target of a redirect from a linked URL now has that URL's depth, so a trailing-slash redirect no longer uses up `max_depth`. Each further hop adds one. The target of an external URL that redirects is now checked for its status. A crawl of a site with redirects can fetch more URLs than before.
+- `REDIRECT_TO_ERROR` reports a chain that stops at the hop limit as "too many redirects", not as the status of its last hop.
+
+### Fixed
+
+- A link is no longer reported as broken when its server answers 404 to HEAD but serves the page to GET (support.google.com does this). The status check is repeated with GET, as it already was for 403, 405 and 501.
 
 ## [0.2.0] - 2026-12-20
 
