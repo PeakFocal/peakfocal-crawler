@@ -30,6 +30,7 @@ describe("format", () => {
     expect(indexability("new_reason", "false")).toBe("new_reason");
     expect(fieldLabel("status_code")).toBe("Status");
     expect(fieldLabel("rendered_word_count")).toBe("Rendered word count");
+    expect(fieldLabel("redirect_target_status")).toBe("Target status");
   });
   it("says today for today's dates", () => {
     const now = new Date("2026-11-22T12:00:00");

@@ -21,6 +21,7 @@ export function columnWidth(name: string, type: string): number {
     return 240;
   if (name === "meta_description" || name === "error" || name === "detail") return 280;
   if (name === "indexability_reason") return 150;
+  if (name.startsWith("redirect_target_")) return 140;
   if (type === "bool") return 90;
   if (isNumeric(type)) return 96;
   return 170;
