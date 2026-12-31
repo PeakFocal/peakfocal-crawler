@@ -109,6 +109,9 @@ export function fieldLabel(name: string): string {
     loc: "URL",
     lastmod: "Last modified",
     md_status_code: "Markdown status",
+    redirect_target_status: "Target status",
+    redirect_target_title: "Target title",
+    redirect_target_indexable: "Target indexable",
   };
   const s = special[name];
   if (s) return s;
